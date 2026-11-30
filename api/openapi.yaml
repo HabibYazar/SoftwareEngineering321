@@ -290,28 +290,36 @@ paths:
     get:
       tags: [Appointments]
       operationId: listPhysicianAppointments
-      summary: Physician daily schedule (US-14, planned for MVP)
-      description: Physician may view only their own appointments, ordered by start time.
+      summary: Physician daily schedule (US-14, implemented)
+      description: |
+        With APPOINTMENT_VIEW_OWN (Physician) only the signed-in physician's own appointments
+        are returned; the physician is taken from the session, so clinicianId may be omitted
+        and any other clinicianId returns 403. With APPOINTMENT_VIEW (Receptionist, to find
+        appointments to cancel or reschedule) clinicianId is required. Cancelled appointments
+        are included with their status. Ordered by start time; every listed patient is
+        recorded as an audit RECORD_VIEW event (accessChannel SCHEDULE).
       parameters:
         - in: query
           name: clinicianId
-          required: true
+          required: false
           schema: { type: string, format: uuid }
         - in: query
           name: date
-          required: true
+          required: false
+          description: Date in the hospital time zone (Europe/Istanbul); defaults to today
           schema: { type: string, format: date }
       responses:
         '200':
-          description: Ordered appointments for the selected physician and date
+          description: Ordered appointments for the physician and date
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/Appointment' }
+                items: { $ref: '#/components/schemas/AppointmentScheduleItem' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /appointments/available-slots:
     get:
       tags: [Appointments]
@@ -705,6 +713,14 @@ components:
           properties:
             id: { type: string, format: uuid }
             status: { type: string, enum: [SCHEDULED, IN_EXAMINATION, CANCELLED, COMPLETED] }
+    AppointmentScheduleItem:
+      allOf:
+        - $ref: '#/components/schemas/Appointment'
+        - type: object
+          required: [patientName, clinicianName]
+          properties:
+            patientName: { type: string }
+            clinicianName: { type: string }
     NewEncounter:
       type: object
       required: [appointmentId]

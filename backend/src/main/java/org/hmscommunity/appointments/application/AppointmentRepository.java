@@ -39,6 +39,9 @@ public interface AppointmentRepository {
      */
     Optional<Appointment> findForUpdate(UUID id);
 
+    /** Doktorun [from, to) aralığındaki, iptal edilenler dahil tüm randevuları; başlangıç zamanına göre sıralı. */
+    List<ScheduledAppointment> schedule(UUID clinicianId, Instant from, Instant to);
+
     /** Randevuyu iptal eder; slot kısmi indeksin dışında kaldığı için yeniden alınabilir olur. */
     Appointment cancel(UUID id, AuthenticatedStaff actor);
 }

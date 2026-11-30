@@ -4,15 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.hmscommunity.appointments.domain.Appointment;
 import org.hmscommunity.appointments.domain.AppointmentStatus;
 import org.hmscommunity.patients.domain.Patient;
 import org.hmscommunity.security.AuthenticatedStaff;
 import org.hmscommunity.security.StaffRole;
+import org.hmscommunity.security.audit.AuditService;
 import org.hmscommunity.testsupport.InMemoryAppointmentRepository;
 import org.hmscommunity.testsupport.InMemoryPatientRepository;
 import org.hmscommunity.testsupport.MutableClock;
+import org.hmscommunity.testsupport.RecordingAuditEventStore;
 import org.hmscommunity.testsupport.SyntheticPatients;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,8 +31,9 @@ class AppointmentCancellationServiceTest {
 
     private final InMemoryAppointmentRepository appointments = new InMemoryAppointmentRepository();
     private final InMemoryPatientRepository patients = new InMemoryPatientRepository();
-    private final AppointmentService service =
-        new AppointmentService(appointments, patients, new MutableClock(Instant.parse("2026-12-01T05:00:00Z")));
+    private final MutableClock clock = new MutableClock(Instant.parse("2026-12-01T05:00:00Z"));
+    private final AppointmentService service = new AppointmentService(appointments, patients, account -> Optional.empty(),
+        new AuditService(new RecordingAuditEventStore(), clock), clock);
     private UUID patientId;
     private Appointment appointment;
 

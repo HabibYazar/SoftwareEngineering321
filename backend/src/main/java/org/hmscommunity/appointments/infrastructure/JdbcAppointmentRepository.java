@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.hmscommunity.appointments.application.AppointmentNotFoundException;
 import org.hmscommunity.appointments.application.AppointmentRepository;
 import org.hmscommunity.appointments.application.ClinicianNotFoundException;
+import org.hmscommunity.appointments.application.ScheduledAppointment;
 import org.hmscommunity.appointments.application.SlotUnavailableException;
 import org.hmscommunity.appointments.domain.Appointment;
 import org.hmscommunity.appointments.domain.AppointmentStatus;
@@ -98,6 +99,23 @@ class JdbcAppointmentRepository implements AppointmentRepository {
             .param(id)
             .query(JdbcAppointmentRepository::map)
             .optional();
+    }
+
+    @Override
+    public List<ScheduledAppointment> schedule(UUID clinicianId, Instant from, Instant to) {
+        return database.jdbc().sql("""
+                SELECT a.id, a.patient_id, a.physician_id, a.starts_at, a.ends_at, a.status,
+                       p.first_name || ' ' || p.last_name AS patient_name, s.display_name AS clinician_name
+                FROM appointments a
+                JOIN patients p ON p.id = a.patient_id
+                JOIN staff_members s ON s.id = a.physician_id
+                WHERE a.physician_id = ? AND a.starts_at >= ? AND a.starts_at < ?
+                ORDER BY a.starts_at, a.created_at, a.id
+                """)
+            .params(clinicianId, utc(from), utc(to))
+            .query((row, rowNumber) -> new ScheduledAppointment(map(row, rowNumber), row.getString("patient_name"),
+                row.getString("clinician_name")))
+            .list();
     }
 
     @Override

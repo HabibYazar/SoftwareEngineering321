@@ -4,6 +4,7 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import org.hmscommunity.appointments.application.AppointmentRepository;
+import org.hmscommunity.appointments.application.ScheduledAppointment;
 import org.hmscommunity.appointments.application.SlotUnavailableException;
 import org.hmscommunity.appointments.domain.Appointment;
 import org.hmscommunity.appointments.domain.AppointmentStatus;
@@ -74,6 +76,15 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
     public Appointment cancel(UUID id, AuthenticatedStaff actor) {
         setStatus(id, AppointmentStatus.CANCELLED);
         return appointments.get(id);
+    }
+
+    @Override
+    public List<ScheduledAppointment> schedule(UUID clinicianId, Instant from, Instant to) {
+        return appointments.values().stream()
+            .filter(a -> a.clinicianId().equals(clinicianId) && !a.startsAt().isBefore(from) && a.startsAt().isBefore(to))
+            .sorted(Comparator.comparing(Appointment::startsAt))
+            .map(a -> new ScheduledAppointment(a, "Deneme Hastaoğlu", "Dr. Deneme Hekim"))
+            .toList();
     }
 
     public Appointment get(UUID id) {

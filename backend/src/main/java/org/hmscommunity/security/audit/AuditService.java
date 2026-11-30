@@ -19,7 +19,12 @@ import org.springframework.stereotype.Service;
 public class AuditService {
 
     /** Hasta/EMR kaydının hangi yolla görüntülendiği. */
-    public enum AccessChannel { RECORD, SEARCH_RESULT }
+    public enum AccessChannel {
+        RECORD,
+        SEARCH_RESULT,
+        /** US-14: doktorun günlük programında hasta adının görünmesi. */
+        SCHEDULE
+    }
 
     private final AuditEventStore store;
     private final Clock clock;

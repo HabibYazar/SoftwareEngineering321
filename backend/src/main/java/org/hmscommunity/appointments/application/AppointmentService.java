@@ -18,6 +18,10 @@ import org.hmscommunity.common.web.RequestValidationException;
 import org.hmscommunity.patients.application.PatientNotFoundException;
 import org.hmscommunity.patients.application.PatientRepository;
 import org.hmscommunity.security.AuthenticatedStaff;
+import org.hmscommunity.security.audit.AuditService;
+import org.hmscommunity.security.audit.AuditService.AccessChannel;
+import org.hmscommunity.staff.PhysicianIdentity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,11 +35,16 @@ public class AppointmentService {
 
     private final AppointmentRepository appointments;
     private final PatientRepository patients;
+    private final PhysicianIdentity physicians;
+    private final AuditService audit;
     private final Clock clock;
 
-    public AppointmentService(AppointmentRepository appointments, PatientRepository patients, Clock clock) {
+    public AppointmentService(AppointmentRepository appointments, PatientRepository patients,
+            PhysicianIdentity physicians, AuditService audit, Clock clock) {
         this.appointments = appointments;
         this.patients = patients;
+        this.physicians = physicians;
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -76,6 +85,43 @@ public class AppointmentService {
     public Appointment cancel(UUID appointmentId, AuthenticatedStaff actor) {
         requireScheduled(appointmentId);
         return appointments.cancel(appointmentId, actor);
+    }
+
+    /**
+     * US-14 (#103): bir doktorun günlük programı, zaman sırasıyla.
+     *
+     * <p>Hekim yalnızca kendi programını görür; kimliği istekten değil oturumundan belirlenir ve başka bir
+     * doktorun kimliği gönderilirse 403 alır. Tüm programları görme izni olan roller (US-12/US-13 için
+     * Receptionist) doktoru belirtmelidir. Programda adı görünen her hasta için görüntüleme denetlenir (US-03).
+     *
+     * @param clinicianId istenen doktor; hekimler için isteğe bağlıdır
+     * @param date hastane saat dilimindeki gün; verilmezse bugün
+     * @param mayViewAny çağıranın {@code APPOINTMENT_VIEW} izni var mı
+     */
+    public List<ScheduledAppointment> dailySchedule(UUID clinicianId, LocalDate date, boolean mayViewAny,
+            AuthenticatedStaff actor) {
+        UUID target = scheduleOwner(clinicianId, mayViewAny, actor);
+        ZoneId zone = appointments.hospitalZone();
+        LocalDate day = date != null ? date : clock.instant().atZone(zone).toLocalDate();
+        List<ScheduledAppointment> schedule = appointments.schedule(target,
+            day.atStartOfDay(zone).toInstant(), day.plusDays(1).atStartOfDay(zone).toInstant());
+        schedule.stream().map(item -> item.appointment().patientId()).distinct()
+            .forEach(patientId -> audit.patientRecordViewed(actor, patientId, AccessChannel.SCHEDULE));
+        return schedule;
+    }
+
+    private UUID scheduleOwner(UUID clinicianId, boolean mayViewAny, AuthenticatedStaff actor) {
+        if (mayViewAny && clinicianId != null) {
+            return clinicianId;
+        }
+        UUID own = physicians.physicianIdOf(actor.accountId()).orElse(null);
+        if (mayViewAny && own == null) {
+            throw new RequestValidationException(List.of(new FieldViolation("clinicianId", "NotNull", "must not be null")));
+        }
+        if (own == null || (clinicianId != null && !clinicianId.equals(own))) {
+            throw new AccessDeniedException("Physicians may only view their own schedule");
+        }
+        return own;
     }
 
     private Appointment requireScheduled(UUID appointmentId) {

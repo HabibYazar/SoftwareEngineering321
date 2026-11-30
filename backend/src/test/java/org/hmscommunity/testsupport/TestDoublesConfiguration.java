@@ -1,6 +1,8 @@
 package org.hmscommunity.testsupport;
 
 import java.time.Clock;
+import java.util.Optional;
+import org.hmscommunity.staff.PhysicianIdentity;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -38,5 +40,12 @@ public class TestDoublesConfiguration {
     @Primary
     InMemoryAppointmentRepository inMemoryAppointmentRepository() {
         return new InMemoryAppointmentRepository();
+    }
+
+    /** Veritabanısız hesapların personel kaydı yoktur; hiçbir hesap bir hekime bağlanmaz. */
+    @Bean
+    @Primary
+    PhysicianIdentity unlinkedPhysicianIdentity() {
+        return accountId -> Optional.empty();
     }
 }

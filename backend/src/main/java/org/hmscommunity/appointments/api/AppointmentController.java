@@ -7,9 +7,12 @@ import java.util.List;
 import java.util.UUID;
 import org.hmscommunity.appointments.application.AppointmentService;
 import org.hmscommunity.security.AuthenticatedStaff;
+import org.hmscommunity.security.authentication.StaffAuthenticationToken;
+import org.hmscommunity.security.authorization.Permission;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -46,6 +49,18 @@ public class AppointmentController {
             @AuthenticationPrincipal AuthenticatedStaff actor) {
         return AppointmentResponse.from(appointments.book(request.patientId(), request.clinicianId(),
             request.startsAt().toInstant(), request.endsAt().toInstant(), actor), appointments.hospitalZone());
+    }
+
+    /** US-14 (#103): hekimin kendi günlük programı (varsayılan: bugün); Receptionist için seçilen doktorun programı. */
+    @GetMapping
+    public List<ScheduleItemResponse> schedule(@RequestParam(required = false) UUID clinicianId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            StaffAuthenticationToken authentication) {
+        boolean mayViewAny = authentication.getAuthorities()
+            .contains(new SimpleGrantedAuthority(Permission.APPOINTMENT_VIEW.authority()));
+        ZoneId zone = appointments.hospitalZone();
+        return appointments.dailySchedule(clinicianId, date, mayViewAny, authentication.getPrincipal()).stream()
+            .map(item -> ScheduleItemResponse.from(item, zone)).toList();
     }
 
     /** US-12 (#176): randevu iptali; yalnızca SCHEDULED randevu, aksi halde 409. */

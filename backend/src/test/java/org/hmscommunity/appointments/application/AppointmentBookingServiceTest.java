@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -23,9 +24,11 @@ import org.hmscommunity.patients.application.PatientNotFoundException;
 import org.hmscommunity.patients.domain.Patient;
 import org.hmscommunity.security.AuthenticatedStaff;
 import org.hmscommunity.security.StaffRole;
+import org.hmscommunity.security.audit.AuditService;
 import org.hmscommunity.testsupport.InMemoryAppointmentRepository;
 import org.hmscommunity.testsupport.InMemoryPatientRepository;
 import org.hmscommunity.testsupport.MutableClock;
+import org.hmscommunity.testsupport.RecordingAuditEventStore;
 import org.hmscommunity.testsupport.SyntheticPatients;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,7 +47,8 @@ class AppointmentBookingServiceTest {
     private final MutableClock clock = new MutableClock(NOW);
     private final InMemoryAppointmentRepository appointments = new InMemoryAppointmentRepository();
     private final InMemoryPatientRepository patients = new InMemoryPatientRepository();
-    private final AppointmentService service = new AppointmentService(appointments, patients, clock);
+    private final AppointmentService service = new AppointmentService(appointments, patients, account -> Optional.empty(),
+        new AuditService(new RecordingAuditEventStore(), clock), clock);
     private UUID patientId;
 
     @BeforeEach
