@@ -1,0 +1,109 @@
+package org.hmscommunity.appointments.application;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.hmscommunity.appointments.domain.Appointment;
+import org.hmscommunity.appointments.domain.SlotCalendar;
+import org.hmscommunity.appointments.domain.TimeSlot;
+import org.hmscommunity.common.web.FieldViolation;
+import org.hmscommunity.common.web.RequestValidationException;
+import org.hmscommunity.patients.application.PatientNotFoundException;
+import org.hmscommunity.patients.application.PatientRepository;
+import org.hmscommunity.security.AuthenticatedStaff;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Randevu iş kuralları. Her metot tek bir veritabanı işleminde çalışır; randevu değişikliği ile
+ * denetim kaydı birlikte kalıcı olur ya da birlikte geri alınır.
+ */
+@Service
+@Transactional
+public class AppointmentService {
+
+    private final AppointmentRepository appointments;
+    private final PatientRepository patients;
+    private final Clock clock;
+
+    public AppointmentService(AppointmentRepository appointments, PatientRepository patients, Clock clock) {
+        this.appointments = appointments;
+        this.patients = patients;
+        this.clock = clock;
+    }
+
+    public ZoneId hospitalZone() {
+        return appointments.hospitalZone();
+    }
+
+    /** US-11: doktorun o günkü çalışma saatleri içindeki, dolu ve geçmiş olmayan slotları. */
+    public List<TimeSlot> availableSlots(UUID clinicianId, LocalDate date) {
+        requireBookable(clinicianId);
+        ZoneId zone = appointments.hospitalZone();
+        Instant now = clock.instant();
+        Set<Instant> occupied = appointments.occupiedStarts(clinicianId,
+            date.atStartOfDay(zone).toInstant(), date.plusDays(1).atStartOfDay(zone).toInstant());
+        return SlotCalendar.slots(date, zone, appointments.workingHours(clinicianId, date.getDayOfWeek())).stream()
+            .filter(slot -> slot.startsAt().isAfter(now) && !occupied.contains(slot.startsAt()))
+            .toList();
+    }
+
+    /**
+     * US-11 (#185): randevu oluşturma. Kurallar önce burada (anlaşılır hata için) uygulanır; eşzamanlı iki
+     * istekte ikincisini veritabanındaki kısmi UNIQUE indeks reddeder (409 SLOT_UNAVAILABLE).
+     */
+    public Appointment book(UUID patientId, UUID clinicianId, Instant startsAt, Instant endsAt,
+            AuthenticatedStaff actor) {
+        TimeSlot slot = requireWellFormedFutureSlot(startsAt, endsAt);
+        if (patients.findById(patientId).isEmpty()) {
+            throw new PatientNotFoundException();
+        }
+        requireOpenSlot(clinicianId, slot);
+        return appointments.insert(Appointment.schedule(UUID.randomUUID(), patientId, clinicianId, slot), actor);
+    }
+
+    /** Biçim kuralları: tam 15 dakika, çeyrek saate hizalı ve gelecekte. Tüm hatalar birlikte döner. */
+    private TimeSlot requireWellFormedFutureSlot(Instant startsAt, Instant endsAt) {
+        TimeSlot slot = TimeSlot.startingAt(startsAt);
+        List<FieldViolation> violations = new ArrayList<>();
+        if (!TimeSlot.isAligned(startsAt)) {
+            violations.add(new FieldViolation("startsAt", "SlotAlignment", "must start on a quarter of an hour"));
+        }
+        if (!startsAt.isAfter(clock.instant())) {
+            violations.add(new FieldViolation("startsAt", "InPast", "must be in the future"));
+        }
+        if (!slot.endsAt().equals(endsAt)) {
+            violations.add(new FieldViolation("endsAt", "SlotDuration", "must be exactly 15 minutes after startsAt"));
+        }
+        if (!violations.isEmpty()) {
+            throw new RequestValidationException(violations);
+        }
+        return slot;
+    }
+
+    /** US-11 ve US-13'ün ortak kuralı: doktor randevu verilebilir, slot çalışma saatlerinde ve boş olmalıdır. */
+    private void requireOpenSlot(UUID clinicianId, TimeSlot slot) {
+        requireBookable(clinicianId);
+        ZoneId zone = appointments.hospitalZone();
+        ZonedDateTime local = slot.startsAt().atZone(zone);
+        if (!SlotCalendar.isWithin(slot, zone, appointments.workingHours(clinicianId, local.getDayOfWeek()))) {
+            throw new RequestValidationException(List.of(new FieldViolation("startsAt", "OutsideWorkingHours",
+                "must be within the clinician's working hours")));
+        }
+        if (!appointments.occupiedStarts(clinicianId, slot.startsAt(), slot.endsAt()).isEmpty()) {
+            throw new SlotUnavailableException();
+        }
+    }
+
+    private void requireBookable(UUID clinicianId) {
+        if (!appointments.isBookable(clinicianId)) {
+            throw new ClinicianNotFoundException();
+        }
+    }
+}

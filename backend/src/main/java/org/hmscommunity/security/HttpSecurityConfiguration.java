@@ -51,6 +51,11 @@ public class HttpSecurityConfiguration {
                 // US-09: doktor dizini ve departman listesi anonim değildir (SRS FR-09.10).
                 .requestMatchers(HttpMethod.GET, "/api/v1/staff", "/api/v1/departments")
                     .hasAuthority(Permission.DOCTOR_DIRECTORY_VIEW.authority())
+                // US-11: randevu ve boş slotlar.
+                .requestMatchers(HttpMethod.GET, "/api/v1/appointments/available-slots")
+                    .hasAnyAuthority(Permission.APPOINTMENT_CREATE.authority(), Permission.APPOINTMENT_RESCHEDULE.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/appointments")
+                    .hasAuthority(Permission.APPOINTMENT_CREATE.authority())
                 // Açıkça tanımlanmamış her yol reddedilir (varsayılan olarak kapalı):
                 // anonim istek 401, kimliği doğrulanmış istek 403 alır.
                 .anyRequest().denyAll())

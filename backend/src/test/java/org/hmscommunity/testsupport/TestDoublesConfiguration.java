@@ -3,6 +3,7 @@ package org.hmscommunity.testsupport;
 import java.time.Clock;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 
 /**
  * Veritabanısız testlerde kalıcılık portlarının yerine geçen test dublörleri.
@@ -30,5 +31,12 @@ public class TestDoublesConfiguration {
     @Bean
     InMemoryPatientRepository inMemoryPatientRepository() {
         return new InMemoryPatientRepository();
+    }
+
+    /** JDBC adaptörü veritabanısız bağlamda da bean olduğundan (503 döner) dublör açıkça öncelikli kılınır. */
+    @Bean
+    @Primary
+    InMemoryAppointmentRepository inMemoryAppointmentRepository() {
+        return new InMemoryAppointmentRepository();
     }
 }

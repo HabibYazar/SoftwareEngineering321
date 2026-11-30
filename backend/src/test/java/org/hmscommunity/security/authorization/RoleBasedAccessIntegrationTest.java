@@ -53,7 +53,10 @@ class RoleBasedAccessIntegrationTest {
         UPDATE_PATIENT(Permission.PATIENT_UPDATE,
             () -> put(SOME_PATIENT).contentType(MediaType.APPLICATION_JSON).content("{}")),
         LIST_DOCTORS(Permission.DOCTOR_DIRECTORY_VIEW, () -> get("/api/v1/staff").param("department", "Kardiyoloji")),
-        LIST_DEPARTMENTS(Permission.DOCTOR_DIRECTORY_VIEW, () -> get("/api/v1/departments"));
+        LIST_DEPARTMENTS(Permission.DOCTOR_DIRECTORY_VIEW, () -> get("/api/v1/departments")),
+        LIST_FREE_SLOTS(Permission.APPOINTMENT_CREATE, () -> get("/api/v1/appointments/available-slots")),
+        BOOK_APPOINTMENT(Permission.APPOINTMENT_CREATE,
+            () -> post("/api/v1/appointments").contentType(MediaType.APPLICATION_JSON).content("{}"));
 
         public final Permission permission;
         public final Supplier<MockHttpServletRequestBuilder> request;

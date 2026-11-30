@@ -1,0 +1,116 @@
+package org.hmscommunity.appointments.infrastructure;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.hmscommunity.appointments.application.AppointmentRepository;
+import org.hmscommunity.appointments.application.ClinicianNotFoundException;
+import org.hmscommunity.appointments.application.SlotUnavailableException;
+import org.hmscommunity.appointments.domain.Appointment;
+import org.hmscommunity.appointments.domain.AppointmentStatus;
+import org.hmscommunity.appointments.domain.WorkingInterval;
+import org.hmscommunity.common.persistence.DatabaseAccess;
+import org.hmscommunity.common.persistence.PostgresErrors;
+import org.hmscommunity.security.AuthenticatedStaff;
+import org.springframework.dao.DataAccessException;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Randevuları PostgreSQL'de saklar ({@code appointments}, {@code physician_working_hours}; V6). */
+@Repository
+class JdbcAppointmentRepository implements AppointmentRepository {
+
+    private static final String COLUMNS = "id, patient_id, physician_id, starts_at, ends_at, status";
+
+    private final DatabaseAccess database;
+
+    JdbcAppointmentRepository(DatabaseAccess database) {
+        this.database = database;
+    }
+
+    @Override
+    public ZoneId hospitalZone() {
+        return ZoneId.of(database.jdbc().sql("SELECT hms_hospital_time_zone()").query(String.class).single());
+    }
+
+    @Override
+    public boolean isBookable(UUID clinicianId) {
+        return database.jdbc().sql("SELECT EXISTS (SELECT 1 FROM doctors WHERE id = ?)")
+            .param(clinicianId).query(Boolean.class).single();
+    }
+
+    @Override
+    public List<WorkingInterval> workingHours(UUID clinicianId, DayOfWeek day) {
+        return database.jdbc().sql("""
+                SELECT starts_at, ends_at FROM physician_working_hours
+                WHERE staff_member_id = ? AND day_of_week = ?
+                ORDER BY starts_at
+                """)
+            .params(clinicianId, day.getValue())
+            .query((row, rowNumber) -> new WorkingInterval(row.getObject("starts_at", LocalTime.class),
+                row.getObject("ends_at", LocalTime.class)))
+            .list();
+    }
+
+    @Override
+    public Set<Instant> occupiedStarts(UUID clinicianId, Instant from, Instant to) {
+        return new HashSet<>(database.jdbc().sql("""
+                SELECT starts_at FROM appointments
+                WHERE physician_id = ? AND status <> 'CANCELLED' AND starts_at >= ? AND starts_at < ?
+                """)
+            .params(clinicianId, utc(from), utc(to))
+            .query((row, rowNumber) -> instant(row, "starts_at"))
+            .list());
+    }
+
+    @Override
+    @Transactional
+    public Appointment insert(Appointment appointment, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        try {
+            return database.jdbc().sql("""
+                    INSERT INTO appointments (id, patient_id, physician_id, starts_at, ends_at, status)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    RETURNING\s""" + COLUMNS)
+                .params(appointment.id(), appointment.patientId(), appointment.clinicianId(),
+                    utc(appointment.startsAt()), utc(appointment.endsAt()), appointment.status().name())
+                .query(JdbcAppointmentRepository::map)
+                .single();
+        } catch (DataAccessException failure) {
+            throw translate(failure);
+        }
+    }
+
+    private static RuntimeException translate(DataAccessException failure) {
+        if (PostgresErrors.violates(failure, "uq_appointments_active_slot")) {
+            return new SlotUnavailableException();
+        }
+        if (PostgresErrors.hasSqlState(failure, PostgresErrors.PHYSICIAN_NOT_BOOKABLE)) {
+            return new ClinicianNotFoundException();
+        }
+        return failure;
+    }
+
+    private static Appointment map(ResultSet row, int rowNumber) throws SQLException {
+        return new Appointment(row.getObject("id", UUID.class), row.getObject("patient_id", UUID.class),
+            row.getObject("physician_id", UUID.class), instant(row, "starts_at"), instant(row, "ends_at"),
+            AppointmentStatus.valueOf(row.getString("status")));
+    }
+
+    private static Instant instant(ResultSet row, String column) throws SQLException {
+        return row.getObject(column, OffsetDateTime.class).toInstant();
+    }
+
+    private static OffsetDateTime utc(Instant instant) {
+        return instant.atOffset(ZoneOffset.UTC);
+    }
+}

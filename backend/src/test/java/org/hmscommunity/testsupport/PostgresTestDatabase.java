@@ -167,6 +167,22 @@ public final class PostgresTestDatabase {
             END $$""".formatted(accountIds.get(StaffRole.ADMINISTRATOR), bind(sql, parameters))).update();
     }
 
+    /** Departmana atanmış ve haftanın her günü 09:00-17:00 çalışan yeni bir sentetik hekim (hesabıyla birlikte). */
+    public Physician createPhysician() {
+        String username = "test.hekim-" + randomHex(6);
+        UUID accountId = createAccount(StaffRole.PHYSICIAN, username, new BCryptPasswordEncoder(4).encode(SyntheticStaff.PASSWORD));
+        UUID staffMemberId = admin.sql("SELECT staff_member_id FROM user_accounts WHERE id = ?").param(accountId)
+            .query(UUID.class).single();
+        asAdministrator("INSERT INTO doctor_departments (staff_member_id, department_id) "
+            + "SELECT ?, id FROM departments WHERE name = 'Nöroloji'", staffMemberId);
+        asAdministrator("INSERT INTO physician_working_hours (staff_member_id, day_of_week, starts_at, ends_at) "
+            + "SELECT ?, day, time '09:00', time '17:00' FROM generate_series(1, 7) AS day", staffMemberId);
+        return new Physician(staffMemberId, accountId, username);
+    }
+
+    public record Physician(UUID staffMemberId, UUID accountId, String username) {
+    }
+
     private UUID createAccount(StaffRole role, String username, String passwordHash) {
         UUID staffId = UUID.randomUUID();
         UUID accountId = UUID.randomUUID();
