@@ -51,6 +51,38 @@ public class HttpSecurityConfiguration {
                 // US-09: doktor dizini ve departman listesi anonim değildir (SRS FR-09.10).
                 .requestMatchers(HttpMethod.GET, "/api/v1/staff", "/api/v1/departments")
                     .hasAuthority(Permission.DOCTOR_DIRECTORY_VIEW.authority())
+                // US-11: randevu ve boş slotlar.
+                .requestMatchers(HttpMethod.GET, "/api/v1/appointments/available-slots")
+                    .hasAnyAuthority(Permission.APPOINTMENT_CREATE.authority(), Permission.APPOINTMENT_RESCHEDULE.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/appointments")
+                    .hasAuthority(Permission.APPOINTMENT_CREATE.authority())
+                // US-14: kendi programı (hekim) veya US-12/US-13 için seçilen doktorun programı.
+                .requestMatchers(HttpMethod.GET, "/api/v1/appointments")
+                    .hasAnyAuthority(Permission.APPOINTMENT_VIEW_OWN.authority(), Permission.APPOINTMENT_VIEW.authority())
+                // US-12: iptal.
+                .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/cancel")
+                    .hasAuthority(Permission.APPOINTMENT_CANCEL.authority())
+                // US-13: taşıma.
+                .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/reschedule")
+                    .hasAuthority(Permission.APPOINTMENT_RESCHEDULE.authority())
+                // US-17.2: tıbbi geçmiş ve alerjiler.
+                .requestMatchers(HttpMethod.GET, "/api/v1/patients/*/medical-history")
+                    .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/patients/*/medical-history")
+                    .hasAuthority(Permission.CLINICAL_RECORD_EDIT.authority())
+                // US-17.3: ilaçlar ve tıbbi raporlar.
+                .requestMatchers(HttpMethod.GET, "/api/v1/patients/*/medications", "/api/v1/patients/*/reports",
+                        "/api/v1/patients/*/reports/*", "/api/v1/patients/*/reports/*/file")
+                    .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/patients/*/medications", "/api/v1/patients/*/reports")
+                    .hasAuthority(Permission.CLINICAL_RECORD_EDIT.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/patients/*/medications/*")
+                    .hasAuthority(Permission.CLINICAL_RECORD_EDIT.authority())
+                // US-17.1: muayene notu ve tanı. Yazma ayrıca muayenenin doktoruyla sınırlıdır.
+                .requestMatchers(HttpMethod.GET, "/api/v1/encounters/*/clinical-note", "/api/v1/icd10-codes")
+                    .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/encounters/*/clinical-note")
+                    .hasAuthority(Permission.CLINICAL_NOTE_EDIT.authority())
                 // Açıkça tanımlanmamış her yol reddedilir (varsayılan olarak kapalı):
                 // anonim istek 401, kimliği doğrulanmış istek 403 alır.
                 .anyRequest().denyAll())

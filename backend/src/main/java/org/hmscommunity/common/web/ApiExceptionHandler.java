@@ -26,6 +26,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -105,6 +106,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         }
         return ResponseEntity.badRequest().body(ApiProblems.of(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST",
             "Malformed request", "Request body is missing or is not valid JSON."));
+    }
+
+    /** Çok parçalı istek, spring.servlet.multipart sınırlarını aşıyor (denetleyiciye ulaşmadan reddedilir). */
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(ApiProblems.of(HttpStatus.PAYLOAD_TOO_LARGE,
+            "FILE_TOO_LARGE", "File too large", "The file must be at most 5 MiB."));
     }
 
     @Override

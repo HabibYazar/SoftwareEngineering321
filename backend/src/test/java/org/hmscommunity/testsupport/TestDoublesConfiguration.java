@@ -1,8 +1,12 @@
 package org.hmscommunity.testsupport;
 
 import java.time.Clock;
+import java.util.Optional;
+import org.hmscommunity.common.HospitalTime;
+import org.hmscommunity.staff.PhysicianIdentity;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 
 /**
  * Veritabanısız testlerde kalıcılık portlarının yerine geçen test dublörleri.
@@ -30,5 +34,55 @@ public class TestDoublesConfiguration {
     @Bean
     InMemoryPatientRepository inMemoryPatientRepository() {
         return new InMemoryPatientRepository();
+    }
+
+    /** JDBC adaptörü veritabanısız bağlamda da bean olduğundan (503 döner) dublör açıkça öncelikli kılınır. */
+    @Bean
+    @Primary
+    InMemoryAppointmentRepository inMemoryAppointmentRepository() {
+        return new InMemoryAppointmentRepository();
+    }
+
+    @Bean
+    @Primary
+    InMemoryMedicalHistoryRepository inMemoryMedicalHistoryRepository() {
+        return new InMemoryMedicalHistoryRepository();
+    }
+
+    @Bean
+    @Primary
+    InMemoryEncounters inMemoryEncounters() {
+        return new InMemoryEncounters();
+    }
+
+    @Bean
+    @Primary
+    InMemoryClinicalNotes inMemoryClinicalNotes() {
+        return new InMemoryClinicalNotes();
+    }
+
+    @Bean
+    @Primary
+    InMemoryMedications inMemoryMedications() {
+        return new InMemoryMedications();
+    }
+
+    @Bean
+    @Primary
+    InMemoryMedicalReports inMemoryMedicalReports() {
+        return new InMemoryMedicalReports();
+    }
+
+    @Bean
+    @Primary
+    HospitalTime istanbulTime() {
+        return () -> InMemoryAppointmentRepository.ZONE;
+    }
+
+    /** Veritabanısız hesapların personel kaydı yoktur; hiçbir hesap bir hekime bağlanmaz. */
+    @Bean
+    @Primary
+    PhysicianIdentity unlinkedPhysicianIdentity() {
+        return accountId -> Optional.empty();
     }
 }

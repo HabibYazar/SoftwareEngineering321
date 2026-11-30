@@ -43,12 +43,13 @@ class AuditServiceTest {
         UUID recordId = UUID.randomUUID();
         UUID patientId = UUID.randomUUID();
 
-        audit.medicalRecordViewed(ACTOR, recordId, patientId);
+        audit.medicalRecordViewed(ACTOR, recordId, patientId, AuditService.MedicalRecordSection.HISTORY);
 
         AuditEvent event = store.events().getFirst();
         assertThat(event.resourceType()).isEqualTo(AuditResourceType.MEDICAL_RECORD);
         assertThat(event.resourceId()).isEqualTo(recordId);
-        assertThat(event.details()).containsOnlyKeys("patientId", "accessChannel");
+        assertThat(event.details()).containsExactlyInAnyOrderEntriesOf(Map.of("patientId", patientId.toString(),
+            "accessChannel", "RECORD", "section", "HISTORY"));
     }
 
     @Test

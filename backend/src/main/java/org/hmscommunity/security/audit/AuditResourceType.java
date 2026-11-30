@@ -5,9 +5,6 @@ package org.hmscommunity.security.audit;
  */
 public enum AuditResourceType {
     PATIENT,
-    /**
-     * Elektronik tıbbi kayıt (Sprint 3 modülleri). Veritabanında bu kayıt türü henüz tanımlı değildir;
-     * EMR migration'ı {@code audit_entity_types} tablosuna eklemeden yazılan olay {@code HL002} ile reddedilir.
-     */
+    /** Elektronik tıbbi kayıt (V7 migration'ı). */
     MEDICAL_RECORD
 }

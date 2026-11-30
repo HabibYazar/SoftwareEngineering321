@@ -53,7 +53,40 @@ class RoleBasedAccessIntegrationTest {
         UPDATE_PATIENT(Permission.PATIENT_UPDATE,
             () -> put(SOME_PATIENT).contentType(MediaType.APPLICATION_JSON).content("{}")),
         LIST_DOCTORS(Permission.DOCTOR_DIRECTORY_VIEW, () -> get("/api/v1/staff").param("department", "Kardiyoloji")),
-        LIST_DEPARTMENTS(Permission.DOCTOR_DIRECTORY_VIEW, () -> get("/api/v1/departments"));
+        LIST_DEPARTMENTS(Permission.DOCTOR_DIRECTORY_VIEW, () -> get("/api/v1/departments")),
+        LIST_FREE_SLOTS(Permission.APPOINTMENT_CREATE, () -> get("/api/v1/appointments/available-slots")),
+        BOOK_APPOINTMENT(Permission.APPOINTMENT_CREATE,
+            () -> post("/api/v1/appointments").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        VIEW_ANY_SCHEDULE(Permission.APPOINTMENT_VIEW,
+            () -> get("/api/v1/appointments").param("clinicianId", "6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")),
+        CANCEL_APPOINTMENT(Permission.APPOINTMENT_CANCEL,
+            () -> post("/api/v1/appointments/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/cancel")),
+        RESCHEDULE_APPOINTMENT(Permission.APPOINTMENT_RESCHEDULE,
+            () -> post("/api/v1/appointments/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/reschedule")
+                .contentType(MediaType.APPLICATION_JSON).content("{}")),
+        VIEW_MEDICAL_HISTORY(Permission.CLINICAL_RECORD_VIEW, () -> get(SOME_PATIENT + "/medical-history")),
+        RECORD_MEDICAL_HISTORY(Permission.CLINICAL_RECORD_EDIT,
+            () -> put(SOME_PATIENT + "/medical-history").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        VIEW_MEDICATIONS(Permission.CLINICAL_RECORD_VIEW, () -> get(SOME_PATIENT + "/medications")),
+        ADD_MEDICATION(Permission.CLINICAL_RECORD_EDIT,
+            () -> post(SOME_PATIENT + "/medications").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        UPDATE_MEDICATION(Permission.CLINICAL_RECORD_EDIT,
+            () -> put(SOME_PATIENT + "/medications/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")
+                .contentType(MediaType.APPLICATION_JSON).content("{}")),
+        LIST_REPORTS(Permission.CLINICAL_RECORD_VIEW, () -> get(SOME_PATIENT + "/reports")),
+        VIEW_REPORT(Permission.CLINICAL_RECORD_VIEW,
+            () -> get(SOME_PATIENT + "/reports/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")),
+        DOWNLOAD_REPORT(Permission.CLINICAL_RECORD_VIEW,
+            () -> get(SOME_PATIENT + "/reports/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/file")),
+        // Geçersiz JSON: yetki geçildiyse 400 alır; hekim kimliği kuralından önce ayrıştırma hatası döner.
+        CREATE_REPORT(Permission.CLINICAL_RECORD_EDIT,
+            () -> post(SOME_PATIENT + "/reports").contentType(MediaType.APPLICATION_JSON).content("{")),
+        VIEW_CLINICAL_NOTE(Permission.CLINICAL_RECORD_VIEW,
+            () -> get("/api/v1/encounters/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/clinical-note")),
+        WRITE_CLINICAL_NOTE(Permission.CLINICAL_NOTE_EDIT,
+            () -> put("/api/v1/encounters/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/clinical-note")
+                .contentType(MediaType.APPLICATION_JSON).content("{}")),
+        LIST_ICD10_CODES(Permission.CLINICAL_RECORD_VIEW, () -> get("/api/v1/icd10-codes"));
 
         public final Permission permission;
         public final Supplier<MockHttpServletRequestBuilder> request;
@@ -110,7 +143,7 @@ class RoleBasedAccessIntegrationTest {
     void undeclaredRoutesAreForbiddenForEveryAuthenticatedRole(StaffRole role) throws Exception {
         String token = loginAs(mvc, role);
 
-        mvc.perform(get("/api/v1/patients/" + "6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/medical-history")
+        mvc.perform(get("/api/v1/lab-orders/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/results")
                 .header(HttpHeaders.AUTHORIZATION, bearer(token)))
             .andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/not-a-route").header(HttpHeaders.AUTHORIZATION, bearer(token)))

@@ -19,7 +19,22 @@ import org.springframework.stereotype.Service;
 public class AuditService {
 
     /** Hasta/EMR kaydının hangi yolla görüntülendiği. */
-    public enum AccessChannel { RECORD, SEARCH_RESULT }
+    public enum AccessChannel {
+        RECORD,
+        SEARCH_RESULT,
+        /** US-14: doktorun günlük programında hasta adının görünmesi. */
+        SCHEDULE
+    }
+
+    /** EMR'nin hangi bölümünün görüntülendiği. */
+    public enum MedicalRecordSection {
+        HISTORY,
+        CLINICAL_NOTE,
+        MEDICATIONS,
+        REPORTS,
+        REPORT,
+        REPORT_FILE
+    }
 
     private final AuditEventStore store;
     private final Clock clock;
@@ -36,11 +51,12 @@ public class AuditService {
 
     /**
      * Elektronik tıbbi kayıt (EMR) görüntüleme (US-03). Tıbbi içerik kaydedilmez; yalnızca kayıt ve
-     * hasta kimliği tutulur. EMR uç noktaları (US-17.x/US-18, Sprint 3) bu metodu çağırmalıdır.
+     * hasta kimliği ile bölüm tutulur. Tüm EMR uç noktaları (US-17.x/US-18) bu metodu çağırmalıdır.
      */
-    public void medicalRecordViewed(AuthenticatedStaff actor, UUID recordId, UUID patientId) {
-        append(actor, AuditResourceType.MEDICAL_RECORD, recordId,
-            Map.of("patientId", patientId.toString(), "accessChannel", AccessChannel.RECORD.name()));
+    public void medicalRecordViewed(AuthenticatedStaff actor, UUID recordId, UUID patientId,
+            MedicalRecordSection section) {
+        append(actor, AuditResourceType.MEDICAL_RECORD, recordId, Map.of("patientId", patientId.toString(),
+            "accessChannel", AccessChannel.RECORD.name(), "section", section.name()));
     }
 
     private void append(AuthenticatedStaff actor, AuditResourceType type, UUID resourceId,
