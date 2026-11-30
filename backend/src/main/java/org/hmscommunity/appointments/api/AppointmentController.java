@@ -11,6 +11,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -45,5 +46,12 @@ public class AppointmentController {
             @AuthenticationPrincipal AuthenticatedStaff actor) {
         return AppointmentResponse.from(appointments.book(request.patientId(), request.clinicianId(),
             request.startsAt().toInstant(), request.endsAt().toInstant(), actor), appointments.hospitalZone());
+    }
+
+    /** US-12 (#176): randevu iptali; yalnızca SCHEDULED randevu, aksi halde 409. */
+    @PostMapping("/{appointmentId}/cancel")
+    public AppointmentResponse cancel(@PathVariable UUID appointmentId,
+            @AuthenticationPrincipal AuthenticatedStaff actor) {
+        return AppointmentResponse.from(appointments.cancel(appointmentId, actor), appointments.hospitalZone());
     }
 }

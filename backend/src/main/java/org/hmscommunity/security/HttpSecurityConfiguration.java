@@ -56,6 +56,9 @@ public class HttpSecurityConfiguration {
                     .hasAnyAuthority(Permission.APPOINTMENT_CREATE.authority(), Permission.APPOINTMENT_RESCHEDULE.authority())
                 .requestMatchers(HttpMethod.POST, "/api/v1/appointments")
                     .hasAuthority(Permission.APPOINTMENT_CREATE.authority())
+                // US-12: iptal.
+                .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/cancel")
+                    .hasAuthority(Permission.APPOINTMENT_CANCEL.authority())
                 // Açıkça tanımlanmamış her yol reddedilir (varsayılan olarak kapalı):
                 // anonim istek 401, kimliği doğrulanmış istek 403 alır.
                 .anyRequest().denyAll())

@@ -10,8 +10,10 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.hmscommunity.appointments.application.AppointmentNotFoundException;
 import org.hmscommunity.appointments.application.AppointmentRepository;
 import org.hmscommunity.appointments.application.ClinicianNotFoundException;
 import org.hmscommunity.appointments.application.SlotUnavailableException;
@@ -88,6 +90,26 @@ class JdbcAppointmentRepository implements AppointmentRepository {
         } catch (DataAccessException failure) {
             throw translate(failure);
         }
+    }
+
+    @Override
+    public Optional<Appointment> findForUpdate(UUID id) {
+        return database.jdbc().sql("SELECT " + COLUMNS + " FROM appointments WHERE id = ? FOR UPDATE")
+            .param(id)
+            .query(JdbcAppointmentRepository::map)
+            .optional();
+    }
+
+    @Override
+    @Transactional
+    public Appointment cancel(UUID id, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        return database.jdbc().sql("UPDATE appointments SET status = 'CANCELLED', version = version + 1 "
+                + "WHERE id = ? RETURNING " + COLUMNS)
+            .param(id)
+            .query(JdbcAppointmentRepository::map)
+            .optional()
+            .orElseThrow(AppointmentNotFoundException::new);
     }
 
     private static RuntimeException translate(DataAccessException failure) {

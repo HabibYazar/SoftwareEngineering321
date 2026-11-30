@@ -6,6 +6,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -87,6 +91,26 @@ public abstract class PostgresAppointmentSupport extends PostgresIntegrationTest
         return database().admin().sql("""
                 SELECT count(*) FROM appointments WHERE physician_id = ? AND starts_at = ? AND status <> 'CANCELLED'""")
             .params(physician.staffMemberId(), start.atOffset(ZoneOffset.UTC)).query(Long.class).single();
+    }
+
+    /**
+     * Muayene modülünün (US-15, #108; henüz birleşmedi) yapacağı durum geçişini, randevunun doktoru olarak
+     * doğrudan veritabanında uygular. Testler bu geçişin kurallarını değil, sonrasındaki davranışı sınar.
+     */
+    protected void examine(UUID appointmentId, String status) throws SQLException {
+        inTransaction("SELECT hms_set_context('%s', NULL); UPDATE appointments SET status = '%s' WHERE id = '%s'"
+            .formatted(physician.accountId(), status, appointmentId));
+    }
+
+    /** İfadeleri, uygulamanın en az yetkili kullanıcısıyla tek bir işlemde çalıştırır. */
+    protected static void inTransaction(String statements) throws SQLException {
+        try (Connection connection = DriverManager.getConnection(database().jdbcUrl(), database().appUser(),
+                database().appPassword());
+             Statement statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            statement.execute(statements);
+            connection.commit();
+        }
     }
 
     protected String statusOf(UUID appointmentId) {

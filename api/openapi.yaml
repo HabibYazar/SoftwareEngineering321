@@ -348,8 +348,11 @@ paths:
     post:
       tags: [Appointments]
       operationId: cancelAppointment
-      summary: Cancel a scheduled appointment (US-12, planned for MVP)
-      description: Cancelled slot becomes available; completed visits cannot be cancelled.
+      summary: Cancel a scheduled appointment (US-12, implemented)
+      description: |
+        Requires APPOINTMENT_CANCEL. The slot becomes bookable again and the cancellation is
+        audited (RECORD_CANCEL). Only SCHEDULED appointments can be cancelled; appointments in
+        examination, completed or already cancelled return 409 APPOINTMENT_STATE_CONFLICT.
       parameters:
         - $ref: '#/components/parameters/appointmentId'
       responses:

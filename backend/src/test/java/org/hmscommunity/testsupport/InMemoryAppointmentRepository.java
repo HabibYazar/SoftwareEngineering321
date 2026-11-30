@@ -6,6 +6,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -62,6 +63,17 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
         requireFree(appointment);
         appointments.put(appointment.id(), appointment);
         return appointment;
+    }
+
+    @Override
+    public Optional<Appointment> findForUpdate(UUID id) {
+        return Optional.ofNullable(appointments.get(id));
+    }
+
+    @Override
+    public Appointment cancel(UUID id, AuthenticatedStaff actor) {
+        setStatus(id, AppointmentStatus.CANCELLED);
+        return appointments.get(id);
     }
 
     public Appointment get(UUID id) {

@@ -56,7 +56,9 @@ class RoleBasedAccessIntegrationTest {
         LIST_DEPARTMENTS(Permission.DOCTOR_DIRECTORY_VIEW, () -> get("/api/v1/departments")),
         LIST_FREE_SLOTS(Permission.APPOINTMENT_CREATE, () -> get("/api/v1/appointments/available-slots")),
         BOOK_APPOINTMENT(Permission.APPOINTMENT_CREATE,
-            () -> post("/api/v1/appointments").contentType(MediaType.APPLICATION_JSON).content("{}"));
+            () -> post("/api/v1/appointments").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        CANCEL_APPOINTMENT(Permission.APPOINTMENT_CANCEL,
+            () -> post("/api/v1/appointments/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/cancel"));
 
         public final Permission permission;
         public final Supplier<MockHttpServletRequestBuilder> request;

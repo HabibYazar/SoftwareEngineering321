@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.hmscommunity.appointments.domain.Appointment;
+import org.hmscommunity.appointments.domain.AppointmentStatus;
 import org.hmscommunity.appointments.domain.SlotCalendar;
 import org.hmscommunity.appointments.domain.TimeSlot;
 import org.hmscommunity.common.web.FieldViolation;
@@ -66,6 +67,24 @@ public class AppointmentService {
         }
         requireOpenSlot(clinicianId, slot);
         return appointments.insert(Appointment.schedule(UUID.randomUUID(), patientId, clinicianId, slot), actor);
+    }
+
+    /**
+     * US-12 (#176): randevu iptali. Yalnızca SCHEDULED randevu iptal edilebilir; muayenesi başlamış, tamamlanmış
+     * veya zaten iptal edilmiş randevu 409 alır. İptal, veritabanında ayrı bir RECORD_CANCEL kaydı üretir.
+     */
+    public Appointment cancel(UUID appointmentId, AuthenticatedStaff actor) {
+        requireScheduled(appointmentId);
+        return appointments.cancel(appointmentId, actor);
+    }
+
+    private Appointment requireScheduled(UUID appointmentId) {
+        Appointment appointment = appointments.findForUpdate(appointmentId)
+            .orElseThrow(AppointmentNotFoundException::new);
+        if (appointment.status() != AppointmentStatus.SCHEDULED) {
+            throw new AppointmentStateException(appointment.status());
+        }
+        return appointment;
     }
 
     /** Biçim kuralları: tam 15 dakika, çeyrek saate hizalı ve gelecekte. Tüm hatalar birlikte döner. */

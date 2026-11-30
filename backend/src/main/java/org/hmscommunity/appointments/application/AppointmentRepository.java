@@ -4,6 +4,7 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.hmscommunity.appointments.domain.Appointment;
@@ -31,4 +32,13 @@ public interface AppointmentRepository {
 
     /** Yeni randevuyu ekler; slot bu arada dolmuşsa {@link SlotUnavailableException} fırlatır. */
     Appointment insert(Appointment appointment, AuthenticatedStaff actor);
+
+    /**
+     * Randevuyu satır kilidiyle okur; kilit işlem bitene kadar tutulur. Böylece aynı randevuyu iptal eden,
+     * taşıyan veya muayeneye alan eşzamanlı işlemler sıraya girer ve güncel durumu görür.
+     */
+    Optional<Appointment> findForUpdate(UUID id);
+
+    /** Randevuyu iptal eder; slot kısmi indeksin dışında kaldığı için yeniden alınabilir olur. */
+    Appointment cancel(UUID id, AuthenticatedStaff actor);
 }
