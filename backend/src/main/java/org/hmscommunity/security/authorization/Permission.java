@@ -30,7 +30,11 @@ public enum Permission {
     /** US-13: randevuyu başka slota taşıma. */
     APPOINTMENT_RESCHEDULE,
     /** US-14: hekimin yalnızca kendi günlük randevularını görmesi. */
-    APPOINTMENT_VIEW_OWN;
+    APPOINTMENT_VIEW_OWN,
+    /** US-17.x/US-18: hastanın tıbbi kaydını görme (V7 migration'ı). */
+    CLINICAL_RECORD_VIEW,
+    /** US-17.2/US-17.3: tıbbi geçmiş, alerji, ilaç ve rapor kaydetme. */
+    CLINICAL_RECORD_EDIT;
 
     /** Spring Security yetki adı; veritabanındaki izin koduyla aynıdır. */
     public String authority() {

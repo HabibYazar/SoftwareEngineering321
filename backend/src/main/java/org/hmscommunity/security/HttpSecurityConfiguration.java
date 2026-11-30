@@ -62,6 +62,11 @@ public class HttpSecurityConfiguration {
                 // US-12: iptal.
                 .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/cancel")
                     .hasAuthority(Permission.APPOINTMENT_CANCEL.authority())
+                // US-17.2: tıbbi geçmiş ve alerjiler.
+                .requestMatchers(HttpMethod.GET, "/api/v1/patients/*/medical-history")
+                    .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/patients/*/medical-history")
+                    .hasAuthority(Permission.CLINICAL_RECORD_EDIT.authority())
                 // Açıkça tanımlanmamış her yol reddedilir (varsayılan olarak kapalı):
                 // anonim istek 401, kimliği doğrulanmış istek 403 alır.
                 .anyRequest().denyAll())

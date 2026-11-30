@@ -60,7 +60,10 @@ class RoleBasedAccessIntegrationTest {
         VIEW_ANY_SCHEDULE(Permission.APPOINTMENT_VIEW,
             () -> get("/api/v1/appointments").param("clinicianId", "6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")),
         CANCEL_APPOINTMENT(Permission.APPOINTMENT_CANCEL,
-            () -> post("/api/v1/appointments/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/cancel"));
+            () -> post("/api/v1/appointments/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/cancel")),
+        VIEW_MEDICAL_HISTORY(Permission.CLINICAL_RECORD_VIEW, () -> get(SOME_PATIENT + "/medical-history")),
+        RECORD_MEDICAL_HISTORY(Permission.CLINICAL_RECORD_EDIT,
+            () -> put(SOME_PATIENT + "/medical-history").contentType(MediaType.APPLICATION_JSON).content("{}"));
 
         public final Permission permission;
         public final Supplier<MockHttpServletRequestBuilder> request;
@@ -117,7 +120,7 @@ class RoleBasedAccessIntegrationTest {
     void undeclaredRoutesAreForbiddenForEveryAuthenticatedRole(StaffRole role) throws Exception {
         String token = loginAs(mvc, role);
 
-        mvc.perform(get("/api/v1/patients/" + "6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/medical-history")
+        mvc.perform(get("/api/v1/lab-orders/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/results")
                 .header(HttpHeaders.AUTHORIZATION, bearer(token)))
             .andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/not-a-route").header(HttpHeaders.AUTHORIZATION, bearer(token)))

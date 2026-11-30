@@ -81,11 +81,19 @@ class PostgresAuditTest extends PostgresIntegrationTest {
      * kaybolmaz, reddedilir. EMR migration'ı türü eklediğinde bu test güncellenmelidir (Data iş akışı, Sprint 3).
      */
     @Test
-    void medicalRecordViewIsRejectedUntilTheDatabaseDefinesTheEntityType() throws Exception {
-        AuthenticatedStaff receptionist = signedIn(StaffRole.RECEPTIONIST);
+    void medicalRecordViewIsStoredWithItsEntityType() throws Exception {
+        AuthenticatedStaff physician = signedIn(StaffRole.PHYSICIAN);
+        UUID recordId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
 
-        assertThatThrownBy(() -> audit.medicalRecordViewed(receptionist, UUID.randomUUID(), UUID.randomUUID()))
-            .isInstanceOfSatisfying(DataAccessException.class, failure ->
-                assertThat(PostgresErrors.hasSqlState(failure, "HL002")).isTrue());
+        audit.medicalRecordViewed(physician, recordId, patientId, AuditService.MedicalRecordSection.HISTORY);
+
+        assertThat(auditEventsSinceTestStart("RECORD_VIEW")).singleElement().satisfies(event -> {
+            assertThat(event.entityType()).isEqualTo("MEDICAL_RECORD");
+            assertThat(event.entityId()).isEqualTo(recordId);
+            assertThat(event.actorId()).isEqualTo(physician.accountId());
+            assertThat(event.details().get("patientId").asText()).isEqualTo(patientId.toString());
+            assertThat(event.details().get("section").asText()).isEqualTo("HISTORY");
+        });
     }
 }

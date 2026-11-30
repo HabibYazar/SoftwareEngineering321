@@ -464,7 +464,12 @@ paths:
     get:
       tags: [Records]
       operationId: getMedicalHistory
-      summary: View medical history and allergies (US-17.2, planned for MVP)
+      summary: View medical history and allergies (US-17.2, implemented)
+      description: |
+        Requires CLINICAL_RECORD_VIEW (Physician). Allergies are structured for prominent
+        warnings: DRUG allergies come first, hasAllergies/hasDrugAllergies flag them.
+        lastUpdatedAt null means the history was never recorded; it must not be shown as
+        "no allergies". Every view is audited (RECORD_VIEW, MEDICAL_RECORD).
       parameters:
         - $ref: '#/components/parameters/patientId'
       responses:
@@ -473,20 +478,27 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MedicalHistory' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
     put:
       tags: [Records]
       operationId: updateMedicalHistory
-      summary: Record medical history and allergies (US-17.2, planned for MVP)
+      summary: Record medical history and allergies (US-17.2, implemented)
+      description: |
+        Requires CLINICAL_RECORD_EDIT (Physician). Replaces the whole record: all four lists
+        are required so an incomplete request cannot drop allergies silently. Entries left out
+        are kept in the database as removed. version is the value last read (0 when never
+        recorded); a stale version returns 409 CONCURRENT_UPDATE and changes nothing.
       parameters:
         - $ref: '#/components/parameters/patientId'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/MedicalHistory' }
+            schema: { $ref: '#/components/schemas/MedicalHistoryUpdate' }
       responses:
         '200':
           description: Saved medical history and allergies
@@ -497,6 +509,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /lab-orders:
     post:
       tags: [Laboratory]
@@ -741,24 +755,47 @@ components:
         complaint: { type: string, minLength: 1 }
         findings: { type: string, minLength: 1 }
         diagnosis: { type: string, minLength: 1, description: ICD-10 subset or free-text diagnosis }
-    MedicalHistory:
+    MedicalHistoryUpdate:
       type: object
+      required: [chronicConditions, previousIllnesses, surgeries, allergies, version]
       properties:
         chronicConditions:
           type: array
-          items: { type: string }
-        previousIllnessesAndSurgeries:
+          maxItems: 200
+          items: { type: string, minLength: 1, maxLength: 500 }
+        previousIllnesses:
           type: array
-          items: { type: string }
+          maxItems: 200
+          items: { type: string, minLength: 1, maxLength: 500 }
+        surgeries:
+          type: array
+          maxItems: 200
+          items: { type: string, minLength: 1, maxLength: 500 }
         allergies:
           type: array
+          maxItems: 200
+          description: DRUG allergies come first in responses
           items:
             type: object
             required: [type, substance]
             properties:
               type: { type: string, enum: [DRUG, FOOD, OTHER] }
-              substance: { type: string }
-              notes: { type: string }
+              substance: { type: string, minLength: 1, maxLength: 200 }
+              notes: { type: string, maxLength: 1000 }
+        version: { type: integer, format: int64, minimum: 0, description: Optimistic lock; 0 when never recorded }
+    MedicalHistory:
+      allOf:
+        - $ref: '#/components/schemas/MedicalHistoryUpdate'
+        - type: object
+          required: [patientId, hasAllergies, hasDrugAllergies, lastUpdatedAt]
+          properties:
+            patientId: { type: string, format: uuid }
+            hasAllergies: { type: boolean }
+            hasDrugAllergies: { type: boolean }
+            lastUpdatedAt:
+              type: [string, 'null']
+              format: date-time
+              description: Null when the history was never recorded (not the same as "no allergies")
     NewLabOrder:
       type: object
       required: [encounterId, testCode]

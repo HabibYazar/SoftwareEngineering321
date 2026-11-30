@@ -42,6 +42,12 @@ public class TestDoublesConfiguration {
         return new InMemoryAppointmentRepository();
     }
 
+    @Bean
+    @Primary
+    InMemoryMedicalHistoryRepository inMemoryMedicalHistoryRepository() {
+        return new InMemoryMedicalHistoryRepository();
+    }
+
     /** Veritabanısız hesapların personel kaydı yoktur; hiçbir hesap bir hekime bağlanmaz. */
     @Bean
     @Primary

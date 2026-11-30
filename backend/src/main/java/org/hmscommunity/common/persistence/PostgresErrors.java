@@ -31,6 +31,8 @@ public final class PostgresErrors {
     public static final String PHYSICIAN_NOT_BOOKABLE = "HB002";
     public static final String APPOINTMENT_IN_PAST = "HB003";
     public static final String OUTSIDE_WORKING_HOURS = "HB004";
+    /** V7: tıbbi kayıt artık değiştirilemez. */
+    public static final String RECORD_LOCKED = "HC001";
     /** V6: işlemi yalnızca randevunun doktoru yapabilir. */
     public static final String NOT_ASSIGNED_PHYSICIAN = "HC002";
 
@@ -100,6 +102,8 @@ public final class PostgresErrors {
                 "Conflict", "The request conflicts with the current state of another record.");
             case APPOINTMENT_STATE_CONFLICT -> new ApiException(HttpStatus.CONFLICT, "APPOINTMENT_STATE_CONFLICT",
                 "Appointment state conflict", "The appointment status does not allow this operation.");
+            case RECORD_LOCKED -> new ApiException(HttpStatus.CONFLICT, "RECORD_LOCKED", "Record locked",
+                "This medical record can no longer be changed.");
             case APPOINTMENT_IN_PAST -> new RequestValidationException(List.of(
                 new FieldViolation("startsAt", "InPast", "must be in the future")));
             case OUTSIDE_WORKING_HOURS -> new RequestValidationException(List.of(
