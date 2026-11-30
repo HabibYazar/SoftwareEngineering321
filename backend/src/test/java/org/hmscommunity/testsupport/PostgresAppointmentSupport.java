@@ -102,6 +102,16 @@ public abstract class PostgresAppointmentSupport extends PostgresIntegrationTest
             .formatted(physician.accountId(), status, appointmentId));
     }
 
+    /** Muayeneyi, US-15'in (#108) yapacağı gibi tek işlemde başlatır: randevu durumu ve muayene kaydı birlikte. */
+    protected UUID startEncounter(UUID appointmentId) throws SQLException {
+        UUID encounterId = UUID.randomUUID();
+        inTransaction(("SELECT hms_set_context('%s', NULL); "
+            + "UPDATE appointments SET status = 'IN_EXAMINATION' WHERE id = '%s'; "
+            + "INSERT INTO encounters (id, appointment_id, patient_id, physician_id) VALUES ('%s', '%s', '%s', '%s')")
+            .formatted(physician.accountId(), appointmentId, encounterId, appointmentId, patientId, physician.staffMemberId()));
+        return encounterId;
+    }
+
     /** İfadeleri, uygulamanın en az yetkili kullanıcısıyla tek bir işlemde çalıştırır. */
     protected static void inTransaction(String statements) throws SQLException {
         try (Connection connection = DriverManager.getConnection(database().jdbcUrl(), database().appUser(),

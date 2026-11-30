@@ -425,15 +425,20 @@ paths:
     put:
       tags: [Records]
       operationId: saveClinicalNote
-      summary: Save complaint, findings and diagnosis (US-17.1, planned for MVP)
-      description: Notes are editable during examination, but read-only after completion.
+      summary: Save complaint, findings and diagnosis (US-17.1, implemented)
+      description: |
+        Requires CLINICAL_NOTE_EDIT and the physician assigned to the encounter (403 otherwise,
+        also for Administrator). The patient is taken from the encounter. Notes are editable
+        while the examination is active; after completion 409 RECORD_LOCKED. Encounters are
+        started and completed by US-15 (POST /encounters, PATCH /encounters/{encounterId},
+        not implemented yet).
       parameters:
         - $ref: '#/components/parameters/encounterId'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ClinicalNote' }
+            schema: { $ref: '#/components/schemas/ClinicalNoteUpdate' }
       responses:
         '200':
           description: Saved or updated clinical note
@@ -445,10 +450,14 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
     get:
       tags: [Records]
       operationId: getClinicalNote
-      summary: View examination note and diagnosis (US-17.1, planned)
+      summary: View examination note and diagnosis (US-17.1, implemented)
+      description: |
+        Requires CLINICAL_RECORD_VIEW (Physician). editable is false once the examination is
+        completed. Every view is audited (RECORD_VIEW, MEDICAL_RECORD).
       parameters:
         - $ref: '#/components/parameters/encounterId'
       responses:
@@ -457,9 +466,30 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ClinicalNote' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /icd10-codes:
+    get:
+      tags: [Records]
+      operationId: listIcd10Codes
+      summary: Predefined ICD-10 subset for diagnoses (US-17.1, implemented)
+      description: |
+        Requires CLINICAL_RECORD_VIEW. Active codes ordered by code. Empty until the approved
+        subset is loaded (#117); the local demo seed contains a small example subset.
+      responses:
+        '200':
+          description: Selectable ICD-10 codes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Icd10Code' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /patients/{patientId}/medical-history:
     get:
       tags: [Records]
@@ -748,13 +778,37 @@ components:
           properties:
             id: { type: string, format: uuid }
             status: { type: string, enum: [IN_EXAMINATION, COMPLETED] }
-    ClinicalNote:
+    Icd10Code:
       type: object
-      required: [complaint, findings, diagnosis]
+      required: [code, title]
       properties:
-        complaint: { type: string, minLength: 1 }
-        findings: { type: string, minLength: 1 }
-        diagnosis: { type: string, minLength: 1, description: ICD-10 subset or free-text diagnosis }
+        code: { type: string, maxLength: 8 }
+        title: { type: string, maxLength: 300 }
+    ClinicalNoteUpdate:
+      type: object
+      required: [complaint, findings]
+      anyOf:
+        - required: [diagnosis]
+        - required: [icd10Code]
+      properties:
+        complaint: { type: string, minLength: 1, maxLength: 2000 }
+        findings: { type: string, minLength: 1, maxLength: 4000 }
+        diagnosis:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Free-text diagnosis; filled with the ICD-10 title when only icd10Code is sent
+        icd10Code: { type: string, maxLength: 8, description: Code from GET /icd10-codes }
+    ClinicalNote:
+      allOf:
+        - $ref: '#/components/schemas/ClinicalNoteUpdate'
+        - type: object
+          required: [encounterId, patientId, diagnosis, editable, updatedAt]
+          properties:
+            encounterId: { type: string, format: uuid }
+            patientId: { type: string, format: uuid }
+            editable: { type: boolean, description: False once the examination is completed }
+            updatedAt: { type: string, format: date-time }
     MedicalHistoryUpdate:
       type: object
       required: [chronicConditions, previousIllnesses, surgeries, allergies, version]

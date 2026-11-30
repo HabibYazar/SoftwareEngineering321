@@ -28,7 +28,8 @@ public class AuditService {
 
     /** EMR'nin hangi bölümünün görüntülendiği. */
     public enum MedicalRecordSection {
-        HISTORY
+        HISTORY,
+        CLINICAL_NOTE
     }
 
     private final AuditEventStore store;

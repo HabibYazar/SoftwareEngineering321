@@ -67,6 +67,11 @@ public class HttpSecurityConfiguration {
                     .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
                 .requestMatchers(HttpMethod.PUT, "/api/v1/patients/*/medical-history")
                     .hasAuthority(Permission.CLINICAL_RECORD_EDIT.authority())
+                // US-17.1: muayene notu ve tanı. Yazma ayrıca muayenenin doktoruyla sınırlıdır.
+                .requestMatchers(HttpMethod.GET, "/api/v1/encounters/*/clinical-note", "/api/v1/icd10-codes")
+                    .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/encounters/*/clinical-note")
+                    .hasAuthority(Permission.CLINICAL_NOTE_EDIT.authority())
                 // Açıkça tanımlanmamış her yol reddedilir (varsayılan olarak kapalı):
                 // anonim istek 401, kimliği doğrulanmış istek 403 alır.
                 .anyRequest().denyAll())

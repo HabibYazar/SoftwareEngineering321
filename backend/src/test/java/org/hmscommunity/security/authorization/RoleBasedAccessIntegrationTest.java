@@ -63,7 +63,13 @@ class RoleBasedAccessIntegrationTest {
             () -> post("/api/v1/appointments/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/cancel")),
         VIEW_MEDICAL_HISTORY(Permission.CLINICAL_RECORD_VIEW, () -> get(SOME_PATIENT + "/medical-history")),
         RECORD_MEDICAL_HISTORY(Permission.CLINICAL_RECORD_EDIT,
-            () -> put(SOME_PATIENT + "/medical-history").contentType(MediaType.APPLICATION_JSON).content("{}"));
+            () -> put(SOME_PATIENT + "/medical-history").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        VIEW_CLINICAL_NOTE(Permission.CLINICAL_RECORD_VIEW,
+            () -> get("/api/v1/encounters/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/clinical-note")),
+        WRITE_CLINICAL_NOTE(Permission.CLINICAL_NOTE_EDIT,
+            () -> put("/api/v1/encounters/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/clinical-note")
+                .contentType(MediaType.APPLICATION_JSON).content("{}")),
+        LIST_ICD10_CODES(Permission.CLINICAL_RECORD_VIEW, () -> get("/api/v1/icd10-codes"));
 
         public final Permission permission;
         public final Supplier<MockHttpServletRequestBuilder> request;
