@@ -62,6 +62,9 @@ public class HttpSecurityConfiguration {
                 // US-12: iptal.
                 .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/cancel")
                     .hasAuthority(Permission.APPOINTMENT_CANCEL.authority())
+                // US-13: taşıma.
+                .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/reschedule")
+                    .hasAuthority(Permission.APPOINTMENT_RESCHEDULE.authority())
                 // US-17.2: tıbbi geçmiş ve alerjiler.
                 .requestMatchers(HttpMethod.GET, "/api/v1/patients/*/medical-history")
                     .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())

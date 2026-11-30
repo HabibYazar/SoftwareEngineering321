@@ -63,6 +63,14 @@ public class AppointmentController {
             .map(item -> ScheduleItemResponse.from(item, zone)).toList();
     }
 
+    /** US-13 (#98): randevuyu aynı doktorun başka bir boş slotuna taşıma. */
+    @PostMapping("/{appointmentId}/reschedule")
+    public AppointmentResponse reschedule(@PathVariable UUID appointmentId, @Valid @RequestBody RescheduleRequest request,
+            @AuthenticationPrincipal AuthenticatedStaff actor) {
+        return AppointmentResponse.from(appointments.reschedule(appointmentId, request.startsAt().toInstant(),
+            request.endsAt().toInstant(), actor), appointments.hospitalZone());
+    }
+
     /** US-12 (#176): randevu iptali; yalnızca SCHEDULED randevu, aksi halde 409. */
     @PostMapping("/{appointmentId}/cancel")
     public AppointmentResponse cancel(@PathVariable UUID appointmentId,

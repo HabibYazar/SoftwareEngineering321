@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.hmscommunity.appointments.domain.Appointment;
+import org.hmscommunity.appointments.domain.TimeSlot;
 import org.hmscommunity.appointments.domain.WorkingInterval;
 import org.hmscommunity.security.AuthenticatedStaff;
 
@@ -38,6 +39,12 @@ public interface AppointmentRepository {
      * taşıyan veya muayeneye alan eşzamanlı işlemler sıraya girer ve güncel durumu görür.
      */
     Optional<Appointment> findForUpdate(UUID id);
+
+    /**
+     * Randevuyu aynı doktorun başka bir slotuna taşır. Tek bir UPDATE olduğu için yeni slot doluysa
+     * ({@link SlotUnavailableException}) eski slot olduğu gibi kalır; arada iki slotun da boş olduğu bir an yoktur.
+     */
+    Appointment move(UUID id, TimeSlot slot, AuthenticatedStaff actor);
 
     /** Doktorun [from, to) aralığındaki, iptal edilenler dahil tüm randevuları; başlangıç zamanına göre sıralı. */
     List<ScheduledAppointment> schedule(UUID clinicianId, Instant from, Instant to);

@@ -88,6 +88,20 @@ public class AppointmentService {
     }
 
     /**
+     * US-13 (#98): randevuyu aynı doktorun başka bir boş slotuna taşır. US-11 ile aynı uygunluk kuralları geçerlidir
+     * ve yalnızca SCHEDULED randevu taşınabilir. Hata durumunda özgün randevu değişmeden kalır.
+     */
+    public Appointment reschedule(UUID appointmentId, Instant startsAt, Instant endsAt, AuthenticatedStaff actor) {
+        TimeSlot slot = requireWellFormedFutureSlot(startsAt, endsAt);
+        Appointment current = requireScheduled(appointmentId);
+        if (current.startsAt().equals(slot.startsAt())) {
+            return current;
+        }
+        requireOpenSlot(current.clinicianId(), slot);
+        return appointments.move(appointmentId, slot, actor);
+    }
+
+    /**
      * US-14 (#103): bir doktorun günlük programı, zaman sırasıyla.
      *
      * <p>Hekim yalnızca kendi programını görür; kimliği istekten değil oturumundan belirlenir ve başka bir

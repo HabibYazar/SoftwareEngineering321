@@ -20,6 +20,7 @@ import org.hmscommunity.appointments.application.ScheduledAppointment;
 import org.hmscommunity.appointments.application.SlotUnavailableException;
 import org.hmscommunity.appointments.domain.Appointment;
 import org.hmscommunity.appointments.domain.AppointmentStatus;
+import org.hmscommunity.appointments.domain.TimeSlot;
 import org.hmscommunity.appointments.domain.WorkingInterval;
 import org.hmscommunity.common.persistence.DatabaseAccess;
 import org.hmscommunity.common.persistence.PostgresErrors;
@@ -99,6 +100,22 @@ class JdbcAppointmentRepository implements AppointmentRepository {
             .param(id)
             .query(JdbcAppointmentRepository::map)
             .optional();
+    }
+
+    @Override
+    @Transactional
+    public Appointment move(UUID id, TimeSlot slot, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        try {
+            return database.jdbc().sql("UPDATE appointments SET starts_at = ?, ends_at = ?, version = version + 1 "
+                    + "WHERE id = ? RETURNING " + COLUMNS)
+                .params(utc(slot.startsAt()), utc(slot.endsAt()), id)
+                .query(JdbcAppointmentRepository::map)
+                .optional()
+                .orElseThrow(AppointmentNotFoundException::new);
+        } catch (DataAccessException failure) {
+            throw translate(failure);
+        }
     }
 
     @Override

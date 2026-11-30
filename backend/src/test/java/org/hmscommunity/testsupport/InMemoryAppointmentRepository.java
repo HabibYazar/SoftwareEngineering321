@@ -17,6 +17,7 @@ import org.hmscommunity.appointments.application.ScheduledAppointment;
 import org.hmscommunity.appointments.application.SlotUnavailableException;
 import org.hmscommunity.appointments.domain.Appointment;
 import org.hmscommunity.appointments.domain.AppointmentStatus;
+import org.hmscommunity.appointments.domain.TimeSlot;
 import org.hmscommunity.appointments.domain.WorkingInterval;
 import org.hmscommunity.security.AuthenticatedStaff;
 
@@ -76,6 +77,16 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
     public Appointment cancel(UUID id, AuthenticatedStaff actor) {
         setStatus(id, AppointmentStatus.CANCELLED);
         return appointments.get(id);
+    }
+
+    @Override
+    public synchronized Appointment move(UUID id, TimeSlot slot, AuthenticatedStaff actor) {
+        Appointment current = appointments.get(id);
+        Appointment moved = new Appointment(id, current.patientId(), current.clinicianId(), slot.startsAt(), slot.endsAt(),
+            current.status());
+        requireFree(moved);
+        appointments.put(id, moved);
+        return moved;
     }
 
     @Override
