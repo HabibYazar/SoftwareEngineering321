@@ -70,6 +70,14 @@ public class HttpSecurityConfiguration {
                     .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
                 .requestMatchers(HttpMethod.PUT, "/api/v1/patients/*/medical-history")
                     .hasAuthority(Permission.CLINICAL_RECORD_EDIT.authority())
+                // US-17.3: ilaçlar ve tıbbi raporlar.
+                .requestMatchers(HttpMethod.GET, "/api/v1/patients/*/medications", "/api/v1/patients/*/reports",
+                        "/api/v1/patients/*/reports/*", "/api/v1/patients/*/reports/*/file")
+                    .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/patients/*/medications", "/api/v1/patients/*/reports")
+                    .hasAuthority(Permission.CLINICAL_RECORD_EDIT.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/patients/*/medications/*")
+                    .hasAuthority(Permission.CLINICAL_RECORD_EDIT.authority())
                 // US-17.1: muayene notu ve tanı. Yazma ayrıca muayenenin doktoruyla sınırlıdır.
                 .requestMatchers(HttpMethod.GET, "/api/v1/encounters/*/clinical-note", "/api/v1/icd10-codes")
                     .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())

@@ -9,8 +9,9 @@ info:
     Week 10 final: laboratory requests, results and physician review.
     Implemented in the backend: GET /health, POST /auth/login, POST /auth/logout,
     POST /patients, GET /patients, GET /patients/{patientId},
-    PUT /patients/{patientId}, GET /departments and GET /staff, persisted in
-    PostgreSQL (Flyway migrations V1-V4).
+    PUT /patients/{patientId}, GET /departments and GET /staff; Sprint 3: the
+    /appointments operations, clinical notes, ICD-10 subset, medical history,
+    medications and medical reports. Persisted in PostgreSQL (Flyway migrations V1-V9).
     If the backend runs without a configured database, these operations respond
     503 (code INTEGRATION_PENDING) instead of fabricating data.
     All other operations remain planned. Synthetic test data only; not for clinical use.
@@ -20,8 +21,9 @@ info:
     authenticated role without permission -> 403 (code ACCESS_DENIED). Permissions
     are read from the database role-permission matrix on every request (Administrator
     holds every permission; the initial matrix grants PATIENT_CREATE, PATIENT_VIEW,
-    PATIENT_UPDATE and DOCTOR_DIRECTORY_VIEW to Receptionist; other roles have no
-    patient or directory permission yet).
+    PATIENT_UPDATE, DOCTOR_DIRECTORY_VIEW and APPOINTMENT_CREATE/VIEW/CANCEL/RESCHEDULE
+    to Receptionist, and APPOINTMENT_VIEW_OWN, CLINICAL_RECORD_VIEW, CLINICAL_RECORD_EDIT
+    and CLINICAL_NOTE_EDIT to Physician; other roles have no such permission yet).
     Audit (US-03): sign-in/out and patient data changes are logged by the database in
     the same transaction; record views are logged by the backend.
     User-story IDs and priorities are documented in the Product Backlog V3.
@@ -570,6 +572,186 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /patients/{patientId}/medications:
+    get:
+      tags: [Records]
+      operationId: listMedications
+      summary: Current and past medications (US-17.3, implemented)
+      description: |
+        Requires CLINICAL_RECORD_VIEW (Physician). Current medications first (no end date, or an
+        end date today or later), then past ones; newest start date first. Views are audited.
+      parameters:
+        - $ref: '#/components/parameters/patientId'
+      responses:
+        '200':
+          description: Medications of the patient
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Medication' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Records]
+      operationId: addMedication
+      summary: Record a medication (US-17.3, implemented)
+      description: Requires CLINICAL_RECORD_EDIT (Physician).
+      parameters:
+        - $ref: '#/components/parameters/patientId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewMedication' }
+      responses:
+        '201':
+          description: Recorded medication
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Medication' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /patients/{patientId}/medications/{medicationId}:
+    put:
+      tags: [Records]
+      operationId: updateMedication
+      summary: Correct a medication or enter its end date (US-17.3, implemented)
+      description: |
+        Requires CLINICAL_RECORD_EDIT (Physician). Replaces every field. A stale version returns
+        409 CONCURRENT_UPDATE and changes nothing.
+      parameters:
+        - $ref: '#/components/parameters/patientId'
+        - $ref: '#/components/parameters/medicationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MedicationUpdate' }
+      responses:
+        '200':
+          description: Updated medication
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Medication' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /patients/{patientId}/reports:
+    get:
+      tags: [Records]
+      operationId: listMedicalReports
+      summary: Medical reports in chronological order (US-17.3, implemented)
+      description: |
+        Requires CLINICAL_RECORD_VIEW (Physician). Ordered by report date (oldest first), then
+        creation time. Report text and files are not included in the list. Views are audited.
+      parameters:
+        - $ref: '#/components/parameters/patientId'
+      responses:
+        '200':
+          description: Reports of the patient
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MedicalReport' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Records]
+      operationId: createMedicalReport
+      summary: Create a medical report, optionally with a PDF (US-17.3, implemented)
+      description: |
+        Requires CLINICAL_RECORD_EDIT and a physician account (the author is taken from the
+        session; other accounts, including Administrator, get 403). Send JSON for a text report
+        (content required) or multipart/form-data with a JSON part "report" and a PDF part
+        "file" (at most 5 MiB). PDFs with active, embedded, encrypted or compressed-object
+        content are rejected (ADR-0005). Reports cannot be changed afterwards.
+        Synthetic documents only.
+      parameters:
+        - $ref: '#/components/parameters/patientId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewMedicalReport' }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [report, file]
+              properties:
+                report: { $ref: '#/components/schemas/NewMedicalReport' }
+                file: { type: string, format: binary }
+            encoding:
+              report: { contentType: application/json }
+              file: { contentType: application/pdf }
+      responses:
+        '201':
+          description: Created report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MedicalReport' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /patients/{patientId}/reports/{reportId}:
+    get:
+      tags: [Records]
+      operationId: getMedicalReport
+      summary: View a medical report (US-17.3, implemented)
+      description: Requires CLINICAL_RECORD_VIEW (Physician). Views are audited.
+      parameters:
+        - $ref: '#/components/parameters/patientId'
+        - $ref: '#/components/parameters/reportId'
+      responses:
+        '200':
+          description: The report with its text
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MedicalReport' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /patients/{patientId}/reports/{reportId}/file:
+    get:
+      tags: [Records]
+      operationId: downloadMedicalReport
+      summary: Download the PDF of a medical report (US-17.3, implemented)
+      description: |
+        Requires CLINICAL_RECORD_VIEW (Physician). Sent as an attachment with no-store; every
+        download is audited.
+      parameters:
+        - $ref: '#/components/parameters/patientId'
+        - $ref: '#/components/parameters/reportId'
+      responses:
+        '200':
+          description: PDF document
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /lab-orders:
     post:
       tags: [Laboratory]
@@ -650,6 +832,16 @@ components:
       schema: { type: string, format: uuid }
     appointmentId:
       name: appointmentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    medicationId:
+      name: medicationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    reportId:
+      name: reportId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -885,6 +1077,56 @@ components:
               type: [string, 'null']
               format: date-time
               description: Null when the history was never recorded (not the same as "no allergies")
+    NewMedication:
+      type: object
+      required: [name, startDate]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        dosage: { type: string, maxLength: 200 }
+        startDate: { type: string, format: date, description: Not in the future }
+        endDate: { type: string, format: date, description: Last day of use; not before startDate }
+        notes: { type: string, maxLength: 1000 }
+    MedicationUpdate:
+      allOf:
+        - $ref: '#/components/schemas/NewMedication'
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer, format: int64, minimum: 0, description: Optimistic lock }
+    Medication:
+      allOf:
+        - $ref: '#/components/schemas/MedicationUpdate'
+        - type: object
+          required: [id, status]
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [CURRENT, PAST] }
+    NewMedicalReport:
+      type: object
+      required: [type, title, reportDate]
+      properties:
+        type: { type: string, enum: [SICK_LEAVE, HEALTH, OTHER] }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        reportDate: { type: string, format: date, description: Not in the future }
+        content: { type: string, maxLength: 10000, description: Required when no PDF is attached }
+    MedicalReport:
+      allOf:
+        - $ref: '#/components/schemas/NewMedicalReport'
+        - type: object
+          required: [id, authorId, authorName, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            authorId: { type: string, format: uuid }
+            authorName: { type: string }
+            attachment:
+              type: object
+              description: Present when the report has a PDF
+              required: [fileName, size, sha256]
+              properties:
+                fileName: { type: string, maxLength: 150 }
+                size: { type: integer, maximum: 5242880 }
+                sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+            createdAt: { type: string, format: date-time }
     NewLabOrder:
       type: object
       required: [encounterId, testCode]
@@ -957,6 +1199,16 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
       description: Requested state conflicts with existing data
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PayloadTooLarge:
+      description: The uploaded file is too large (code FILE_TOO_LARGE)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UnsupportedMediaType:
+      description: The request body or a request part has an unsupported media type
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

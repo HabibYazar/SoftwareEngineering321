@@ -2,6 +2,7 @@ package org.hmscommunity.testsupport;
 
 import java.time.Clock;
 import java.util.Optional;
+import org.hmscommunity.common.HospitalTime;
 import org.hmscommunity.staff.PhysicianIdentity;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -58,6 +59,24 @@ public class TestDoublesConfiguration {
     @Primary
     InMemoryClinicalNotes inMemoryClinicalNotes() {
         return new InMemoryClinicalNotes();
+    }
+
+    @Bean
+    @Primary
+    InMemoryMedications inMemoryMedications() {
+        return new InMemoryMedications();
+    }
+
+    @Bean
+    @Primary
+    InMemoryMedicalReports inMemoryMedicalReports() {
+        return new InMemoryMedicalReports();
+    }
+
+    @Bean
+    @Primary
+    HospitalTime istanbulTime() {
+        return () -> InMemoryAppointmentRepository.ZONE;
     }
 
     /** Veritabanısız hesapların personel kaydı yoktur; hiçbir hesap bir hekime bağlanmaz. */

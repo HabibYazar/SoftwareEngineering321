@@ -22,6 +22,7 @@ import org.hmscommunity.appointments.domain.Appointment;
 import org.hmscommunity.appointments.domain.AppointmentStatus;
 import org.hmscommunity.appointments.domain.TimeSlot;
 import org.hmscommunity.appointments.domain.WorkingInterval;
+import org.hmscommunity.common.HospitalTime;
 import org.hmscommunity.common.persistence.DatabaseAccess;
 import org.hmscommunity.common.persistence.PostgresErrors;
 import org.hmscommunity.security.AuthenticatedStaff;
@@ -36,14 +37,16 @@ class JdbcAppointmentRepository implements AppointmentRepository {
     private static final String COLUMNS = "id, patient_id, physician_id, starts_at, ends_at, status";
 
     private final DatabaseAccess database;
+    private final HospitalTime hospitalTime;
 
-    JdbcAppointmentRepository(DatabaseAccess database) {
+    JdbcAppointmentRepository(DatabaseAccess database, HospitalTime hospitalTime) {
         this.database = database;
+        this.hospitalTime = hospitalTime;
     }
 
     @Override
     public ZoneId hospitalZone() {
-        return ZoneId.of(database.jdbc().sql("SELECT hms_hospital_time_zone()").query(String.class).single());
+        return hospitalTime.zone();
     }
 
     @Override
