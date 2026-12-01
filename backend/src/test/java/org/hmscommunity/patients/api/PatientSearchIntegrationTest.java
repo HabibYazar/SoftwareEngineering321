@@ -144,10 +144,10 @@ class PatientSearchIntegrationTest {
 
     @Test
     void unauthorizedRolesCannotSeePatientData() throws Exception {
-        String physicianToken = loginAs(mvc, StaffRole.PHYSICIAN);
+                String nurseToken = loginAs(mvc, StaffRole.NURSE);
 
         String body = mvc.perform(get("/api/v1/patients").param("nationalId", SyntheticPatients.NATIONAL_ID)
-                .header(HttpHeaders.AUTHORIZATION, bearer(physicianToken)))
+            .header(HttpHeaders.AUTHORIZATION, bearer(nurseToken)))
             .andExpect(status().isForbidden())
             .andReturn().getResponse().getContentAsString();
 
