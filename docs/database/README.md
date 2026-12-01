@@ -18,6 +18,7 @@ Target: PostgreSQL 17 (`postgres:17-alpine` in `compose.yaml`), Flyway, Hibernat
 | `docs/architecture/database-er.mmd` | ER diagram (Mermaid) |
 | `docs/SRS-data-requirements.md` | FR / NFR text for `docs/SRS.md` §3.2 |
 | `docs/openapi-additions.yaml` | DELETE endpoints with the deletion reason, field-error schema — to merge into `api/openapi.yaml` |
+| `db/setup/runtime-login.sql`, `db/setup/bootstrap-admin.sql` | backend's least-privilege runtime login and first administrator for the Docker stack (compose service `db-init`, §1) |
 
 **No demo data.** The migrations insert no person, patient or department rows — only reference data the stories define as part of the system (the seven US-02 roles, the permission catalogue, the initial matrix, validation and error message catalogues). Synthetic fixtures for demos (#114 "synthetic test accounts", US-09 seeding) belong in separate migrations owned by their issues. The tests create their own rows inside a transaction that is rolled back.
 
@@ -64,15 +65,26 @@ done
 SELECT security_bootstrap_admin('First', 'Last', 'admin.username', '{bcrypt}$2a$10$...');
 ```
 
-It works only while no administrator exists (otherwise `HS008`). The account must change its password at first login.
+It works only while no administrator exists (otherwise `HS008`). The account must change its password at first login. The function is revoked from `PUBLIC`, so it must run as the migration user / superuser, never as the backend's runtime login. In the Docker stack `db/setup/bootstrap-admin.sql` does this step (see below).
 
-**Database roles.** The migrations create the NOLOGIN role `hms_app` with least privileges (no table access to `audit_log`; deletes are granted but every delete is checked against the acting user's permission by triggers). DevOps should run the backend with a login that belongs to it:
+**Database accounts (least privilege).** The migrations create the NOLOGIN role `hms_app` with least privileges (no table access to `audit_log`; deletes are granted but every delete is checked against the acting user's permission by triggers). The backend never connects as a superuser or as the schema owner, only with a login that is a member of `hms_app`:
 
 ```sql
 CREATE ROLE hms_backend LOGIN PASSWORD '<from secret store>' IN ROLE hms_app;
 ```
 
-The local compose stack still connects as the `hms` superuser; all triggers below protect the data regardless, but only the `hms_app` login also enforces the privilege layer. When the migration user is not a superuser, the event triggers of §8 are skipped with a NOTICE; everything else is created.
+`compose.yaml` does this for the local stack:
+
+| Service | Database account | Job |
+|---|---|---|
+| `db` | `HMS_DB_USER` (superuser of the container) | PostgreSQL |
+| `migrate` (one-shot) | `HMS_DB_USER` | `flyway migrate` with `db/migration` and the local `db/seed` (Flyway 11.7.2, the backend's version; the event triggers of §8 need a superuser) |
+| `db-init` (one-shot) | `HMS_DB_USER` | `db/setup/runtime-login.sql`: creates or updates `HMS_APP_DB_USER` (default `hms_backend`) as `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`, member of `hms_app` only; refuses a superuser name, `hms_app`, a non-lower-case name and passwords under 12 characters. `db/setup/bootstrap-admin.sql`: the first administrator from `HMS_BOOTSTRAP_ADMIN_USERNAME` / `HMS_BOOTSTRAP_ADMIN_PASSWORD`, with the rules of the backend's `AdministratorBootstrap` (only when both are set and no administrator exists; `{bcrypt}` hash via `pgcrypto`, as in `db/seed`) |
+| `backend` | `HMS_APP_DB_USER` | every request; `SPRING_FLYWAY_ENABLED=false`, no owner or superuser password and no bootstrap password in its environment |
+
+Both one-shot services are idempotent and run on every `docker compose up`, so existing volumes keep their data: the login is created on the next start, and a changed `HMS_APP_DB_PASSWORD` is applied. Their output: `docker compose logs migrate db-init`.
+
+Checked with the runtime login on PostgreSQL 17.12: the backend's queries (administrator check, login lookup, permission list, session check, patient read, `hms_set_context`, `audit_record`) work; `security_bootstrap_admin`, `CREATE TABLE`, `DROP` / `ALTER` of tables, disabling audit triggers, reading `audit_log`, `audit_write`, `CREATE ROLE` and `SET ROLE` to the superuser fail with `42501`. When the migration user is not a superuser, the event triggers of §8 are skipped with a NOTICE; everything else is created.
 
 ## 2. Conventions
 
@@ -274,7 +286,7 @@ SELECT * FROM audit_search(p_actor_user_id => :userId, p_action => 'RECORD_UPDAT
 
 It checks `AUDIT_LOG_VIEW` (otherwise `HA403`), logs the read, resolves usernames/roles/actions and includes restored archive months. Filters left `NULL` are not applied. The backend role has no table privileges on the log.
 
-**Immutability.** `UPDATE`, `DELETE`, `TRUNCATE` and direct `INSERT` on `audit_log`, its partitions, `audit_archives`, `audit_log_restored` and `record_deletions` fail with `HL001` for every database role, including the owner and administrators. When the migrations run as a superuser (the compose default), event triggers additionally block `DROP` (also `DROP … CASCADE`) of these tables and disabling or dropping their triggers. Only a month that has been exported and verified can be removed from the live database (`audit_archive_drop_partition`). A PostgreSQL superuser can always bypass database-level protection; for production run the backend as `hms_app` and keep superuser access with the operators.
+**Immutability.** `UPDATE`, `DELETE`, `TRUNCATE` and direct `INSERT` on `audit_log`, its partitions, `audit_archives`, `audit_log_restored` and `record_deletions` fail with `HL001` for every database role, including the owner and administrators. When the migrations run as a superuser (the compose `migrate` service), event triggers additionally block `DROP` (also `DROP … CASCADE`) of these tables and disabling or dropping their triggers. Only a month that has been exported and verified can be removed from the live database (`audit_archive_drop_partition`). A PostgreSQL superuser can always bypass database-level protection; therefore the backend runs only with the `hms_app` login (§1) and superuser access stays with the operators.
 
 **Space.** Codes are `smallint` (action, role, entity type, result), IP and user agent are stored once per session, details are optional `jsonb` limited to 8 KB, monthly partitions keep indexes small and `toast_tuple_target = 128` compresses larger rows in place. Schedule `SELECT audit_maintain_partitions(3);` daily (creates the next months ahead).
 
