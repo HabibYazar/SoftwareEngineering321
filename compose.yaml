@@ -1,4 +1,11 @@
 # Local demonstration only. Never deploy this configuration for clinical use.
+#
+# Veritabanı hesapları (en az yetki, docs/database/README.md §1):
+#   HMS_DB_USER / HMS_DB_PASSWORD          db konteynerinin PostgreSQL süper kullanıcısı. Yalnızca tek seferlik
+#                                          migrate ve db-init servisleri kullanır; backend'e hiç verilmez.
+#   HMS_APP_DB_USER / HMS_APP_DB_PASSWORD  backend'in çalışma zamanı girişi: süper kullanıcı değildir, yalnızca
+#                                          hms_app rolünün üyesidir (db-init her açılışta oluşturur/günceller).
+# Açılış sırası: db (sağlıklı) -> migrate (Flyway) -> db-init (giriş kullanıcısı, ilk yönetici) -> backend -> frontend.
 services:
   db:
     image: postgres:17-alpine
@@ -6,7 +13,7 @@ services:
       POSTGRES_USER: ${HMS_DB_USER:-hms}
       POSTGRES_PASSWORD: ${HMS_DB_PASSWORD:-local_demo_only_change_me}
       POSTGRES_DB: ${HMS_DB_NAME:-hms_community}
-    # Şema yalnızca backend'in Flyway migration'larıyla kurulur; initdb betiği bağlanmaz
+    # Şema yalnızca Flyway migration'larıyla kurulur; initdb betiği bağlanmaz
     # (ayrı bir initdb şeması Flyway V1 ile çakışır). Veritabanı ana makineye port açmaz (NFR-04).
     volumes:
       - hms_postgres:/var/lib/postgresql/data
@@ -17,6 +24,50 @@ services:
       retries: 15
     networks: [internal]
 
+  # Tek seferlik: şema migration'ları ve yerel demo seed'leri, şema sahibi olarak. Backend'in kullandığı
+  # Flyway sürümü (11.7.2) ve aynı dosyalar; daha önce backend'in kurduğu volume'lar aynen devam eder.
+  migrate:
+    image: flyway/flyway:11.7.2-alpine
+    command: ["migrate"]
+    environment:
+      FLYWAY_URL: jdbc:postgresql://db:5432/${HMS_DB_NAME:-hms_community}
+      FLYWAY_USER: ${HMS_DB_USER:-hms}
+      FLYWAY_PASSWORD: ${HMS_DB_PASSWORD:-local_demo_only_change_me}
+      # Yerel demoda şemaya ek olarak sentetik seed'ler yüklenir (yinelenmez).
+      FLYWAY_LOCATIONS: filesystem:/flyway/db/migration,filesystem:/flyway/db/seed
+    volumes:
+      - ./backend/src/main/resources/db/migration:/flyway/db/migration:ro
+      - ./backend/src/main/resources/db/seed:/flyway/db/seed:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    networks: [internal]
+
+  # Tek seferlik: backend'in en az yetkili giriş kullanıcısını oluşturur/günceller ve istenirse ilk yöneticiyi
+  # oluşturur (db/setup). Süper kullanıcı parolası yalnızca bu servis ile migrate'te bulunur.
+  db-init:
+    image: postgres:17-alpine
+    entrypoint: ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1",
+                 "-f", "/setup/runtime-login.sql", "-f", "/setup/bootstrap-admin.sql"]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${HMS_DB_NAME:-hms_community}
+      PGUSER: ${HMS_DB_USER:-hms}
+      PGPASSWORD: ${HMS_DB_PASSWORD:-local_demo_only_change_me}
+      HMS_APP_DB_USER: ${HMS_APP_DB_USER:-hms_backend}
+      HMS_APP_DB_PASSWORD: ${HMS_APP_DB_PASSWORD:-local_demo_only_change_me_too}
+      # İlk yönetici yalnızca ikisi de .env içinde verilirse ve hiç yönetici yoksa oluşturulur.
+      HMS_BOOTSTRAP_ADMIN_USERNAME: ${HMS_BOOTSTRAP_ADMIN_USERNAME:-}
+      HMS_BOOTSTRAP_ADMIN_PASSWORD: ${HMS_BOOTSTRAP_ADMIN_PASSWORD:-}
+    volumes:
+      - ./db/setup:/setup:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+    networks: [internal]
+
   backend:
     build: ./backend
     # Yalnızca bu makineden erişilebilir (Vite geliştirme sunucusunun /api vekili için).
@@ -25,16 +76,15 @@ services:
       - "127.0.0.1:${HMS_BACKEND_PORT:-8080}:8080"
     environment:
       HMS_DB_URL: jdbc:postgresql://db:5432/${HMS_DB_NAME:-hms_community}
-      HMS_DB_USER: ${HMS_DB_USER:-hms}
-      HMS_DB_PASSWORD: ${HMS_DB_PASSWORD:-local_demo_only_change_me}
-      # Yerel demoda şemaya ek olarak sentetik US-09 doktor/departman verisi yüklenir (yinelenmez).
-      HMS_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
-      # İlk yönetici yalnızca ikisi de .env içinde verilirse ve hiç yönetici yoksa oluşturulur.
-      HMS_BOOTSTRAP_ADMIN_USERNAME: ${HMS_BOOTSTRAP_ADMIN_USERNAME:-}
-      HMS_BOOTSTRAP_ADMIN_PASSWORD: ${HMS_BOOTSTRAP_ADMIN_PASSWORD:-}
+      # Çalışma zamanı bağlantısı yalnızca en az yetkili giriş kullanıcısıyla; süper kullanıcı veya şema sahibi
+      # parolası backend'e verilmez.
+      HMS_DB_USER: ${HMS_APP_DB_USER:-hms_backend}
+      HMS_DB_PASSWORD: ${HMS_APP_DB_PASSWORD:-local_demo_only_change_me_too}
+      # Şema ve seed'leri migrate, ilk yöneticiyi db-init kurar; backend bunları yapmaz.
+      SPRING_FLYWAY_ENABLED: "false"
     depends_on:
-      db:
-        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     # Sağlık kontrolü imajda ek araç gerektirmez; açık sağlık uç noktası "UP" dönene kadar bekler.
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/v1/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
