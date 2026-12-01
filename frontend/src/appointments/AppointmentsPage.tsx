@@ -1,4 +1,6 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import { DateField } from '../components/DateField'
+import { isDateOnly } from '../components/dateOnly'
 import { useResource } from '../components/useResource'
 import { Alert, Button, Card, TextField } from '../components/ui'
 import { validatePatientQuery, type PatientQuery, type SearchMode } from '../patients/search/model'
@@ -51,7 +53,7 @@ function SlotPicker({ service, clinicianId, date, selected, disabled, onChange, 
   onChange: (slot: Slot | null) => void; revision: number
 }) {
   const load = useCallback((signal: AbortSignal) => service.available(clinicianId, date, signal), [service, clinicianId, date])
-  const slots = useResource(clinicianId && date >= hospitalDate() ? load : null, revision)
+  const slots = useResource(clinicianId && isDateOnly(date) && date >= hospitalDate() ? load : null, revision)
   return <Resource resource={slots} loading="Checking available time slots…">{rows => rows.length
     ? <SelectField label="Available 15-minute slot (hospital time)" value={selected?.startsAt ?? ''} disabled={disabled}
       onChange={event => onChange(rows.find(slot => slot.startsAt === event.target.value) ?? null)}>
@@ -89,7 +91,7 @@ function AppointmentWorkflow({ service, examinations, demo }: {
   const loadDoctors = useCallback((signal: AbortSignal) => service.clinicians(department, signal), [service, department])
   const doctors = useResource(department ? loadDoctors : null)
   const loadSchedule = useCallback((signal: AbortSignal) => service.schedule({ clinicianId: clinician, date }, signal), [service, clinician, date])
-  const schedule = useResource(clinician && date ? loadSchedule : null, revision)
+  const schedule = useResource(clinician && isDateOnly(date) ? loadSchedule : null, revision)
   const prefix = demo ? 'Demo: ' : ''
 
   function refresh() {
@@ -129,8 +131,9 @@ function AppointmentWorkflow({ service, examinations, demo }: {
             setClinician(event.target.value); resetSelection()
           }}><option value="">Select a doctor</option>{rows.map(row => <option key={row.id} value={row.id}>{row.displayName}</option>)}</SelectField>
           : <p role="status">No doctors are available in this department.</p>}</Resource>
-        <TextField label="Appointment date (hospital time)" type="date" value={date} disabled={action.busy}
-          onChange={event => { setDate(event.target.value); resetSelection() }} />
+        <DateField label="Appointment date (hospital time)" value={date} today={today} disabled={action.busy}
+          error={date && !isDateOnly(date) ? 'Enter a valid appointment date.' : undefined}
+          onValueChange={value => { setDate(value); resetSelection() }} />
       </div>
     </Card>
     {action.feedback}
@@ -146,7 +149,7 @@ function AppointmentWorkflow({ service, examinations, demo }: {
     <Card>
       <h2 id="appointments-table">Appointments for selected doctor</h2>
       {!examinations && <p className="muted">Check-in is unavailable in this release.</p>}
-      {!clinician || !date ? <p className="muted">Select a doctor and date to view appointments.</p>
+      {!clinician || !isDateOnly(date) ? <p className="muted">Select a doctor and date to view appointments.</p>
         : <Resource resource={schedule} loading="Loading appointments…">{rows => rows.length
           ? <div className="table-scroll" role="region" aria-labelledby="appointments-table" tabIndex={0}>
             <table className="data-table"><thead><tr><th scope="col">Patient</th><th scope="col">Hospital time</th>
@@ -180,8 +183,9 @@ function AppointmentWorkflow({ service, examinations, demo }: {
             + ' to ' + result.startsAt.slice(0, 10) + ' at ' + slotTime(result) + '.'
         }, refreshOnConflict)
       }}>
-        <TextField label="New appointment date" type="date" min={today} value={targetDate} disabled={action.busy}
-          onChange={event => { setTargetDate(event.target.value); setTargetSlot(null) }} />
+        <DateField label="New appointment date" min={today} today={today} value={targetDate} disabled={action.busy}
+          error={targetDate && !isDateOnly(targetDate) ? 'Enter a valid appointment date.' : undefined}
+          onValueChange={value => { setTargetDate(value); setTargetSlot(null) }} />
         <SlotPicker service={service} clinicianId={move.clinicianId} date={targetDate} selected={targetSlot} onChange={setTargetSlot}
           revision={revision} disabled={action.busy} />
         <div className="admin-actions"><Button type="submit" disabled={action.busy || !targetSlot}>Save new time</Button>

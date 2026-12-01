@@ -1,4 +1,4 @@
-import { displayStoredTurkishMobile } from '../formOptions.ts'
+import { storedPhone } from '../phoneNumbers.ts'
 import type { NewPatient, Patient, RelativeInformation } from '../types.ts'
 import { validatePatientDetails, type PatientDetailsDraft, type PatientDetailsErrors } from '../validation.ts'
 
@@ -42,11 +42,13 @@ export class PatientProfileError extends Error {
 // Form, sabit kimlikler yerine yalnızca düzenlenebilir alanların kopyasını alır.
 export function draftFromPatient(patient: Patient): PatientDetailsDraft {
   const { firstName, lastName, dateOfBirth, gender, phone, address, conditionLevel, relativeInformation } = patient
+  const patientPhone = storedPhone(phone)
+  const relativePhone = storedPhone(relativeInformation?.phone ?? '')
   return {
-    firstName, lastName, dateOfBirth, gender, phone: displayStoredTurkishMobile(phone), address, conditionLevel,
+    firstName, lastName, dateOfBirth, gender, phone: patientPhone.value, phoneCountry: patientPhone.country, address, conditionLevel,
     relativeFullName: relativeInformation?.fullName ?? '',
     relativeRelationship: relativeInformation?.relationship ?? '',
-    relativePhone: displayStoredTurkishMobile(relativeInformation?.phone ?? ''),
+    relativePhone: relativePhone.value, relativePhoneCountry: relativePhone.country,
   }
 }
 
@@ -57,9 +59,9 @@ export function isProfileDirty(patient: Patient, draft: PatientDetailsDraft, inc
 }
 
 // null, isteğe bağlı yakının kayıt sırasında açıkça kaldırılmasını ifade eder.
-export function validateProfile(draft: PatientDetailsDraft, includeRelative: boolean):
+export function validateProfile(draft: PatientDetailsDraft, includeRelative: boolean, patient?: Patient):
   { payload: PatientProfileChanges } | { errors: PatientDetailsErrors } {
-  const result = validatePatientDetails(draft, includeRelative)
+  const result = validatePatientDetails(draft, includeRelative, { phone: patient?.phone, relativePhone: patient?.relativeInformation?.phone })
   if ('errors' in result) return result
   return { payload: { ...result.payload, relativeInformation: result.payload.relativeInformation ?? null } }
 }

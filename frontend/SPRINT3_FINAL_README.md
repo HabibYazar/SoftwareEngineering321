@@ -12,6 +12,8 @@ The issue inventory uses the GitHub [product backlog](../docs/sprint-1/backlog.m
 | npm | `11.20.0` | Lockfile format v3. No separate CLI version pin |
 | React | `19.3.1` | `^19.2.0` in the manifest, `19.3.1` in the lockfile |
 | React DOM | `19.3.1` | `^19.2.0` in the manifest, `19.3.1` in the lockfile |
+| Phone numbering | `libphonenumber-js 1.13.17` | Exact version in the manifest and lockfile, full metadata |
+| Calendar control | `react-day-picker 10.0.2` | Exact version in the manifest and lockfile |
 | TypeScript | `5.9.3` | `~5.9.0` in the manifest, `5.9.3` in the lockfile |
 | Vite | `7.3.8` | `^7.1.0` in the manifest, `7.3.8` in the lockfile |
 | Vite React plugin | `5.2.0` | `^5.0.0` in the manifest, `5.2.0` in the lockfile |
@@ -254,6 +256,7 @@ Platform-specific packages that were not installed locally are listed only in [p
 | `@babel/template` | `7.29.7` | `7.29.7` |
 | `@babel/traverse` | `7.29.14` | `7.29.14` |
 | `@babel/types` | `7.29.14` | `7.29.14` |
+| `@date-fns/tz` | `1.5.0` | `1.5.0` |
 | `@esbuild/win32-x64` | `0.28.2` | `0.28.2` |
 | `@jridgewell/gen-mapping` | `0.3.13` | `0.3.13` |
 | `@jridgewell/remapping` | `2.3.5` | `2.3.5` |
@@ -273,6 +276,7 @@ Platform-specific packages that were not installed locally are listed only in [p
 | `caniuse-lite` | `1.0.30001826` | `1.0.30001826` |
 | `convert-source-map` | `2.0.0` | `2.0.0` |
 | `csstype` | `3.2.4` | `3.2.4` |
+| `date-fns` | `4.4.0` | `4.4.0` |
 | `debug` | `4.4.3` | `4.4.3` |
 | `electron-to-chromium` | `1.5.491` | `1.5.491` |
 | `esbuild` | `0.28.2` | `0.28.2` |

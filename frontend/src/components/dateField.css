@@ -1,0 +1,65 @@
+.hms-date-field .hms-date-field-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+
+.hms-date-field .hms-date-input::-webkit-calendar-picker-indicator { display: none; }
+.hms-date-field .hms-date-trigger { padding-inline: var(--space-3); }
+
+.hms-date-dialog {
+  inline-size: min(22rem, calc(100% - 2 * var(--space-3)));
+  max-block-size: calc(100dvh - 2 * var(--space-3));
+  overflow: auto;
+  padding: clamp(var(--space-3), 4vw, var(--space-5));
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-raised);
+}
+
+.hms-date-dialog::backdrop { background: color-mix(in srgb, var(--hero-end) 50%, transparent); }
+.hms-date-dialog > h2 { margin-block-end: var(--space-3); }
+
+.hms-date-dialog .hms-date-calendar {
+  --rdp-accent-color: var(--accent);
+  --rdp-accent-background-color: var(--accent-soft);
+  --rdp-day-width: clamp(1.75rem, 11vw, 2.5rem);
+  --rdp-day-height: var(--rdp-day-width);
+  --rdp-day_button-width: calc(var(--rdp-day-width) - 2px);
+  --rdp-day_button-height: var(--rdp-day_button-width);
+  --rdp-day_button-border-radius: var(--control-radius);
+  --rdp-nav-height: 2.5rem;
+  --rdp-nav_button-width: 1.8rem;
+  --rdp-disabled-opacity: 1;
+  --rdp-today-color: var(--accent);
+}
+
+.hms-date-dialog .hms-date-calendar-controls { gap: var(--space-1); }
+.hms-date-dialog .hms-date-calendar-select {
+  padding-inline: var(--space-1);
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--inset);
+}
+.hms-date-dialog .hms-date-calendar-select select:focus-visible ~ span { outline: 2px solid var(--focus); }
+.hms-date-dialog .hms-date-calendar-arrow { inline-size: 1rem; }
+
+.hms-date-dialog .hms-date-calendar-day:hover:not(:disabled) { background: var(--surface-hover); }
+.hms-date-dialog [data-today="true"] .hms-date-calendar-day { border-color: var(--control-border); }
+.hms-date-dialog [data-selected="true"] .hms-date-calendar-day {
+  background: var(--action);
+  color: var(--on-action);
+  border-color: var(--action);
+}
+.hms-date-dialog [data-selected="true"] .hms-date-calendar-day:hover:not(:disabled) { background: var(--action-hover); }
+.hms-date-dialog [data-disabled="true"] { color: var(--disabled-text); }
+
+.hms-date-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}

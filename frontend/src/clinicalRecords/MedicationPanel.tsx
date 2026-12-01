@@ -1,10 +1,12 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { hospitalDate } from '../appointments/model'
+import { DateField } from '../components/DateField'
+import { isDateOnly } from '../components/dateOnly'
 import { useResource } from '../components/useResource'
 import { Button, Card, TextField } from '../components/ui'
 import { Resource, TextArea, useAction } from '../sprintWorkflows/ui'
 import type { ClinicalRecordsService, Medication, MedicationInput } from './model'
-import { validateMedication, type FieldErrors } from './validation'
+import { earliestClinicalDate, medicationEndLimit, validateMedication, type FieldErrors } from './validation'
 
 export function MedicationPanel({ service, patientId, demo }: { service: ClinicalRecordsService; patientId: string; demo: boolean }) {
   const load = useCallback((signal: AbortSignal) => service.medications(patientId, signal), [service, patientId])
@@ -42,17 +44,19 @@ function MedicationForm({ initial, save, close, saved, reload }: {
   initial: Medication | null; save: (input: MedicationInput, signal: AbortSignal) => Promise<Medication>
   close: () => void; saved: () => void; reload: () => void
 }) {
+  const today = hospitalDate()
   const [draft, setDraft] = useState<MedicationInput>(initial ?? { name: '', startDate: hospitalDate() })
   const [fields, setFields] = useState<FieldErrors>({})
   const action = useAction()
   function change(key: keyof MedicationInput, value: string) {
     setDraft({ ...draft, [key]: value }); setFields({}); action.clear()
   }
-  function submit(event: FormEvent) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const input = { name: draft.name.trim(), startDate: draft.startDate, endDate: draft.endDate || undefined,
       dosage: draft.dosage?.trim() || undefined, notes: draft.notes?.trim() || undefined }
     const errors = validateMedication(input)
+    if (event.currentTarget.querySelector<HTMLInputElement>('[name="endDate"]')?.validity.badInput) errors.endDate = 'Enter a valid date.'
     setFields(errors)
     if (Object.values(errors).some(Boolean)) return
     void action.run(signal => save(input, signal), () => { saved(); return 'Medication saved.' })
@@ -63,10 +67,11 @@ function MedicationForm({ initial, save, close, saved, reload }: {
       error={fields.name || action.fieldError('name')} onChange={event => change('name', event.target.value)} />
     <TextField label="Dosage" maxLength={200} value={draft.dosage ?? ''} disabled={action.busy}
       error={fields.dosage || action.fieldError('dosage')} onChange={event => change('dosage', event.target.value)} />
-    <TextField label="Start date" type="date" required max={hospitalDate()} value={draft.startDate} disabled={action.busy}
-      error={fields.startDate || action.fieldError('startDate')} onChange={event => change('startDate', event.target.value)} />
-    <TextField label="End date" type="date" min={draft.startDate} value={draft.endDate ?? ''} disabled={action.busy}
-      error={fields.endDate || action.fieldError('endDate')} onChange={event => change('endDate', event.target.value)} />
+    <DateField label="Start date" required min={earliestClinicalDate} max={today} today={today} value={draft.startDate} disabled={action.busy}
+      error={fields.startDate || action.fieldError('startDate')} onValueChange={value => change('startDate', value)} />
+    <DateField name="endDate" label="End date" min={isDateOnly(draft.startDate) ? draft.startDate : undefined} max={medicationEndLimit(today)}
+      today={today} value={draft.endDate ?? ''} disabled={action.busy}
+      error={fields.endDate || action.fieldError('endDate')} onValueChange={value => change('endDate', value)} />
     <TextArea label="Medication notes" maxLength={1000} value={draft.notes ?? ''} disabled={action.busy}
       error={fields.notes || action.fieldError('notes')} onChange={event => change('notes', event.target.value)} />
     <div className="admin-actions"><Button type="submit" disabled={action.busy} loading={action.busy}>Save medication</Button>

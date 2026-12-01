@@ -1,8 +1,9 @@
 import { hospitalDate } from '../appointments/model.ts'
+import { isDateOnly } from '../components/dateOnly.ts'
 import { allergyTypes, reportTypes, type HistoryInput, type MedicationInput, type NoteInput, type ReportInput } from './model.ts'
 
 export type FieldErrors = Record<string, string>
-const earliest = '1900-01-01'
+export const earliestClinicalDate = '1900-01-01'
 export const maxReportBytes = 5 * 1024 * 1024
 
 function textError(value: string | undefined, limit: number, required = false) {
@@ -44,18 +45,23 @@ export function validateHistory(input: HistoryInput): FieldErrors {
 
 function dateError(value: string, today: string) {
   if (!value) return 'Enter a date.'
-  if (value < earliest) return 'Enter a date on or after January 1, 1900.'
+  if (!isDateOnly(value)) return 'Enter a valid date.'
+  if (value < earliestClinicalDate) return 'Enter a date on or after January 1, 1900.'
   if (value > today) return 'Choose today or an earlier date.'
   return ''
 }
 
-export function validateMedication(input: MedicationInput, today = hospitalDate()): FieldErrors {
+export function medicationEndLimit(today: string) {
   const cutoffYear = Number(today.slice(0, 4)) + 10
   // Java LocalDate.plusYears ile aynı şekilde, hedef yılda olmayan 29 Şubat son güne çekilir.
-  const cutoff = cutoffYear + (today.slice(4) === '-02-29' ? '-02-28' : today.slice(4))
+  return cutoffYear + (today.slice(4) === '-02-29' ? '-02-28' : today.slice(4))
+}
+
+export function validateMedication(input: MedicationInput, today = hospitalDate()): FieldErrors {
   let endDate = ''
-  if (input.endDate && input.startDate && input.endDate < input.startDate) endDate = 'Choose a date on or after the start date.'
-  else if (input.endDate && input.endDate > cutoff) endDate = 'Choose an end date within 10 years.'
+  if (input.endDate && !isDateOnly(input.endDate)) endDate = 'Enter a valid date.'
+  else if (input.endDate && input.startDate && input.endDate < input.startDate) endDate = 'Choose a date on or after the start date.'
+  else if (input.endDate && input.endDate > medicationEndLimit(today)) endDate = 'Choose an end date within 10 years.'
   return {
     name: textError(input.name, 200, true), dosage: textError(input.dosage, 200), notes: textError(input.notes, 1000),
     startDate: dateError(input.startDate, today), endDate,

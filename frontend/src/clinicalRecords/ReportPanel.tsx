@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { hospitalDate } from '../appointments/model'
+import { DateField } from '../components/DateField'
 import { useResource } from '../components/useResource'
 import { Button, Card, TextField } from '../components/ui'
 import { Resource, SelectField, TextArea, useAction } from '../sprintWorkflows/ui'
 import { reportTypes, type ClinicalRecordsService, type Report, type ReportInput } from './model'
-import { validateReport, type FieldErrors } from './validation'
+import { earliestClinicalDate, validateReport, type FieldErrors } from './validation'
 
 const labels: Record<ReportInput['type'], string> = { SICK_LEAVE: 'Sick leave', HEALTH: 'Health', OTHER: 'Other' }
 const empty = (): ReportInput => ({ type: 'HEALTH', title: '', reportDate: hospitalDate(), content: '' })
@@ -12,6 +13,7 @@ const empty = (): ReportInput => ({ type: 'HEALTH', title: '', reportDate: hospi
 export function ReportPanel({ service, patientId, demo, demoPdf }: {
   service: ClinicalRecordsService; patientId: string; demo: boolean; demoPdf?: () => File
 }) {
+  const today = hospitalDate()
   const load = useCallback((signal: AbortSignal) => service.reports(patientId, signal), [service, patientId])
   const reports = useResource(load)
   const [selected, setSelected] = useState<string | null>(null)
@@ -86,8 +88,8 @@ export function ReportPanel({ service, patientId, demo, demoPdf }: {
         </SelectField>
         <TextField label="Report title" required maxLength={200} value={draft.title} disabled={action.busy}
           error={fields.title || action.fieldError('title')} onChange={event => change('title', event.target.value)} />
-        <TextField label="Report date" type="date" max={hospitalDate()} required value={draft.reportDate} disabled={action.busy}
-          error={fields.reportDate || action.fieldError('reportDate')} onChange={event => change('reportDate', event.target.value)} />
+        <DateField label="Report date" min={earliestClinicalDate} max={today} today={today} required value={draft.reportDate} disabled={action.busy}
+          error={fields.reportDate || action.fieldError('reportDate')} onValueChange={value => change('reportDate', value)} />
       </div>
       <TextArea label="Report text" rows={4} maxLength={10000} value={draft.content} disabled={action.busy}
         hint="Enter report text or attach a PDF." error={fields.content || action.fieldError('content')}

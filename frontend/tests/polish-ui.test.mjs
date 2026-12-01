@@ -27,6 +27,38 @@ test('patient selectors and invalid controls retain associated labels and descri
   assert.match(markup, /aria-invalid="true" aria-describedby="profile-phone-hint profile-phone-error"/)
   assert.match(markup, /id="profile-phone-error"/)
   assert.match(markup, /inputMode="tel"/i)
+  assert.match(markup, /<label for="profile-phoneCountry">Phone country or territory<\/label>/)
+  assert.match(markup, /<option\b(?=[^>]*\bvalue="TR")(?=[^>]*\bselected="")[^>]*>Türkiye \(\+90\)<\/option>/)
+})
+
+test('shared birth date controls and the calendar render labelled keyboard controls and inclusive disabled days', async () => {
+  const { PatientDetailFields } = await vite.ssrLoadModule('/src/patients/PatientDetailFields.tsx')
+  for (const prefix of ['registration', 'profile']) {
+    const form = renderToStaticMarkup(createElement(PatientDetailFields, {
+      prefix, draft: { ...emptyRegistration, dateOfBirth: '2000-02-29' },
+      errors: { dateOfBirth: 'Synthetic date error' }, disabled: false, onBlur() {}, onChange() {}, onPhoneChange() {},
+    }))
+    const id = prefix + '-dateOfBirth'
+    const input = form.match(new RegExp('<input\\b[^>]*\\bid="' + id + '"[^>]*>'))?.[0]
+    assert.ok(input)
+    assert.match(form, new RegExp('<label for="' + id + '">Date of birth</label>'))
+    assert.match(input, /type="date"/)
+    assert.match(input, /required=""/)
+    assert.match(input, /min="1900-01-01"/)
+    assert.match(input, /max="\d{4}-\d{2}-\d{2}"/)
+    assert.match(input, new RegExp('aria-describedby="' + id + '-error"'))
+    assert.match(form, /aria-label="Open calendar for Date of birth" aria-haspopup="dialog" aria-expanded="false"/)
+  }
+
+  const { DateCalendar } = await vite.ssrLoadModule('/src/components/DateCalendar.tsx')
+  const calendar = renderToStaticMarkup(createElement(DateCalendar, {
+    value: '2026-12-03', today: '2026-12-02', min: '2026-12-01', max: '2026-12-03', select() {},
+  }))
+  assert.match(calendar, /aria-label="Choose the Month"/)
+  assert.match(calendar, /aria-label="Choose the Year"/)
+  assert.match(calendar, /data-day="2026-12-02"[^>]*data-today="true"/)
+  assert.match(calendar, /data-day="2026-12-03"[^>]*data-selected="true"/)
+  assert.match(calendar, /data-day="2026-12-04"[^>]*data-disabled="true"/)
 })
 
 test('registration and profile render the same four English gender options', async () => {
