@@ -23,6 +23,13 @@ spring:
     # Varsayılan yalnızca şema migration'larıdır. Yerel demoda sentetik US-09 dizini için
     # "classpath:db/migration,classpath:db/seed" verilir (compose.yaml).
     locations: ${HMS_FLYWAY_LOCATIONS:classpath:db/migration}
+  servlet:
+    multipart:
+      # US-17.3: PDF eki en fazla 5 MiB. Eşik istek sınırına eşit olduğundan yüklenen hasta belgesi hiçbir
+      # zaman geçici dizine yazılmaz (docs/adr/0005-medical-report-storage.md).
+      max-file-size: 5MB
+      max-request-size: 6MB
+      file-size-threshold: 6MB
   web:
     # Doğrulama mesajları sunucu yerel ayarından bağımsız ve öngörülebilir olsun diye sabit İngilizce;
     # kullanıcıya gösterilecek metinler ön yüzde hata kodlarından üretilir.
@@ -31,6 +38,9 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  tomcat:
+    # Sınırı aşan bir yüklemede bağlantı koparılmadan 413 yanıtı gönderilebilsin diye.
+    max-swallow-size: 16MB
 hms:
   security:
     # Erişim tokenının mutlak geçerlilik süresi (ISO-8601). Varsayılan: bir vardiya (8 saat).

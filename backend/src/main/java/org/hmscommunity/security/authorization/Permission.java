@@ -20,7 +20,23 @@ public enum Permission {
     /** US-08: hasta bilgilerini güncelleme. */
     PATIENT_UPDATE,
     /** US-09: departmanları ve departmana göre doktorları listeleme (V4 migration'ı). */
-    DOCTOR_DIRECTORY_VIEW;
+    DOCTOR_DIRECTORY_VIEW,
+    /** US-11: boş slotları görme ve randevu oluşturma (V6 migration'ı). */
+    APPOINTMENT_CREATE,
+    /** US-12/US-13: iptal veya taşıma için herhangi bir doktorun günlük randevularını görme. */
+    APPOINTMENT_VIEW,
+    /** US-12: randevu iptali. */
+    APPOINTMENT_CANCEL,
+    /** US-13: randevuyu başka slota taşıma. */
+    APPOINTMENT_RESCHEDULE,
+    /** US-14: hekimin yalnızca kendi günlük randevularını görmesi. */
+    APPOINTMENT_VIEW_OWN,
+    /** US-17.x/US-18: hastanın tıbbi kaydını görme (V7 migration'ı). */
+    CLINICAL_RECORD_VIEW,
+    /** US-17.2/US-17.3: tıbbi geçmiş, alerji, ilaç ve rapor kaydetme. */
+    CLINICAL_RECORD_EDIT,
+    /** US-17.1: hekimin kendi muayenesine not ve tanı yazması (V8 migration'ı). */
+    CLINICAL_NOTE_EDIT;
 
     /** Spring Security yetki adı; veritabanındaki izin koduyla aynıdır. */
     public String authority() {

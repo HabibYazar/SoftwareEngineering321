@@ -31,8 +31,10 @@ import org.springframework.http.HttpHeaders;
 class PostgresDoctorDirectoryTest extends PostgresIntegrationTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final List<String> SEEDED_DEPARTMENTS = List.of("Acil Tıp", "Çocuk Sağlığı ve Hastalıkları",
-        "Genel Cerrahi", "Göz Hastalıkları", "İç Hastalıkları", "Kardiyoloji", "Nöroloji", "Ortopedi ve Travmatoloji");
+    /** db/seed altındaki iki US-09 seed dosyasının birleşimi (R__us09_synthetic..., R__us09_yilmaz...). */
+    private static final List<String> SEEDED_DEPARTMENTS = List.of("Acil Tıp", "Adli Tıp",
+        "Çocuk Sağlığı ve Hastalıkları", "Genel Cerrahi", "Göz Hastalıkları", "İç Hastalıkları", "Kardiyoloji",
+        "Nöroloji", "Ortopedi ve Travmatoloji", "Tıbbi Biyokimya");
 
     private String receptionist;
 
@@ -66,7 +68,7 @@ class PostgresDoctorDirectoryTest extends PostgresIntegrationTest {
             doctors.forEach(doctor -> assertThat(doctor.get("department").asText()).isEqualTo(department));
         }
         assertThat(getJson("/api/v1/staff?department=Kardiyoloji")).extracting(node -> node.get("displayName").asText())
-            .containsExactly("Uzm. Dr. Kerem Denemeci", "Prof. Dr. Ayla Örnekoğlu");
+            .containsSubsequence("Uzm. Dr. Kerem Denemeci", "Prof. Dr. Ayla Örnekoğlu");
     }
 
     @Test
@@ -92,6 +94,8 @@ class PostgresDoctorDirectoryTest extends PostgresIntegrationTest {
     /** Pasif departman ve doktorları, veritabanının doctors görünümüyle aynı biçimde gizlenir. */
     @Test
     void inactiveDepartmentDisappearsFromBothLists() throws Exception {
+        int doctorsBefore = getJson("/api/v1/staff?department=Göz Hastalıkları").size();
+        assertThat(doctorsBefore).isPositive();
         database().asAdministrator("UPDATE departments SET is_active = false WHERE name = ?", "Göz Hastalıkları");
         try {
             assertThat(getJson("/api/v1/departments")).extracting(node -> node.get("name").asText())
@@ -100,7 +104,7 @@ class PostgresDoctorDirectoryTest extends PostgresIntegrationTest {
         } finally {
             database().asAdministrator("UPDATE departments SET is_active = true WHERE name = ?", "Göz Hastalıkları");
         }
-        assertThat(getJson("/api/v1/staff?department=Göz Hastalıkları")).hasSize(1);
+        assertThat(getJson("/api/v1/staff?department=Göz Hastalıkları")).hasSize(doctorsBefore);
     }
 
     @Test

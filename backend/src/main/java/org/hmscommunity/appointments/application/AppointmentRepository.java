@@ -1,0 +1,54 @@
+package org.hmscommunity.appointments.application;
+
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.hmscommunity.appointments.domain.Appointment;
+import org.hmscommunity.appointments.domain.TimeSlot;
+import org.hmscommunity.appointments.domain.WorkingInterval;
+import org.hmscommunity.security.AuthenticatedStaff;
+
+/**
+ * Randevu kalıcılığı için port; üretim uygulaması PostgreSQL'dir (V6 migration'ı).
+ *
+ * <p>Yazan metotlar işlemi yapan personeli alır; veritabanı izin, durum, geçmiş zaman, çalışma saati ve
+ * çakışma kurallarını aynı işlemde yeniden denetler ve denetim kaydını tetikleyiciyle yazar.
+ */
+public interface AppointmentRepository {
+
+    /** Çalışma saatlerinin ve "bugün"ün yorumlandığı hastane saat dilimi. */
+    ZoneId hospitalZone();
+
+    /** Doktor dizininde listelenen (etkin departmana bağlı, hesabı devre dışı olmayan) hekim mi? */
+    boolean isBookable(UUID clinicianId);
+
+    List<WorkingInterval> workingHours(UUID clinicianId, DayOfWeek day);
+
+    /** [from, to) aralığında iptal edilmemiş randevuların başlangıçları. */
+    Set<Instant> occupiedStarts(UUID clinicianId, Instant from, Instant to);
+
+    /** Yeni randevuyu ekler; slot bu arada dolmuşsa {@link SlotUnavailableException} fırlatır. */
+    Appointment insert(Appointment appointment, AuthenticatedStaff actor);
+
+    /**
+     * Randevuyu satır kilidiyle okur; kilit işlem bitene kadar tutulur. Böylece aynı randevuyu iptal eden,
+     * taşıyan veya muayeneye alan eşzamanlı işlemler sıraya girer ve güncel durumu görür.
+     */
+    Optional<Appointment> findForUpdate(UUID id);
+
+    /**
+     * Randevuyu aynı doktorun başka bir slotuna taşır. Tek bir UPDATE olduğu için yeni slot doluysa
+     * ({@link SlotUnavailableException}) eski slot olduğu gibi kalır; arada iki slotun da boş olduğu bir an yoktur.
+     */
+    Appointment move(UUID id, TimeSlot slot, AuthenticatedStaff actor);
+
+    /** Doktorun [from, to) aralığındaki, iptal edilenler dahil tüm randevuları; başlangıç zamanına göre sıralı. */
+    List<ScheduledAppointment> schedule(UUID clinicianId, Instant from, Instant to);
+
+    /** Randevuyu iptal eder; slot kısmi indeksin dışında kaldığı için yeniden alınabilir olur. */
+    Appointment cancel(UUID id, AuthenticatedStaff actor);
+}

@@ -26,6 +26,17 @@ public final class PostgresErrors {
     public static final String UNIQUE_VIOLATION = "23505";
     public static final String FOREIGN_KEY_VIOLATION = "23503";
     public static final String PERMISSION_DENIED = "HA403";
+    /** V6: randevunun durumu işleme izin vermiyor. */
+    public static final String APPOINTMENT_STATE_CONFLICT = "HB001";
+    public static final String PHYSICIAN_NOT_BOOKABLE = "HB002";
+    public static final String APPOINTMENT_IN_PAST = "HB003";
+    public static final String OUTSIDE_WORKING_HOURS = "HB004";
+    /** V8: muayenenin veya randevunun durumu işleme izin vermiyor (US-15). */
+    public static final String ENCOUNTER_STATE_CONFLICT = "HB005";
+    /** V7: tıbbi kayıt artık değiştirilemez. */
+    public static final String RECORD_LOCKED = "HC001";
+    /** V6: işlemi yalnızca randevunun doktoru yapabilir. */
+    public static final String NOT_ASSIGNED_PHYSICIAN = "HC002";
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<List<Map<String, Object>>> FIELD_ERRORS = new TypeReference<>() {
@@ -50,6 +61,14 @@ public final class PostgresErrors {
 
     public static boolean hasSqlState(Throwable failure, String sqlState) {
         return serverError(failure).map(ServerErrorMessage::getSQLState).filter(sqlState::equals).isPresent();
+    }
+
+    /** Hata, adı verilen UNIQUE kısıtının veya indeksin ihlali mi? */
+    public static boolean violates(Throwable failure, String constraint) {
+        return serverError(failure)
+            .filter(message -> UNIQUE_VIOLATION.equals(message.getSQLState())
+                && constraint.equals(message.getConstraint()))
+            .isPresent();
     }
 
     /** {@code HV001} hatasının DETAIL alanındaki JSON listesini okur; okunamazsa boş liste döner. */
@@ -83,7 +102,17 @@ public final class PostgresErrors {
                 .toList());
             case UNIQUE_VIOLATION, FOREIGN_KEY_VIOLATION -> new ApiException(HttpStatus.CONFLICT, "CONFLICT",
                 "Conflict", "The request conflicts with the current state of another record.");
-            case PERMISSION_DENIED -> new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Access denied",
+            case APPOINTMENT_STATE_CONFLICT -> new ApiException(HttpStatus.CONFLICT, "APPOINTMENT_STATE_CONFLICT",
+                "Appointment state conflict", "The appointment status does not allow this operation.");
+            case ENCOUNTER_STATE_CONFLICT -> new ApiException(HttpStatus.CONFLICT, "ENCOUNTER_STATE_CONFLICT",
+                "Encounter state conflict", "The encounter or appointment status does not allow this operation.");
+            case RECORD_LOCKED -> new ApiException(HttpStatus.CONFLICT, "RECORD_LOCKED", "Record locked",
+                "This medical record can no longer be changed.");
+            case APPOINTMENT_IN_PAST -> new RequestValidationException(List.of(
+                new FieldViolation("startsAt", "InPast", "must be in the future")));
+            case OUTSIDE_WORKING_HOURS -> new RequestValidationException(List.of(
+                new FieldViolation("startsAt", "OutsideWorkingHours", "must be within the clinician's working hours")));
+            case PERMISSION_DENIED, NOT_ASSIGNED_PHYSICIAN -> new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Access denied",
                 "Your role is not permitted to perform this action.");
             default -> null;
         });
