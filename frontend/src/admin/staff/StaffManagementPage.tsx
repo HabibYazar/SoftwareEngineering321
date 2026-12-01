@@ -26,7 +26,7 @@ export function StaffManagementPage({ service, refreshVersion }: {
 
   // Başarısız yazmada form açık kalır. Başarılı yazma yalnızca sentetik listeyi yeniden yükler.
   async function operate(action: () => Promise<void>, success: string, closeForm = false) {
-    if (inFlight.current) return
+    if (inFlight.current) return false
     inFlight.current = true
     setBusy(true)
     try {
@@ -34,8 +34,10 @@ export function StaffManagementPage({ service, refreshVersion }: {
       if (closeForm) setForm(undefined)
       setFeedback({ tone: 'info', message: success })
       retry()
+      return true
     } catch (error) {
       setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Unable to complete this demo operation.' })
+      return false
     } finally {
       inFlight.current = false
       setBusy(false)
@@ -104,6 +106,7 @@ export function StaffManagementPage({ service, refreshVersion }: {
         </div> : <p className="muted" role="status">No demo staff match these filters.</p>)}
       </Card>
       {data && <StaffSettings data={data} busy={busy}
+        addDepartment={name => operate(() => service.addDepartment(name), 'Demo department added.')}
         setPermission={(target, permission, enabled) => {
           if (!enabled && !window.confirm('DEMO: Remove this permission from the preview role?')) return
           void operate(() => service.setPermission(target, permission, enabled), 'Demo permission preview updated.')

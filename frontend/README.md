@@ -2,6 +2,8 @@
 
 HMS Community is an educational hospital-management prototype. The React frontend shares a role-aware layout, warm neutral and navy themes, and accessible forms. Use synthetic accounts and records in every demo.
 
+See the [Sprint 3 and Final Sprint frontend guide](SPRINT3_FINAL_README.md) for the issue inventory, API mapping and local demo steps.
+
 | Story | Frontend workflow |
 | --- | --- |
 | US-01 and US-02 | Staff sign-in/sign-out and role-aware navigation |

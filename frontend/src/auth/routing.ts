@@ -12,6 +12,11 @@ export const auditLogsPath = '/admin/audit-logs'
 export const staffManagementPath = '/admin/staff'
 export const registrationPath = '/patients/register'
 export const patientSearchPath = '/patients/search'
+export const appointmentsPath = '/appointments'
+export const physicianSchedulePath = '/schedule/today'
+export const workingHoursPath = '/admin/working-hours'
+export const laboratoryPath = '/laboratory/worklist'
+export const wardOccupancyPath = '/wards/occupancy'
 const patientEditBase = '/patients/edit'
 
 export function patientEditPath(id: string): string {
@@ -53,7 +58,27 @@ export const workflowRoutes = [
     path: staffManagementPath, permission: 'manageDemoStaff', icon: 'staff',
     label: 'Staff management', heading: 'Staff management', description: 'Manage demo accounts, roles and departments.',
   },
-] as const satisfies readonly { path: string; permission: Permission; icon: 'medical' | 'patient' | 'search' | 'archive' | 'staff';
+  {
+    path: appointmentsPath, permission: 'manageAppointments', icon: 'patient',
+    label: 'Appointments', heading: 'Appointments', description: 'Book and manage patient appointments.',
+  },
+  {
+    path: physicianSchedulePath, permission: 'viewOwnSchedule', icon: 'medical',
+    label: 'Today’s schedule', heading: 'Today’s schedule', description: 'View your schedule and open clinical records.',
+  },
+  {
+    path: workingHoursPath, permission: 'manageWorkingHours', icon: 'staff',
+    label: 'Doctor working hours', heading: 'Doctor working hours', description: 'Manage weekly schedules for doctors.',
+  },
+  {
+    path: laboratoryPath, permission: 'enterLabResults', icon: 'medical',
+    label: 'Laboratory worklist', heading: 'Laboratory worklist', description: 'Review requests and enter test results.',
+  },
+  {
+    path: wardOccupancyPath, permission: 'viewWardDemo', icon: 'department',
+    label: 'Ward occupancy', heading: 'Ward occupancy', description: 'Review bed availability by ward.',
+  },
+] as const satisfies readonly { path: string; permission: Permission; icon: 'medical' | 'patient' | 'search' | 'archive' | 'staff' | 'department';
   label: string; heading: string; description: string }[]
 
 // Menü ve kartlara yalnızca geçerli oturumun açabileceği ekranlar gider.

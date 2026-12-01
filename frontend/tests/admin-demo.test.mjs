@@ -78,3 +78,16 @@ test('demo permission and department assignment edits cannot affect actual permi
     await assert.rejects(service.setAssignment(staff[0].id, dept.id, true), /Physician/i)
   } finally { globalThis.fetch = fetch }
 })
+
+test('administrators can add a department and assign a physician within the current demo only', async () => {
+  const service = createMockStaffManagementService()
+  await assert.rejects(service.addDepartment('   '), /department name/)
+  await assert.rejects(service.addDepartment(' cardiology '), /already exists/)
+  await service.addDepartment(' Synthetic Department ')
+  const { staff, departments } = await service.list()
+  const department = departments.find(item => item.name === 'Synthetic Department')
+  const doctor = staff.find(item => item.role === 'Physician')
+  await service.setAssignment(doctor.id, department.id, true)
+  assert.ok((await service.list()).staff.find(item => item.id === doctor.id).departmentIds.includes(department.id))
+  assert.ok(!(await createMockStaffManagementService().list()).departments.some(item => item.id === department.id))
+})

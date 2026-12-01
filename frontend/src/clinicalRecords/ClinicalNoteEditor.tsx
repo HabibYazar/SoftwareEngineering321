@@ -1,0 +1,86 @@
+import { useCallback, useState, type FormEvent } from 'react'
+import type { ScheduleItem } from '../appointments/model'
+import { useResource } from '../components/useResource'
+import { Alert, Button, Card } from '../components/ui'
+import { useUnsavedPatientForm } from '../patients/useUnsavedPatientForm'
+import { Resource, SelectField, TextArea, useAction } from '../sprintWorkflows/ui'
+import type { ClinicalNote, ClinicalRecordsService } from './model'
+import { validateNote, type FieldErrors } from './validation'
+
+type Props = { row: ScheduleItem; service: ClinicalRecordsService; onDirtyChange: (dirty: boolean) => void; demo: boolean }
+const empty = { complaint: '', findings: '', diagnosis: '', icd10Code: '' }
+
+export function ClinicalNoteEditor(props: Props & { encounterId: string }) {
+  const { service, row, encounterId } = props
+  const load = useCallback((signal: AbortSignal) => service.note(encounterId, row.patientId, signal), [service, row.patientId, encounterId])
+  // Muayene tamamlandığında son kaydedilen notu salt okunur olarak yeniden alırız.
+  const note = useResource(load, row.status === 'COMPLETED' ? 1 : 0)
+  return <Card><h2>Examination note and diagnosis</h2>
+    <Resource resource={note} loading="Loading the examination note…">{initial =>
+      <NoteForm key={row.status} {...props} initial={initial} />}</Resource>
+  </Card>
+}
+
+function NoteForm({ row, encounterId, service, onDirtyChange, demo, initial }: Props & { encounterId: string; initial: ClinicalNote | null }) {
+  const [baseline, setBaseline] = useState(() => initial ? { ...initial, icd10Code: initial.icd10Code ?? '' } : empty)
+  const [draft, setDraft] = useState(baseline)
+  const [fields, setFields] = useState<FieldErrors>({})
+  const [updated, setUpdated] = useState(initial?.updatedAt)
+  const action = useAction()
+  const readOnly = row.status !== 'IN_EXAMINATION' || initial?.editable === false || action.error?.code === 'RECORD_LOCKED'
+  const changed = draft.complaint !== baseline.complaint || draft.findings !== baseline.findings
+    || draft.diagnosis !== baseline.diagnosis || draft.icd10Code !== baseline.icd10Code
+  const dirty = !readOnly && (action.busy || changed)
+  useUnsavedPatientForm(dirty, onDirtyChange)
+  const load = useCallback((signal: AbortSignal) => service.codes(signal), [service])
+  const codes = useResource(readOnly ? null : load)
+  const catalog = codes.state.status === 'success' ? codes.state.data : []
+
+  function setField(key: keyof typeof empty, value: string) {
+    setDraft(current => ({ ...current, [key]: value }))
+    setFields({})
+    action.clear()
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (readOnly) return
+    const input = { complaint: draft.complaint.trim(), findings: draft.findings.trim(), diagnosis: draft.diagnosis.trim() || undefined,
+      icd10Code: draft.icd10Code || undefined }
+    // Kaydedilmiş tanı katalogdan çıkarılmışsa kullanıcı kodu temizleyip serbest tanıyı koruyabilir.
+    const errors = validateNote(input, catalog.map(item => item.code))
+    setFields(errors)
+    if (Object.values(errors).some(Boolean)) return
+    void action.run(signal => service.saveNote(encounterId, row.patientId, input, signal), saved => {
+      const values = { ...saved, icd10Code: saved.icd10Code ?? '' }
+      setBaseline(values); setDraft(values); setUpdated(saved.updatedAt)
+      return demo ? 'Demo: Examination note saved.' : 'Examination note saved.'
+    })
+  }
+
+  if (readOnly && !initial) return <p role="status">No note was recorded for this examination.</p>
+  return <form className="sprint-stack" onSubmit={submit} noValidate>
+    {readOnly && <Alert>This examination note is read-only.</Alert>}
+    <TextArea label="Complaint" rows={3} maxLength={2000} required value={draft.complaint} readOnly={readOnly} disabled={action.busy}
+      error={fields.complaint || action.fieldError('complaint')} onChange={event => setField('complaint', event.target.value)} />
+    <TextArea label="Findings" rows={4} maxLength={4000} required value={draft.findings} readOnly={readOnly} disabled={action.busy}
+      error={fields.findings || action.fieldError('findings')} onChange={event => setField('findings', event.target.value)} />
+    {!readOnly ? <>
+      <Resource resource={codes} loading="Loading ICD-10 codes…">{list =>
+        <SelectField label="ICD-10 code" value={draft.icd10Code} disabled={action.busy}
+          error={fields.icd10Code || action.fieldError('icd10Code')} onChange={event => setField('icd10Code', event.target.value)}>
+          <option value="">No code selected</option>
+          {draft.icd10Code && !list.some(item => item.code === draft.icd10Code) && <option value={draft.icd10Code}>{draft.icd10Code} (unavailable)</option>}
+          {list.map(item => <option key={item.code} value={item.code}>{item.code} · {item.title}</option>)}
+        </SelectField>}</Resource>
+      {codes.state.status === 'error' && draft.icd10Code && <Button variant="secondary" onClick={() => setField('icd10Code', '')}>Clear ICD-10 selection</Button>}
+    </> : draft.icd10Code && <p>ICD-10 code {draft.icd10Code}</p>}
+    <TextArea label="Diagnosis" rows={3} maxLength={1000} value={draft.diagnosis} readOnly={readOnly} disabled={action.busy}
+      hint={readOnly ? undefined : 'Enter a diagnosis or select an ICD-10 code.'}
+      error={fields.diagnosis || action.fieldError('diagnosis')} onChange={event => setField('diagnosis', event.target.value)} />
+    {updated && <p className="muted">Last saved <time dateTime={updated}>{new Date(updated).toLocaleString('en-GB', { timeZone: 'Europe/Istanbul' })}</time> (hospital time)</p>}
+    {action.feedback}
+    {!readOnly && <div className="admin-actions"><Button type="submit" disabled={action.busy || !changed} loading={action.busy}>Save examination note</Button>
+      <Button variant="secondary" disabled={action.busy || !changed} onClick={() => { setDraft(baseline); setFields({}); action.clear() }}>Discard edits</Button></div>}
+  </form>
+}

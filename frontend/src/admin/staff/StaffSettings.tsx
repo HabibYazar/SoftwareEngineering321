@@ -1,19 +1,23 @@
+import { useState } from 'react'
 import { roleLabels } from '../../auth/routing'
 import { roles, type Role } from '../../auth/types'
-import { Card } from '../../components/ui'
+import { Button, Card, TextField } from '../../components/ui'
 import { demoPermissions, type DemoPermission, type StaffSnapshot } from './model'
 
 interface SettingsProps {
   data: StaffSnapshot
   busy: boolean
   setPermission: (role: Role, permission: DemoPermission, enabled: boolean) => void
+  addDepartment: (name: string) => Promise<boolean>
   setAssignment: (id: string, departmentId: string, assigned: boolean) => void
 }
 
 // Matris bir yönetim simülasyonudur. Uygulamanın gerçek rota izinleri bu bileşenden okunmaz.
-export function StaffSettings({ data, busy, setPermission, setAssignment }: SettingsProps) {
+export function StaffSettings({ data, busy, setPermission, addDepartment, setAssignment }: SettingsProps) {
   const permissions = Object.entries(demoPermissions) as [DemoPermission, string][]
   const physicians = data.staff.filter(person => person.role === 'Physician')
+  const [departmentName, setDepartmentName] = useState('')
+  const [departmentError, setDepartmentError] = useState('')
 
   return <>
     <Card>
@@ -39,6 +43,16 @@ export function StaffSettings({ data, busy, setPermission, setAssignment }: Sett
     </Card>
     <Card>
       <h2>Demo departments and doctor assignments</h2>
+      <form className="admin-filters" noValidate onSubmit={event => {
+        event.preventDefault()
+        if (busy) return
+        if (!departmentName.trim()) { setDepartmentError('Enter a department name.'); return }
+        void addDepartment(departmentName).then(saved => { if (saved) setDepartmentName('') })
+      }}>
+        <TextField label="New department name" value={departmentName} required maxLength={100}
+          disabled={busy} error={departmentError} onChange={event => { setDepartmentName(event.target.value); setDepartmentError('') }} />
+        <div className="admin-actions"><Button type="submit" disabled={busy}>Add demo department</Button></div>
+      </form>
       <ul className="department-names">{data.departments.map(department => <li className="status-chip" key={department.id}>{department.name}</li>)}</ul>
       {physicians.length ? <div className="assignment-grid">{physicians.map(physician => <fieldset key={physician.id} disabled={busy}>
         <legend>{physician.displayName}</legend>
