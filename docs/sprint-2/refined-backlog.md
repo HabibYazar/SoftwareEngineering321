@@ -12,7 +12,7 @@ Sprint 2 covers seven parent user stories, estimated at **35 Story Points**. Mus
 
 The backlog retains the original priorities and Story Point estimates from [Sprint 1 Product Backlog V3](../sprint-1/backlog.md). This refinement adds implementation dependencies, testable acceptance checkpoints and evidence links.
 
-**Important:** GitHub Issue closure, code integration, QA verification and Product Owner acceptance are distinct states. The states below reflect GitHub Issue records checked on 23 November 2026.
+**Important:** GitHub Issue closure, code integration, QA verification and Product Owner acceptance are distinct states. The states below reflect GitHub Issue records checked on 23 November 2026 and re-checked on 2 December 2026.
 
 ## 2. Refined Sprint 2 stories
 
@@ -20,7 +20,7 @@ The backlog retains the original priorities and Story Point estimates from [Spri
 |---|---|---|---:|---|---|---|
 | 1 | [US-01 Staff Login — EP-08](https://github.com/HabibYazar/SoftwareEngineering321/issues/107) | Must | 5 | User/role data, demo accounts | Open | AuthController; backend tests; Docker login smoke test |
 | 2 | [US-02 Role-Based Access — EP-08](https://github.com/HabibYazar/SoftwareEngineering321/issues/130) | Must | 8 | US-01, permission matrix | Open | HttpSecurityConfiguration; role-based frontend routing |
-| 3 | [US-03 Audit Logging — EP-08](https://github.com/HabibYazar/SoftwareEngineering321/issues/140) | Must | 5 | Identity/session data, database triggers | Closed | Flyway V2; audit-related tests |
+| 3 | [US-03 Audit Logging — EP-08](https://github.com/HabibYazar/SoftwareEngineering321/issues/140) | Must | 5 | Identity/session data, database triggers | Open | Flyway V2; audit-related tests |
 | 4 | [US-06 Patient Registration — EP-01](https://github.com/HabibYazar/SoftwareEngineering321/issues/175) | Must | 8 | US-02, US-03, patient schema | Open | PatientController; registration UI; validation smoke test |
 | 5 | [US-07 Patient Search — EP-01](https://github.com/HabibYazar/SoftwareEngineering321/issues/186) | Must | 3 | US-06 | Open | GET patients API; frontend search tests |
 | 6 | [US-09 Doctor Directory — EP-03](https://github.com/HabibYazar/SoftwareEngineering321/issues/201) | Must | 3 | Departments, doctors, permission rules | Open | Directory API; 10 departments and 40 doctors in Docker |
