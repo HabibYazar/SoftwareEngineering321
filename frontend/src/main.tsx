@@ -28,7 +28,7 @@ Promise.all([
   createDirectoryServices(createAuthorizedRequest(session, 'viewDoctors')),
   createRegistrationService(createAuthorizedRequest(session, 'registerPatients')),
   createPatientSearchService(createAuthorizedRequest(session, 'searchPatients')),
-  createPatientProfileService(createAuthorizedRequest(session, 'editPatients')),
+  createPatientProfileService(session),
   createSprintServiceFactory(session),
 ]).then(([authService, adminServices, directory, registrationService, patientSearchService, patientProfileService, createSprintServices]) => {
   createRoot(document.getElementById('root')!).render(

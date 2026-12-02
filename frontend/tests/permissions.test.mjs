@@ -25,7 +25,7 @@ for (const role of roles) {
     const expected = {
       Receptionist: [doctor, register, search, '/appointments'],
       Administrator: [doctor, register, search, ...adminRoutes, '/admin/working-hours', '/wards/occupancy'],
-      Physician: ['/schedule/today'],
+      Physician: [search, '/schedule/today'],
       LabTechnician: ['/laboratory/worklist'],
     }[role] ?? []
     assert.deepEqual(listWorkflowRoutes(role).map(route => route.path), expected)
@@ -98,7 +98,7 @@ test('a protected transport blocks missing sessions, other roles and stale Beare
     return new Response(null, { status: 200 })
   })
   assert.equal((await request('/api/v1/patients')).status, 401)
-  for (const role of roles.filter(role => role !== 'Receptionist' && role !== 'Administrator')) {
+  for (const role of roles.filter(role => !['Receptionist', 'Administrator', 'Physician'].includes(role))) {
     session.update(demo(role))
     assert.equal((await request('/api/v1/patients')).status, 403)
   }

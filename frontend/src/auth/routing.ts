@@ -18,17 +18,33 @@ export const workingHoursPath = '/admin/working-hours'
 export const laboratoryPath = '/laboratory/worklist'
 export const wardOccupancyPath = '/wards/occupancy'
 const patientEditBase = '/patients/edit'
+const patientViewBase = '/patients/view'
 
 export function patientEditPath(id: string): string {
   return patientEditBase + '/' + encodeURIComponent(id)
 }
 
+export function patientViewPath(id: string): string {
+  return patientViewBase + '/' + encodeURIComponent(id)
+}
+
 // undefined başka bir rotayı, null ise eksik veya hatalı profil adresini ifade eder.
-export function readPatientEditPath(path: string): string | null | undefined {
-  if (path === patientEditBase) return null
-  if (!path.startsWith(patientEditBase + '/')) return undefined
-  const id = path.slice(patientEditBase.length + 1)
+function readPatientId(path: string, base: string): string | null | undefined {
+  if (path === base) return null
+  if (!path.startsWith(base + '/')) return undefined
+  const id = path.slice(base.length + 1)
   return isPatientId(id) ? id : null
+}
+
+export function readPatientEditPath(path: string) {
+  return readPatientId(path, patientEditBase)
+}
+
+export function readPatientProfilePath(path: string) {
+  const editId = readPatientEditPath(path)
+  if (editId !== undefined) return { id: editId, mode: 'edit' } as const
+  const viewId = readPatientId(path, patientViewBase)
+  if (viewId !== undefined) return { id: viewId, mode: 'view' } as const
 }
 
 export const canViewDoctors = (role: Role | null) => hasPermission(role, 'viewDoctors')
@@ -95,7 +111,8 @@ export function canAccessRoute(path: string, role: Role | null): boolean {
   if (path === '/foundation') return true
   if (role === null || !roles.includes(role)) return path === '/login'
   if (path === homePath(role)) return true
-  if (readPatientEditPath(path) !== undefined) return hasPermission(role, 'editPatients')
+  const profile = readPatientProfilePath(path)
+  if (profile) return hasPermission(role, profile.mode === 'edit' ? 'editPatients' : 'viewPatientProfiles')
   const workflow = workflowRoutes.find(route => route.path === path)
   return workflow !== undefined && hasPermission(role, workflow.permission)
 }
