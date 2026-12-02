@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) & Product Backlog
 
-> **Status: Sprint 2 requirements baseline (v1.0, 23 November 2026).** Implementation evidence and Product Owner acceptance are reported separately.
+> **Status: Sprint 2 requirements baseline, revision 1.1 (2 December 2026; baseline v1.0 of 23 November 2026).** Implementation evidence and Product Owner acceptance are reported separately.
 
 > Any changes to this document must be traceable. Entries must have a clear reason for existing / traceable link to the required functionality.
 
@@ -14,6 +14,7 @@
 | Course | BM321 / SENG321, Team 15 |
 | Baseline | Sprint 2, version 1.0 |
 | Baseline date | 23 November 2026 |
+| Current revision | 1.1 — 2 December 2026: data requirements for US-01, US-06 and US-08 added (`#114`, `#177`, `#196`); US-03 issue status corrected; gender values recorded (Product Owner decision, `#254`) |
 | Requirements owner | Hüseyin Tutak — Product Owner |
 | Architecture owner | Habib Yazar — Technical Lead |
 | QA owner | Yusuf Arda Şanlı |
@@ -36,7 +37,7 @@ All demonstration data must be synthetic. The application is not approved for cl
 - **Accepted:** the Product Owner has formally accepted the complete story.
 - A merged PR or a passing build does not automatically mean that every acceptance criterion is verified or that the parent Issue should be closed.
 
-The GitHub Issue states in this baseline were checked on 23 November 2026. Issue status and implementation evidence are deliberately tracked separately.
+The GitHub Issue states in this baseline were checked on 23 November 2026 and re-checked on 2 December 2026. Issue status and implementation evidence are deliberately tracked separately.
 
 ---
 
@@ -70,6 +71,8 @@ The GitHub Issue states in this baseline were checked on 23 November 2026. Issue
 
 Every Sprint 2 parent story is associated with its GitHub Issue, implementation files, verification tests and relevant integration evidence in the [requirements traceability matrix](sprint-2/traceability-matrix.md).
 
+Database requirements are numbered `DR-xx.y` after the story they serve and trace to that story's data sub-issue (owner `@huseyin-tutak`). They are implemented by the Flyway migrations and verified by `db-tests/schema_tests.sql`.
+
 ## 2. Refined Product Backlog (Sprint 2)
 
 The Sprint 2 baseline contains seven parent user stories totaling **35 Story Points**: 32 Must-priority points and 3 Should-priority points. Technical sub-issues do not add separate Story Points.
@@ -78,7 +81,7 @@ The Sprint 2 baseline contains seven parent user stories totaling **35 Story Poi
 |---|---|---|---|---:|---|---|
 | US-01 Staff Login | [#107](https://github.com/HabibYazar/SoftwareEngineering321/issues/107) | EP-08 | Must | 5 | Open | Login API and Docker authentication smoke test |
 | US-02 Role-Based Access | [#130](https://github.com/HabibYazar/SoftwareEngineering321/issues/130) | EP-08 | Must | 8 | Open | Security filters and automated tests |
-| US-03 Audit Logging | [#140](https://github.com/HabibYazar/SoftwareEngineering321/issues/140) | EP-08 | Must | 5 | Closed | Database audit schema and functions |
+| US-03 Audit Logging | [#140](https://github.com/HabibYazar/SoftwareEngineering321/issues/140) | EP-08 | Must | 5 | Open | Database audit schema and functions; backend `#145` and QA `#148` still open |
 | US-06 Register Patient | [#175](https://github.com/HabibYazar/SoftwareEngineering321/issues/175) | EP-01 | Must | 8 | Open | Patient API, frontend and validation tests |
 | US-07 Search Patient | [#186](https://github.com/HabibYazar/SoftwareEngineering321/issues/186) | EP-01 | Must | 3 | Open | Search API and frontend tests |
 | US-08 Update Patient | [#193](https://github.com/HabibYazar/SoftwareEngineering321/issues/193) | EP-01 | Should | 3 | Open | Update API, frontend and audit-related code |
@@ -140,6 +143,13 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 
 **Integration status:** `POST /api/v1/auth/login` and `POST /api/v1/auth/logout` are implemented. Seven role-based login cases (six demo accounts and one administrator) passed the local Docker smoke test. Logout revocation requires its own acceptance evidence.
 
+##### Dependent Data Requirements (`#114` — Owner: `@huseyin-tutak`)
+* **DR-01.1 (Role Catalogue):** The database shall store exactly the seven roles of US-02, with codes equal to the OpenAPI `LoginResponse.role` values.
+* **DR-01.2 (Accounts):** Each staff member shall have at most one user account with a unique, case-insensitive username that only an administrator can change.
+* **DR-01.3 (Password Storage):** Passwords shall be stored only as BCrypt or Argon2 hashes; any other value shall be rejected (`HV001`).
+* **DR-01.4 (Sessions):** Sessions shall store only the SHA-256 hash of the token. Logout shall end the session so that the token is rejected immediately; an administrator shall be able to end any session.
+* **DR-01.5 (Inactive Accounts):** No session shall be created for a deactivated account (`HS003`).
+
 ---
 
 #### US-02: Role-Based Access Control (`#130` — Frontend `#135`)
@@ -196,7 +206,7 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 
 **Functional Requirements:**
 
-- **FR-06.1 (Required Fields):** The frontend shall collect the patient's first name, last name, 11-digit synthetic national ID, date of birth, gender, phone number, address and condition level.
+- **FR-06.1 (Required Fields):** The frontend shall collect the patient's first name, last name, 11-digit synthetic national ID, date of birth, gender (Male or Female), phone number, address and condition level.
 - **FR-06.2 (Condition Levels):** The frontend shall provide three selectable condition levels: Mild, Moderate and Advanced.
 - **FR-06.3 (Advanced Condition):** When Advanced is selected, the frontend shall require the relative's full name, relationship degree and phone number before allowing submission.
 - **FR-06.4 (Optional Relative Information):** When Mild or Moderate is selected, relative information shall be optional. Any provided relative information shall be validated.
@@ -207,6 +217,13 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 **Verification Method:** Test all required fields, invalid data, 11-digit identity validation, condition levels, relative contact requirements, duplicate identity handling and submission feedback.
 
 **Integration status:** `POST /api/v1/patients` is implemented with PostgreSQL-backed persistence and uniqueness constraints. The local Docker smoke test confirmed rejection of an invalid gender with HTTP 400; the complete valid-registration acceptance matrix requires separate verification.
+
+##### Dependent Data Requirements (`#177` — Owner: `@huseyin-tutak`)
+* **DR-06.1 (Required Fields):** First name, last name, national ID (11 digits, synthetic, unique), date of birth (1900-01-01 to today), gender, phone, address and condition level (`MILD` | `MODERATE` | `ADVANCED`) shall be mandatory.
+* **DR-06.2 (Blank Detection):** A missing, empty or whitespace-only value shall be rejected before storage with `HV001`, reporting every failing field with its API name, column, data type and error kind.
+* **DR-06.3 (Optional Relative):** Optional relative information shall be stored as a separate one-to-one record; no record means "not provided", so no placeholder value is stored.
+* **DR-06.4 (Relative Rule):** For `ADVANCED` patients the relative's full name, relationship and phone shall be required, including when the level is raised later or the relative is removed.
+* **DR-06.5 (Gender Values):** Product Owner decision (2 December 2026, `#254`): the prototype accepts only `Male` and `Female`. The database rule (migration V5), the OpenAPI enum and the registration form use the same two values.
 
 ---
 
@@ -250,6 +267,12 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 **Integration status:** `GET /api/v1/patients/{patientId}` and `PUT /api/v1/patients/{patientId}` are implemented. The frontend also supports opt-in development mock mode. Real API integration and complete update acceptance require browser/database verification.
 
 **Audit dependency:** US-08 requires before/after audit records for successful updates. Audit infrastructure is present in PostgreSQL, but the complete acceptance criterion must be confirmed with a targeted update-and-audit integration test.
+
+##### Dependent Data Requirements (`#196` — Owner: `@huseyin-tutak`)
+* **DR-08.1 (Editable Fields):** All patient fields except the national ID shall be updatable by Receptionist and Administrator; a national ID change by any other role shall be rejected (`HV001`, `IMMUTABLE`). An administrator may correct the national ID.
+* **DR-08.2 (Same Validation):** DR-06.1 to DR-06.5 shall also apply to updates.
+* **DR-08.3 (Permission):** Only roles holding `PATIENT_UPDATE` (Administrator and Receptionist) may update a patient; other roles shall be rejected (`HA403`).
+* **DR-08.4 (Audit):** Each update shall be logged with before and after values (see US-03).
 
 
 ## 4. Non-Functional Requirements (NFRs) & Quality Measures
