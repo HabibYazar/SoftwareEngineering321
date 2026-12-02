@@ -29,7 +29,7 @@ https://github.com/HabibYazar/SoftwareEngineering321
 |---|---|---|---|
 | Habib Yazar | @HabibYazar | Technical Lead | Architecture, backend, integration |
 | Hüseyin Tutak | @huseyin-tutak | Product Owner | SRS, backlog, acceptance criteria |
-| Ali Ardıl Erkol | @aliardilerkol8-eng | Scrum Master | Sprint coordination and issue tracking |
+| Ali Ardıl Erkol | @AliArdilErkol | Scrum Master | Sprint coordination and issue tracking |
 | Yusuf Arda Şanlı | @Ekejje | QA Engineer | Testing and quality verification |
 | Yılmaz Şanlı | @Zmly007 | DevOps Engineer | CI/CD, Docker, infrastructure |
 | Arda Servet Usta | @ardaservetusta-lang | Implementation Engineer | Frontend and UI workflows |
