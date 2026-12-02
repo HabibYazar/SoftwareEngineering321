@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { visibleFieldErrors } from '../src/patients/fieldFeedback.ts'
-import { displayStoredTurkishMobile, editTurkishMobile, genderOptions, normalizeTurkishMobile } from '../src/patients/formOptions.ts'
+import { genderOptions } from '../src/patients/formOptions.ts'
+import { editPhone, normalizePhone, storedPhone } from '../src/patients/phoneNumbers.ts'
 import { createHttpRegistrationService } from '../src/patients/httpRegistrationService.ts'
 import { createMockPatientStore } from '../src/patients/mockPatientStore.ts'
 import { createHttpPatientProfileService } from '../src/patients/profile/httpProfileService.ts'
@@ -47,17 +48,17 @@ const advanced = {
   ...draft, conditionLevel: 'ADVANCED', relativeFullName: 'Synthetic Contact', relativeRelationship: 'Sibling',
 }
 
-test('registration and profile apply the same Turkish mobile rules to both phone fields', () => {
-  const accepted = ['05000000000', '0500 000 00 00']
+test('registration and profile apply the same phone rules to both phone fields', () => {
+  const accepted = ['05000000000', '0500 000 00 00', '5000000000', '+905000000000']
   const rejected = [
-    '4000000000', '5000000000', '+905000000000', '1506 434 26 32', '0500000000', '050000000000', '+904000000000',
+    '4000000000', '1506 434 26 32', '0500000000', '050000000000', '+904000000000',
     '+495000000000', '500A000000', '+90 (500 000-00-00',
     '5' + '0'.repeat(30), '5' + ' '.repeat(33) + '000000000',
   ]
 
   // Aynı sentetik örnekler hem hasta hem yakın alanında ve her iki formda kullanılır.
   for (const phone of accepted) {
-    assert.equal(normalizeTurkishMobile(phone), '+905000000000', phone)
+    assert.equal(normalizePhone(phone), '+905000000000', phone)
     for (const validate of [validateRegistration, validateProfile]) {
       const { payload } = validate({ ...advanced, phone, relativePhone: phone }, false)
       assert.equal(payload.phone, '+905000000000', phone)
@@ -65,7 +66,7 @@ test('registration and profile apply the same Turkish mobile rules to both phone
     }
   }
   for (const phone of rejected) {
-    assert.equal(normalizeTurkishMobile(phone), null, phone)
+    assert.equal(normalizePhone(phone), null, phone)
     for (const validate of [validateRegistration, validateProfile]) {
       assert.ok(validate({ ...advanced, phone, relativePhone: accepted[0] }, false).errors.phone, phone)
       assert.ok(validate({ ...advanced, phone: accepted[0], relativePhone: phone }, false).errors.relativePhone, phone)
@@ -104,26 +105,28 @@ test('POST and PUT serialize normalized patient and relative phones with the exi
 })
 
 test('phone typing adds spaces and keeps the caret at the edited digit', () => {
-  assert.deepEqual(editTurkishMobile('0506', '05064', 5), { value: '0506 4', caret: 6 })
-  assert.deepEqual(editTurkishMobile('0506 434 26 32', '0506 494 26 32', 7), { value: '0506 494 26 32', caret: 7 })
-  assert.deepEqual(editTurkishMobile('0506 434', '0506434', 4, 'deleteContentBackward'), { value: '0504 34', caret: 3 })
-  assert.deepEqual(editTurkishMobile('0506 434', '0506434', 4, 'deleteContentForward'), { value: '0506 34', caret: 4 })
+  assert.deepEqual(editPhone('0506', '05064', 5, 'TR'), { value: '0506 4', caret: 6, country: 'TR' })
+  assert.deepEqual(editPhone('0506 434 26 32', '0506 494 26 32', 7, 'TR'), { value: '0506 494 26 32', caret: 7, country: 'TR' })
+  assert.deepEqual(editPhone('0506 434', '0506434', 4, 'TR', 'deleteContentBackward'), { value: '0504 34', caret: 3, country: 'TR' })
+  assert.deepEqual(editPhone('0506 434', '0506434', 4, 'TR', 'deleteContentForward'), { value: '0506 34', caret: 4, country: 'TR' })
 })
 
 test('local phone paste replaces the selection and cannot silently truncate extra digits', () => {
-  assert.deepEqual(editTurkishMobile('', '05064342632', 11), { value: '0506 434 26 32', caret: 14 })
-  assert.deepEqual(editTurkishMobile('0506 434 26 32', '0506 999 26 32', 8), { value: '0506 999 26 32', caret: 8 })
-  assert.match(editTurkishMobile('0506 434 26 32', '050643426321', 12).error, /at most 11/)
-  assert.match(editTurkishMobile('', '0506434263x', 11).error, /starting with 05/)
+  assert.deepEqual(editPhone('', '05064342632', 11, 'TR'), { value: '0506 434 26 32', caret: 14, country: 'TR' })
+  assert.deepEqual(editPhone('0506 434 26 32', '0506 999 26 32', 8, 'TR'), { value: '0506 999 26 32', caret: 8, country: 'TR' })
+  assert.match(editPhone('0506 434 26 32', '050643426321', 12, 'TR').error, /11 digits/)
+  assert.match(editPhone('', '0506434263x', 11, 'TR').error, /Use digits/)
 })
 
 test('international mobile entry formats locally without truncating extra digits', () => {
   for (const raw of ['+905064342632', '+90 (506) 434-26-32', '0090 506 434 26 32']) {
-    assert.deepEqual(editTurkishMobile('', raw, raw.length), { value: '0506 434 26 32', caret: 14 })
+    assert.deepEqual(editPhone('', raw, raw.length, 'TR', 'insertFromPaste'), { value: '0506 434 26 32', caret: 14, country: 'TR' })
   }
-  for (const raw of ['+90', '+9050643426321', '+90 212 434 26 32', '+49 506 434 26 32']) {
-    assert.ok(editTurkishMobile('', raw, raw.length).error)
+  for (const raw of ['+90', '+9050643426321']) {
+    assert.equal(editPhone('', raw, raw.length, 'TR', 'insertFromPaste').value, raw)
+    assert.equal(normalizePhone(raw), null)
   }
+  assert.equal(normalizePhone('+90 212 434 26 32'), '+902124342632')
 })
 
 test('stored patient and relative phones open locally without rewriting unrelated legacy numbers', () => {
@@ -133,8 +136,8 @@ test('stored patient and relative phones open locally without rewriting unrelate
   assert.equal(profile.phone, '0506 434 26 32')
   assert.equal(profile.relativePhone, '0532 123 45 67')
   assert.equal(validateProfile(profile, true).payload.relativeInformation.phone, '+905321234567')
-  assert.equal(displayStoredTurkishMobile('0212 000 00 00'), '0212 000 00 00')
-  assert.equal(displayStoredTurkishMobile('+44 7700 900000'), '+44 7700 900000')
+  assert.equal(storedPhone('0212 000 00 00').value, '(0212) 000 00 00')
+  assert.equal(storedPhone('+44 7700 900000').value, '+44 7700 900000')
 })
 
 test('touched phone errors clear when the local number is corrected', () => {

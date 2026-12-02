@@ -3,6 +3,7 @@ import { hasPermission } from '../auth/permissions'
 import { useAuth } from '../auth/AuthProvider'
 import { Alert, Button, Card, TextField } from '../components/ui'
 import { PatientDetailFields, PatientRelativeFields } from './PatientDetailFields'
+import { phoneCountryField, type PhoneCountry, type PhoneField } from './phoneNumbers'
 import { finishRegistration, type RegistrationEntry } from './registrationAttempt'
 import { RegistrationSuccess } from './RegistrationSuccess'
 import { registrationMockEnabled } from './service'
@@ -38,7 +39,8 @@ export function PatientRegistrationPage({ service, onDirtyChange, onRegistered }
   const { errors } = fieldsFeedback
   const advanced = draft.conditionLevel === 'ADVANCED'
   const showRelative = advanced || includeRelative
-  const dirty = saving || includeRelative || Object.values(draft).some(value => value !== '')
+  const dirty = saving || includeRelative
+    || Object.entries(emptyRegistration).some(([field, value]) => draft[field as keyof RegistrationDraft] !== value)
   useUnsavedPatientForm(dirty, onDirtyChange)
 
   useEffect(() => () => inFlight.current?.abort(), [])
@@ -59,6 +61,12 @@ export function PatientRegistrationPage({ service, onDirtyChange, onRegistered }
     setEntry(current => ({
       ...current, draft: { ...current.draft, [field]: value }, includeRelative: keepContact || current.includeRelative,
     }))
+    fieldsFeedback.clearField(field)
+    setFeedback(null)
+  }
+
+  function updatePhone(field: PhoneField, value: string, country: PhoneCountry) {
+    setEntry(current => ({ ...current, draft: { ...current.draft, [field]: value, [phoneCountryField[field]]: country } }))
     fieldsFeedback.clearField(field)
     setFeedback(null)
   }
@@ -106,7 +114,7 @@ export function PatientRegistrationPage({ service, onDirtyChange, onRegistered }
     }
   }
 
-  const fields = { prefix: 'registration', draft, errors, onChange: update, onBlur: fieldsFeedback.touch, disabled: saving }
+  const fields = { prefix: 'registration', draft, errors, onChange: update, onBlur: fieldsFeedback.touch, onPhoneChange: updatePhone, disabled: saving }
   return <section className="intro registration" aria-labelledby="page-title">
     <div className="page-heading">
       <h1 id="page-title" tabIndex={-1}>Register a patient</h1>

@@ -18,10 +18,11 @@ const auth = () => ({ accessToken: token, tokenType: 'Bearer', role: 'Receptioni
 const id = '00000000-0000-4000-8000-000000000042'
 const draft = {
   ...emptyRegistration, firstName: 'Synthetic', lastName: 'Contract', nationalId: syntheticTurkishNationalId('100000042'),
-  dateOfBirth: '2000-01-01', gender: 'Not disclosed', phone: '05000000000',
+  dateOfBirth: '2000-01-01', gender: 'Female', phone: '05000000000',
   address: 'Synthetic address', conditionLevel: 'MILD',
 }
 const { payload } = validateRegistration(draft, false)
+assert.ok(payload, 'The synthetic contract fixture must pass the existing form validation.')
 const patient = { ...payload, id }
 const relative = { fullName: 'Synthetic Relative', relationship: 'Sibling', phone: '+905320000000' }
 

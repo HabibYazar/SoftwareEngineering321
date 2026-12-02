@@ -12,6 +12,12 @@ const allowedRoles = {
   editPatients: patientRoles,
   viewAuditLogs: ['Administrator'],
   manageDemoStaff: ['Administrator'],
+  manageAppointments: ['Receptionist'],
+  viewOwnSchedule: ['Physician'],
+  manageWorkingHours: ['Administrator'],
+  enterLabResults: ['LabTechnician'],
+  // US-22 için sunucu matrisi onaylanana kadar yalnızca yönetici demosu açılır.
+  viewWardDemo: ['Administrator'],
 } satisfies Record<string, readonly Role[]>
 
 export type Permission = keyof typeof allowedRoles

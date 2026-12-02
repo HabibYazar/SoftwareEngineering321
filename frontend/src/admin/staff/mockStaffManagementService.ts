@@ -2,7 +2,7 @@ import { roles, type Role } from '../../auth/types.ts'
 import { demoPermissions, type DemoPermission, type DemoStaff, type StaffManagementService } from './model.ts'
 
 const activeAdministrator = 'demo-admin'
-const departments = [
+const departmentSeed = [
   { id: 'demo-dept-cardiology', name: 'Cardiology' },
   { id: 'demo-dept-emergency', name: 'Emergency' },
   { id: 'demo-dept-pediatrics', name: 'Pediatrics' },
@@ -17,6 +17,7 @@ const seed: DemoStaff[] = [
 // Sadece bu servisin belleğine yazılır. Uygulamanın giriş hesapları ve yetki tablosu bu kayıtlardan bağımsızdır.
 export function createMockStaffManagementService(): StaffManagementService {
   const staff = new Map(seed.map(person => [person.id, structuredClone(person)]))
+  const departments = structuredClone(departmentSeed)
   const rolePermissions = Object.fromEntries(roles.map(role => [role, [] as DemoPermission[]])) as Record<Role, DemoPermission[]>
   rolePermissions.Administrator = Object.keys(demoPermissions) as DemoPermission[]
   rolePermissions.Receptionist = ['registerPatients', 'searchPatients']
@@ -81,6 +82,15 @@ export function createMockStaffManagementService(): StaffManagementService {
       }
       const current = person.departmentIds.filter(item => item !== departmentId)
       staff.set(id, { ...person, departmentIds: assigned ? [...current, departmentId] : current })
+    },
+    async addDepartment(value) {
+      const name = value.trim()
+      if (!name || name.length > 100) throw new Error('Enter a department name of 1–100 characters.')
+      if (departments.some(department => department.name.toLowerCase() === name.toLowerCase())) {
+        throw new Error('That demo department already exists.')
+      }
+      // Yeni bölüm ve atamalar yalnızca bu yönetim demosuna aittir.
+      departments.push({ id: 'demo-' + crypto.randomUUID(), name })
     },
   }
 }

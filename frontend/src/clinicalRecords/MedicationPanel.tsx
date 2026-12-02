@@ -1,0 +1,85 @@
+import { useCallback, useState, type FormEvent } from 'react'
+import { hospitalDate } from '../appointments/model'
+import { DateField } from '../components/DateField'
+import { isDateOnly } from '../components/dateOnly'
+import { useResource } from '../components/useResource'
+import { Button, Card, TextField } from '../components/ui'
+import { Resource, TextArea, useAction } from '../sprintWorkflows/ui'
+import type { ClinicalRecordsService, Medication, MedicationInput } from './model'
+import { earliestClinicalDate, medicationEndLimit, validateMedication, type FieldErrors } from './validation'
+
+export function MedicationPanel({ service, patientId, demo }: { service: ClinicalRecordsService; patientId: string; demo: boolean }) {
+  const load = useCallback((signal: AbortSignal) => service.medications(patientId, signal), [service, patientId])
+  const list = useResource(load)
+  const [editing, setEditing] = useState<Medication | null | undefined>()
+  const [notice, setNotice] = useState('')
+  return <Card className="sprint-stack"><div className="admin-heading-row"><h2 id="medications-heading">Medications</h2>
+    <Button variant="secondary" disabled={list.state.status !== 'success' || editing !== undefined}
+      onClick={() => { setEditing(null); setNotice('') }}>Add medication</Button></div>
+    {notice && <p role="status">{notice}</p>}
+    <Resource resource={list} loading="Loading medications…">{rows => rows.length ? <>
+      {(['CURRENT', 'PAST'] as const).map(status => {
+        const group = rows.filter(item => item.status === status)
+        const title = status === 'CURRENT' ? 'Current medications' : 'Past medications'
+        return <div key={status}><h3 id={'medications-' + status}>{title}</h3>
+          {group.length ? <div className="table-scroll" role="region" aria-labelledby={'medications-' + status} tabIndex={0}>
+            <table className="data-table"><thead><tr><th scope="col">Medication</th><th scope="col">Dosage</th>
+              <th scope="col">Start date</th><th scope="col">End date</th><th scope="col">Action</th></tr></thead>
+            <tbody>{group.map(item => <tr key={item.id}><th scope="row">{item.name}{item.notes && <small>{item.notes}</small>}</th>
+              <td>{item.dosage || '—'}</td><td>{item.startDate}</td><td>{item.endDate || 'Ongoing'}</td>
+              <td><Button variant="secondary" disabled={editing !== undefined} aria-label={'Edit ' + item.name}
+                onClick={() => { setEditing(item); setNotice('') }}>Edit</Button></td></tr>)}</tbody></table></div>
+            : <p className="muted">No {status.toLowerCase()} medications recorded.</p>}
+        </div>
+      })}
+    </> : <p role="status">No medications recorded.</p>}</Resource>
+    {editing !== undefined && <MedicationForm key={editing?.id ?? 'new'} initial={editing} save={(input, signal) =>
+      service.saveMedication(patientId, input, editing ?? undefined, signal)} close={() => setEditing(undefined)}
+      saved={() => { setEditing(undefined); list.retry(); setNotice((demo ? 'Demo: ' : '') + 'Medication saved.') }}
+      reload={() => { setEditing(undefined); list.retry() }} />}
+  </Card>
+}
+
+function MedicationForm({ initial, save, close, saved, reload }: {
+  initial: Medication | null; save: (input: MedicationInput, signal: AbortSignal) => Promise<Medication>
+  close: () => void; saved: () => void; reload: () => void
+}) {
+  const today = hospitalDate()
+  const [draft, setDraft] = useState<MedicationInput>(initial ?? { name: '', startDate: hospitalDate() })
+  const [fields, setFields] = useState<FieldErrors>({})
+  const action = useAction()
+  function change(key: keyof MedicationInput, value: string) {
+    setDraft({ ...draft, [key]: value }); setFields({}); action.clear()
+  }
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const input = { name: draft.name.trim(), startDate: draft.startDate, endDate: draft.endDate || undefined,
+      dosage: draft.dosage?.trim() || undefined, notes: draft.notes?.trim() || undefined }
+    const errors = validateMedication(input)
+    if (event.currentTarget.querySelector<HTMLInputElement>('[name="endDate"]')?.validity.badInput) errors.endDate = 'Enter a valid date.'
+    setFields(errors)
+    if (Object.values(errors).some(Boolean)) return
+    void action.run(signal => save(input, signal), () => { saved(); return 'Medication saved.' })
+  }
+
+  return <form className="admin-filters" onSubmit={submit} noValidate>
+    <TextField label="Medication name" required maxLength={200} value={draft.name} disabled={action.busy}
+      error={fields.name || action.fieldError('name')} onChange={event => change('name', event.target.value)} />
+    <TextField label="Dosage" maxLength={200} value={draft.dosage ?? ''} disabled={action.busy}
+      error={fields.dosage || action.fieldError('dosage')} onChange={event => change('dosage', event.target.value)} />
+    <DateField label="Start date" required min={earliestClinicalDate} max={today} today={today} value={draft.startDate} disabled={action.busy}
+      error={fields.startDate || action.fieldError('startDate')} onValueChange={value => change('startDate', value)} />
+    <DateField name="endDate" label="End date" min={isDateOnly(draft.startDate) ? draft.startDate : undefined} max={medicationEndLimit(today)}
+      today={today} value={draft.endDate ?? ''} disabled={action.busy}
+      error={fields.endDate || action.fieldError('endDate')} onValueChange={value => change('endDate', value)} />
+    <TextArea label="Medication notes" maxLength={1000} value={draft.notes ?? ''} disabled={action.busy}
+      error={fields.notes || action.fieldError('notes')} onChange={event => change('notes', event.target.value)} />
+    <div className="admin-actions"><Button type="submit" disabled={action.busy} loading={action.busy}>Save medication</Button>
+      <Button variant="secondary" disabled={action.busy} onClick={close}>Discard medication edits</Button>
+      {action.error?.code === 'CONCURRENT_UPDATE' && <Button variant="secondary" onClick={() => {
+        if (window.confirm('Reload the medication list and discard these edits?')) reload()
+      }}>Reload medications</Button>}
+    </div>
+    {action.feedback}
+  </form>
+}

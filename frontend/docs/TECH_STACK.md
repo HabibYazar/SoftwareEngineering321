@@ -10,13 +10,15 @@ These are the direct dependencies declared by the frontend, with exact versions 
 | --- | --- | --- | --- |
 | `react` | `^19.2.0` | `19.3.1` | Components, context, and hooks |
 | `react-dom` | `^19.2.0` | `19.3.1` | Browser rendering |
+| `libphonenumber-js` | `1.13.17` | `1.13.17` | Local country-specific phone validation and E.164 formatting with full metadata |
+| `react-day-picker` | `10.0.2` | `10.0.2` | Shared accessible calendar with month and year selection |
 | `typescript` | `~5.9.0` | `5.9.3` | Static type checking |
 | `vite` | `^7.1.0` | `7.3.8` | Development server and production bundle |
 | `@vitejs/plugin-react` | `^5.0.0` | `5.2.0` | React transforms and Fast Refresh |
 | `@types/react` | `^19.2.0` | `19.3.0` | React type declarations |
 | `@types/react-dom` | `^19.2.0` | `19.3.0` | React DOM type declarations |
 
-Use Node.js 22.18 or later for the repository's documented test workflow. The locked Vite tooling declares Node support of `^20.19.0 || >=22.12.0`. The tests also import TypeScript directly through Node's built-in type stripping. The package does not define an npm version requirement. The local versions checked were Node.js `26.13.1` and npm `11.20.0`. There are no direct routing, UI framework, or test framework dependencies. [Package manifest](../package.json) · [Lockfile](../package-lock.json)
+Use Node.js 22.18 or later for the repository's documented test workflow. The locked Vite tooling declares Node support of `^20.19.0 || >=22.12.0`. The tests also import TypeScript directly through Node's built-in type stripping. The package does not define an npm version requirement. The local versions checked were Node.js `26.13.1` and npm `11.20.0`. React DayPicker 10.0.2 declares React and React types `>=16.8.0`, Node `>=18`, typed package exports and an ESM entry point. TypeScript and Vite verify resolution with the locked React 19 stack. Its transitive packages resolve to `@date-fns/tz 1.5.0` and `date-fns 4.4.0`. [Package manifest](../package.json) · [Lockfile](../package-lock.json) · [React DayPicker package metadata](https://github.com/gpbl/react-day-picker/blob/v10.0.2/packages/react-day-picker/package.json)
 
 ## Development and verification
 
@@ -33,7 +35,7 @@ npm.cmd test
 npm.cmd run build
 ```
 
-The build script runs `tsc -b` followed by `vite build`. Tests use Node's built-in runner for contracts, authorization, navigation, validation and synthetic services. A local Vite SSR harness checks accessible patient form markup and registration actions without opening an HTTP listener. This increment adds no dependencies. Browser interaction checks are listed in the story documents. The [frontend README](../README.md) lists synthetic sign-in credentials.
+The build script runs `tsc -b` followed by `vite build`. Tests use Node's built-in runner for contracts, authorization, navigation, validation and synthetic services. A local Vite SSR harness checks accessible patient and calendar markup without opening an HTTP listener. The [frontend README](../README.md) lists synthetic sign-in credentials and remaining manual interaction checks.
 
 Backend references are Java 21 and Spring Boot 3.5.16 from the local Maven manifest, plus PostgreSQL and Flyway migrations inspected read-only. No backend runtime was started for this frontend change.
 
@@ -41,6 +43,7 @@ Backend references are Java 21 and Spring Boot 3.5.16 from the local Maven manif
 
 - `AppLayout` renders the shared sidebar, page controls, skip link, and main landmark. `Sidebar` contains the role-aware Home link, theme toggle, and sign-out action. It collapses below the shared breakpoint and restores focus to Menu when closed with Escape.
 - The app reuses `Button`, `TextField`, `Card`, `Alert`, and `Icon` for consistent semantics and styling. Flex wrapping keeps page controls usable on narrow screens. The shared CSS supplies the typography, focus outline, spacing, and control sizing.
+- `DateField` keeps a keyboard-editable date input and loads the shared calendar when opened. Calendar CSS uses theme tokens and is scoped to the date dialog. The phone country and number are form state. The existing API still receives only `phone` and `relativeInformation.phone`. The viewport and sidebar are the existing scroll containers. A CSS selector suppresses the outline only on the programmatically focused sign-in heading.
 - The light palette uses warm neutral beige. The dark palette uses navy and charcoal. `tokens.css` defines both palettes, shared spacing and motion. The theme applies through the root `data-theme` attribute and follows the system preference on first load. The user can override it with `hms.theme` in local storage. The reduced-motion preference disables token-based transitions. [Shared components](../src/components) · [Theme tokens](../src/theme/tokens.css)
 
 ## Routing and history

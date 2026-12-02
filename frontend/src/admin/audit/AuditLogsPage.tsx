@@ -1,5 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { roleLabels } from '../../auth/routing'
+import { DateField } from '../../components/DateField'
+import { calendarDateValue, isDateOnly } from '../../components/dateOnly'
 import { useResource } from '../../components/useResource'
 import { Alert, Button, Card, TextField } from '../../components/ui'
 import { auditActions, emptyAuditFilter, filterAuditEvents, type AuditFilter, type AuditService } from './model'
@@ -13,16 +15,22 @@ export function AuditLogsPage({ service, refreshVersion }: { service: AuditServi
   const [draft, setDraft] = useState(emptyAuditFilter)
   const [filter, setFilter] = useState(emptyAuditFilter)
   const [newestFirst, setNewestFirst] = useState(true)
-  const [dateError, setDateError] = useState<string>()
+  const [dateError, setDateError] = useState<{ field: 'from' | 'to'; message: string }>()
+  const today = calendarDateValue(new Date())
   const load = useCallback((signal: AbortSignal) => service!.list(signal), [service])
   const { state, retry } = useResource(service ? load : null, refreshVersion)
   const events = state.status === 'success' ? filterAuditEvents(state.data, filter, newestFirst) : []
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (draft.from && draft.to && draft.from > draft.to) {
-      setDateError('The end date must be on or after the start date.')
-      document.getElementById('audit-to')?.focus()
+    const invalid = (['from', 'to'] as const).find(field =>
+      event.currentTarget.querySelector<HTMLInputElement>('#audit-' + field)?.validity.badInput
+      || (draft[field] && !isDateOnly(draft[field])))
+    const reversed = draft.from && draft.to && draft.from > draft.to
+    if (invalid || reversed) {
+      const field = invalid ?? 'to'
+      setDateError({ field, message: invalid ? 'Enter a valid date.' : 'The end date must be on or after the start date.' })
+      document.getElementById('audit-' + field)?.focus()
       return
     }
     setDateError(undefined)
@@ -48,10 +56,12 @@ export function AuditLogsPage({ service, refreshVersion }: { service: AuditServi
               {auditActions.map(action => <option key={action}>{action}</option>)}
             </select>
           </div>
-          <TextField id="audit-from" label="From date (UTC)" type="date" value={draft.from}
-            onChange={event => { setDateError(undefined); setDraft({ ...draft, from: event.target.value }) }} />
-          <TextField id="audit-to" label="To date (UTC)" type="date" value={draft.to} error={dateError}
-            onChange={event => { setDateError(undefined); setDraft({ ...draft, to: event.target.value }) }} />
+          <DateField id="audit-from" label="From date (UTC)" today={today} value={draft.from}
+            max={isDateOnly(draft.to) ? draft.to : undefined} error={dateError?.field === 'from' ? dateError.message : undefined}
+            onValueChange={value => { setDateError(undefined); setDraft({ ...draft, from: value }) }} />
+          <DateField id="audit-to" label="To date (UTC)" today={today} value={draft.to}
+            min={isDateOnly(draft.from) ? draft.from : undefined} error={dateError?.field === 'to' ? dateError.message : undefined}
+            onValueChange={value => { setDateError(undefined); setDraft({ ...draft, to: value }) }} />
           <div className="admin-actions">
             <Button type="submit">Search</Button>
             <Button variant="secondary" onClick={() => {

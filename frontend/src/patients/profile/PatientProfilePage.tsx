@@ -3,6 +3,7 @@ import { useAuth } from '../../auth/AuthProvider'
 import { patientSearchPath } from '../../auth/routing'
 import { Alert, Button, Card } from '../../components/ui'
 import { PatientDetailFields, PatientRelativeFields } from '../PatientDetailFields'
+import { phoneCountryField, type PhoneCountry, type PhoneField } from '../phoneNumbers'
 import type { Patient } from '../types'
 import { useFieldFeedback } from '../useFieldFeedback'
 import { useUnsavedPatientForm } from '../useUnsavedPatientForm'
@@ -84,7 +85,7 @@ function ProfileForm({ initial, service, onDirtyChange, onSaved }: ProfileProps 
   const form = useRef<HTMLFormElement>(null)
   const notice = useRef<HTMLDivElement>(null)
   const focusAfterRender = useRef<'field' | 'notice' | null>(null)
-  const validation = validateProfile(draft, includeRelative)
+  const validation = validateProfile(draft, includeRelative, patient)
   const fieldsFeedback = useFieldFeedback<PatientDetailsField>('errors' in validation ? validation.errors : {})
   const { errors } = fieldsFeedback
   const changed = isProfileDirty(patient, draft, includeRelative)
@@ -106,6 +107,12 @@ function ProfileForm({ initial, service, onDirtyChange, onSaved }: ProfileProps 
   function update<Field extends PatientDetailsField>(field: Field, value: PatientDetailsDraft[Field]) {
     if (field === 'conditionLevel' && value === 'ADVANCED') setIncludeRelative(true)
     setDraft(current => ({ ...current, [field]: value }))
+    fieldsFeedback.clearField(field)
+    setFeedback(null)
+  }
+
+  function updatePhone(field: PhoneField, value: string, country: PhoneCountry) {
+    setDraft(current => ({ ...current, [field]: value, [phoneCountryField[field]]: country }))
     fieldsFeedback.clearField(field)
     setFeedback(null)
   }
@@ -143,7 +150,8 @@ function ProfileForm({ initial, service, onDirtyChange, onSaved }: ProfileProps 
     onSaved(saved.patient)
   }
 
-  const fields = { prefix: 'profile', draft, errors, disabled, onChange: update, onBlur: fieldsFeedback.touch }
+  const fields = { prefix: 'profile', draft, errors, disabled, onChange: update, onBlur: fieldsFeedback.touch,
+    onPhoneChange: updatePhone, savedPhones: { phone: patient.phone, relativePhone: patient.relativeInformation?.phone } }
   return <>
     {feedback && <div ref={notice} tabIndex={-1} className="registration-feedback">
       <Alert tone={feedback.tone}>{feedback.message}</Alert>
