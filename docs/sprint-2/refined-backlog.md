@@ -12,7 +12,7 @@ Sprint 2 covers seven parent user stories, estimated at **35 Story Points**. Mus
 
 The backlog retains the original priorities and Story Point estimates from [Sprint 1 Product Backlog V3](../sprint-1/backlog.md). This refinement adds implementation dependencies, testable acceptance checkpoints and evidence links.
 
-**Important:** GitHub Issue closure, code integration, QA verification and Product Owner acceptance are distinct states. The states below reflect GitHub Issue records checked on checked on 23 November 2026 and re-checked on 2 December 2026..
+**Important:** GitHub Issue closure, code integration, QA verification and Product Owner acceptance are distinct states. The states below reflect GitHub Issue records checked on 23 November 2026 and re-checked on 2 December 2026.
 
 ## 2. Refined Sprint 2 stories
 
