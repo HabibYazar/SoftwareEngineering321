@@ -16,3 +16,10 @@
 .sprint-workflow .data-table {
   min-width: 24rem;
 }
+
+@media (forced-colors: none) {
+  .physician-schedule-table tbody tr.physician-schedule-cancelled {
+    background: var(--disabled-bg);
+    color: var(--muted);
+  }
+}

@@ -39,6 +39,47 @@ The build script runs `tsc -b` followed by `vite build`. Tests use Node's built-
 
 Backend references are Java 21 and Spring Boot 3.5.16 from the local Maven manifest, plus PostgreSQL and Flyway migrations inspected read-only. No backend runtime was started for this frontend change.
 
+## Node coverage
+
+Node.js `26.13.1` supports the built-in coverage flag. Both runs below passed 165 tests. Run them from `frontend` in PowerShell.
+
+```powershell
+node --experimental-test-coverage --test tests/*.test.mjs
+node --experimental-test-coverage --test-coverage-include-all '--test-coverage-include=src/**/*.ts' '--test-coverage-include=src/**/*.tsx' --test tests/*.test.mjs
+```
+
+| Report | Line | Branch | Function | Files included |
+| --- | ---: | ---: | ---: | --- |
+| Default | 98.81% | 92.25% | 97.35% | 53 `.ts` application files and `tests/fixtures/turkishNationalId.mjs` |
+| Application source with `include-all` | 89.70% | 92.22% | 97.33% | All 66 `.ts` files below `src`, including `vite-env.d.ts` |
+
+The default report omits sources for which Node collected no coverage. The expanded report adds 13 `.ts` sources and scopes the inventory to application source. It can report 100% branch and function values for a file with no measured functions or branches. Repeated expanded runs produced the same line and function results and branch values of 92.22% or 92.29%. Both reports omit all 35 `.tsx` files and CSS. Node counts modules it can load directly through TypeScript stripping. Vite’s SSR transforms allow the markup tests to execute TSX and imports such as `patients/profile/service.ts`, but Node does not attribute those transformed executions to their original files in these reports.
+
+<details>
+<summary>Files in the default report</summary>
+
+| Directory | Files |
+| --- | --- |
+| `src` | `apiProblem.ts` |
+| `src/admin/audit` | `mockAuditService.ts`, `model.ts` |
+| `src/admin/staff` | `mockStaffManagementService.ts`, `model.ts` |
+| `src/appointments` | `httpAppointmentService.ts`, `model.ts` |
+| `src/auth` | `authorizedRequest.ts`, `httpAuthService.ts`, `mockAuthService.ts`, `permissions.ts`, `routing.ts`, `session.ts`, `types.ts` |
+| `src/clinicalRecords` | `httpClinicalRecordsService.ts`, `model.ts`, `validation.ts` |
+| `src/components` | `dateOnly.ts`, `resourceRequest.ts` |
+| `src/navigation` | `history.ts` |
+| `src/patients` | `fieldFeedback.ts`, `formOptions.ts`, `httpRegistrationService.ts`, `mockPatientStore.ts`, `mockRegistrationService.ts`, `patientProblem.ts`, `phoneNumbers.ts`, `recentPatients.ts`, `registrationAttempt.ts`, `types.ts`, `validation.ts` |
+| `src/patients/profile` | `httpProfileService.ts`, `mockProfileService.ts`, `model.ts`, `saveRunner.ts` |
+| `src/patients/search` | `httpSearchService.ts`, `mockSearchService.ts`, `model.ts`, `searchRunner.ts` |
+| `src/sprintWorkflows` | `http.ts`, `mockSprintServices.ts`, `mode.ts`, `model.ts`, `syntheticReport.ts` |
+| `src/staff` | `departments.ts`, `filtering.ts`, `httpDepartmentService.ts`, `httpStaffService.ts`, `mockStaffService.ts`, `pr251DepartmentPreview.ts`, `previewMode.ts`, `types.ts` |
+| `src/theme` | `preference.ts` |
+| `tests/fixtures` | `turkishNationalId.mjs` |
+
+</details>
+
+The Sprint 3 project-wide 50% requirement remains unverified. To assess it, use an approved coverage setup that maps Vite transforms to original TypeScript and TSX source, includes unexecuted frontend source and measures backend code with the project’s agreed denominator.
+
 ## Shared design and layout
 
 - `AppLayout` renders the shared sidebar, page controls, skip link, and main landmark. `Sidebar` contains the role-aware Home link, theme toggle, and sign-out action. It collapses below the shared breakpoint and restores focus to Menu when closed with Escape.

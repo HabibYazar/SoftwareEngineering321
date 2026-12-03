@@ -153,10 +153,10 @@ test('search state offers retry for transient errors and keeps authorization err
   assert.equal(states.at(-1).canRetry, false)
 })
 
-test('Receptionist and Administrator can open search and shared history safely returns after sign-out', () => {
+test('Receptionist, Administrator and Physician can open search and shared history safely returns after sign-out', () => {
   assert.equal(resolvePath(patientSearchPath, null), '/login')
   for (const role of roles) {
-    const allowed = role === 'Receptionist' || role === 'Administrator'
+    const allowed = ['Receptionist', 'Administrator', 'Physician'].includes(role)
     assert.equal(canSearchPatients(role), allowed)
     assert.equal(resolvePath(patientSearchPath, role), allowed ? patientSearchPath : homePath(role))
   }

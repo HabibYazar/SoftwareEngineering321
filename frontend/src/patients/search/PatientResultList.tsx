@@ -1,5 +1,5 @@
 import { hasPermission } from '../../auth/permissions'
-import { patientEditPath } from '../../auth/routing'
+import { patientEditPath, patientViewPath } from '../../auth/routing'
 import type { Role } from '../../auth/types'
 import { Card, Icon } from '../../components/ui'
 import type { PatientSummary } from '../recentPatients'
@@ -8,6 +8,10 @@ type SearchRecord = PatientSummary & { nationalId?: string }
 
 // Arama ve geçici listeler aynı kartı kullanır. Kimlik numarası yalnızca arama sonucu onu içeriyorsa gösterilir.
 export function PatientResultList({ patients, role }: { patients: SearchRecord[]; role: Role | null }) {
+  const canEdit = hasPermission(role, 'editPatients')
+  const canView = hasPermission(role, 'viewPatientProfiles')
+  const profilePath = canEdit ? patientEditPath : patientViewPath
+  const profileLabel = canEdit ? 'Edit profile' : 'View profile'
   return <ul className="grid patient-result-list">
     {patients.map(patient => <li key={patient.id}>
       <Card className="patient-result-card">
@@ -19,9 +23,8 @@ export function PatientResultList({ patients, role }: { patients: SearchRecord[]
           </div>
         </div>
         {patient.nationalId && <p className="muted">T.C. Kimlik No <span>{patient.nationalId}</span></p>}
-        {hasPermission(role, 'editPatients') && <a className="button button--tertiary"
-          href={'#' + patientEditPath(patient.id)}
-          aria-label={'Edit profile: ' + patient.firstName + ' ' + patient.lastName}>Edit profile <Icon name="arrow" /></a>}
+        {canView && <a className="button button--tertiary" href={'#' + profilePath(patient.id)}
+          aria-label={profileLabel + ': ' + patient.firstName + ' ' + patient.lastName}>{profileLabel} <Icon name="arrow" /></a>}
       </Card>
     </li>)}
   </ul>

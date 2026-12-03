@@ -1,10 +1,12 @@
-# US-08 patient profile editing
+# US-08 patient profiles
 
 Administrator and Receptionist can open a profile from search or from the post-registration success action. The protected route is `#/patients/edit/<uuid>`. It does not put the national ID in the URL. The form displays the national ID as read-only. Legacy 11-digit IDs remain valid for loading and editing profiles regardless of the new-registration checksum. [Story #193](https://github.com/HabibYazar/SoftwareEngineering321/issues/193) · [Frontend #200](https://github.com/HabibYazar/SoftwareEngineering321/issues/200)
 
+Under V12, Physician opens `#/patients/view/<uuid>` from search. It shows the saved patient and relative details, preserves the stored phone strings and birth date, and provides a **Back to search** link. This mode renders text and uses only the profile GET. It has no editable controls, field validation, save action or unsaved-form prompt. [US-02 permission matrix](US-02-frontend.md) · [V12 PR #278](https://github.com/HabibYazar/SoftwareEngineering321/pull/278)
+
 `GET /api/v1/patients/{patientId}` loads the matching record. `PUT /api/v1/patients/{patientId}` sends a full replacement of editable fields, without `id` or `nationalId`. Mild or Moderate optional contacts are retained unless explicitly removed. When explicitly removed, `relativeInformation` is omitted. Advanced requires contact information. Both requests use the current Bearer session. The returned UUID and immutable identity are checked before displaying success.
 
-Profile and registration use the same on-blur, touched-field and submit validation. Existing unsupported gender values display their original value. A supported option must be chosen before saving. Stored Turkish mobile numbers display as `05XX XXX XX XX`. Other legacy values remain visible and require correction before submission. PUT uses `+905XXXXXXXXX` for valid mobile numbers. The backend still accepts free-form gender strings and its documented broader phone format.
+The edit profile and registration use the same on-blur, touched-field and submit validation. Existing unsupported gender values display their original value. A supported option must be chosen before saving. The editable phone controls display saved international numbers with a country selector when the country can be identified. New or edited valid numbers are sent in E.164. API-compatible saved numbers are retained on unrelated edits. [Shared phone behavior](../README.md#shared-form-controls-and-theme)
 
 A pending save prevents duplicate writes. Failed saves preserve the draft. Cancel or navigation away uses the existing unsaved-changes guard. Successful saves update matching recent-session summaries and refresh the last submitted query when returning to search.
 

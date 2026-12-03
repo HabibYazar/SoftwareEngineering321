@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { slotTime, statusLabel, type AppointmentService, type ScheduleItem } from '../appointments/model'
+import { slotTime, statusLabel, type AppointmentService, type AppointmentStatus, type ScheduleItem } from '../appointments/model'
 import { ClinicalNoteEditor } from '../clinicalRecords/ClinicalNoteEditor'
 import { MedicalHistoryPanel } from '../clinicalRecords/MedicalHistoryPanel'
 import { MedicationPanel } from '../clinicalRecords/MedicationPanel'
@@ -38,8 +38,10 @@ function Schedule({ service, services, onDirtyChange, confirmLeave }: {
     if (confirmLeave()) { setSelected(row); action.clear() }
   }
 
-  function transition(row: ScheduleItem, complete: boolean) {
-    if (!examinations || action.busy || !confirmLeave()) return
+  function transition(row: ScheduleItem) {
+    const nextAction = examinationAction(row.status)
+    if (!nextAction || !examinations || action.busy || !confirmLeave()) return
+    const complete = nextAction === 'complete'
     if (complete && !window.confirm('Complete this examination? The note will become read-only.')) return
     void action.run(() => complete ? examinations.complete(row.id) : examinations.start(row.id), updated => {
       setSelected(updated); schedule.retry()
@@ -54,15 +56,8 @@ function Schedule({ service, services, onDirtyChange, confirmLeave }: {
       }}>Refresh schedule</Button>
     </div>
       <Resource resource={schedule} loading="Loading today’s appointments…">{rows => rows.length
-        ? <div className="table-scroll" role="region" aria-labelledby="daily-schedule" tabIndex={0}>
-          <table className="data-table"><thead><tr><th scope="col">Patient</th><th scope="col">Hospital time</th>
-            <th scope="col">Status</th><th scope="col">Action</th></tr></thead>
-            <tbody>{rows.map(row => <tr key={row.id}><th scope="row">{row.patientName}</th>
-              <td><time dateTime={row.startsAt}>{slotTime(row)}</time></td><td>{statusLabel[row.status]}</td>
-              <td><Button variant="secondary" disabled={action.busy || selected?.id === row.id}
-                aria-label={'Open clinical record for ' + row.patientName} onClick={() => select(row)}>Open record</Button></td>
-            </tr>)}</tbody></table>
-        </div> : <p role="status">You have no appointments today.</p>}</Resource>
+        ? <ScheduleTable rows={rows} selectedId={selected?.id} busy={action.busy} onSelect={select} />
+        : <p role="status">You have no appointments today.</p>}</Resource>
     </Card>
     {selected && <>
       <Card><div className="admin-heading-row"><h2>{selected.patientName}</h2>
@@ -70,10 +65,7 @@ function Schedule({ service, services, onDirtyChange, confirmLeave }: {
         <p><time dateTime={selected.startsAt}>{slotTime(selected)}</time> · <strong>{statusLabel[selected.status]}</strong></p>
         {!examinations && <Alert>Starting and completing a real examination is unavailable. The daily schedule does not provide an encounter ID for clinical notes.</Alert>}
         <div className="admin-actions">
-          {examinations && (selected.status === 'SCHEDULED' || selected.status === 'WAITING') &&
-            <Button disabled={action.busy} loading={action.busy} onClick={() => transition(selected, false)}>Start examination</Button>}
-          {examinations && selected.status === 'IN_EXAMINATION' &&
-            <Button disabled={action.busy} loading={action.busy} onClick={() => transition(selected, true)}>Complete examination</Button>}
+          {examinations && <ExaminationActionButton status={selected.status} busy={action.busy} onClick={() => transition(selected)} />}
         </div>
         {action.feedback}
       </Card>
@@ -88,6 +80,34 @@ function Schedule({ service, services, onDirtyChange, confirmLeave }: {
         : <Alert>Previous examinations are unavailable. This release has no patient examination history endpoint.</Alert>}
     </>}
   </>
+}
+
+export function ScheduleTable({ rows, selectedId, busy, onSelect }: {
+  rows: ScheduleItem[]; selectedId?: string; busy: boolean; onSelect: (row: ScheduleItem) => void
+}) {
+  return <div className="table-scroll" role="region" aria-labelledby="daily-schedule" tabIndex={0}>
+    <table className="data-table physician-schedule-table"><thead><tr><th scope="col">Patient</th><th scope="col">Hospital time</th>
+      <th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+      <tbody>{rows.map(row => <tr key={row.id} className={row.status === 'CANCELLED' ? 'physician-schedule-cancelled' : undefined}>
+        <th scope="row">{row.patientName}</th>
+        <td><time dateTime={row.startsAt}>{slotTime(row)}</time></td>
+        <td>{row.status === 'CANCELLED' ? <span className="status-chip">{statusLabel[row.status]}</span> : statusLabel[row.status]}</td>
+        <td><Button variant="secondary" disabled={busy || selectedId === row.id}
+          aria-label={'Open clinical record for ' + row.patientName} onClick={() => onSelect(row)}>Open record</Button></td>
+      </tr>)}</tbody></table>
+  </div>
+}
+
+function examinationAction(status: AppointmentStatus) {
+  if (status === 'SCHEDULED' || status === 'WAITING') return 'start'
+  if (status === 'IN_EXAMINATION') return 'complete'
+}
+
+export function ExaminationActionButton({ status, busy, onClick }: { status: AppointmentStatus; busy: boolean; onClick: () => void }) {
+  const action = examinationAction(status)
+  return action ? <Button disabled={busy} loading={busy} onClick={onClick}>
+    {action === 'start' ? 'Start examination' : 'Complete examination'}
+  </Button> : null
 }
 
 function ClinicalPanels({ service, row, demo, demoPdf }: {

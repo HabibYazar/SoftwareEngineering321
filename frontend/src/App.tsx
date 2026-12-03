@@ -9,7 +9,7 @@ import { useAuth } from './auth/AuthProvider'
 import { LoginPage } from './auth/LoginPage'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { appointmentsPath, auditLogsPath, doctorsPath, homePath, laboratoryPath, patientSearchPath, physicianSchedulePath,
-  readPatientEditPath, registrationPath, roleLabels, staffManagementPath, wardOccupancyPath, workflowRoutes, workingHoursPath } from './auth/routing'
+  readPatientProfilePath, registrationPath, roleLabels, staffManagementPath, wardOccupancyPath, workflowRoutes, workingHoursPath } from './auth/routing'
 import { AppLayout } from './components/AppLayout'
 import { PhysicianSchedulePage } from './examinations/PhysicianSchedulePage'
 import { LaboratoryPage } from './laboratory/LaboratoryPages'
@@ -56,7 +56,8 @@ function App({ audit, staffManagement, directory, registrationService, patientSe
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [searchRefreshReady, setSearchRefreshReady] = useState(false)
   const refresh = useCallback(() => setRefreshVersion(previous => previous + 1), [])
-  const patientId = readPatientEditPath(route)
+  const profile = readPatientProfilePath(route)
+  const profileMode = profile?.mode
   const [recent, setRecent] = useState<{ session: object; patients: PatientSummary[] } | null>(null)
   const recentPatients = recent?.session === sessionMarker ? recent.patients : []
 
@@ -78,12 +79,12 @@ function App({ audit, staffManagement, directory, registrationService, patientSe
 
   useEffect(() => {
     const title = route === '/foundation' ? 'Architecture foundation'
-      : patientId !== undefined ? 'Edit patient profile'
+      : profileMode ? (profileMode === 'edit' ? 'Edit patient profile' : 'View patient profile')
       : workflowRoutes.find(workflow => workflow.path === route)?.label
         ?? (role ? roleLabels[role] + ' home' : 'Staff sign in')
     document.title = title + ' | HMS Community'
     document.getElementById('page-title')?.focus()
-  }, [patientId, role, route])
+  }, [profileMode, role, route])
 
   // Arama ekranı ancak geçerli bir sorgu gönderildiyse ortak Refresh eylemini açar.
   const navigation = {
@@ -116,16 +117,18 @@ function App({ audit, staffManagement, directory, registrationService, patientSe
     {route === registrationPath && <ProtectedRoute path={registrationPath}>
       <PatientRegistrationPage service={registrationService} onDirtyChange={setRegistrationDirty} onRegistered={recordRegistration} />
     </ProtectedRoute>}
-    {/* Düzenlemeden dönünce ölçütler korunur. İş akışından veya oturumdan çıkınca arama kaldırılır. */}
-    {(route === patientSearchPath || patientId !== undefined) && <ProtectedRoute path={patientSearchPath}>
+    {/* Profilden dönünce ölçütler korunur. İş akışından veya oturumdan çıkınca arama kaldırılır. */}
+    {(route === patientSearchPath || profile) && <ProtectedRoute path={patientSearchPath}>
       <div hidden={route !== patientSearchPath}>
         <PatientSearchPage service={patientSearchService} refreshVersion={refreshVersion}
           onRefreshReady={setSearchRefreshReady} active={route === patientSearchPath} recentPatients={recentPatients} />
       </div>
     </ProtectedRoute>}
-    {patientId !== undefined && <ProtectedRoute path={route}>
-      <PatientProfilePage key={route} patientId={patientId} service={patientProfileService}
-        onDirtyChange={setProfileDirty} onSaved={recordUpdate} />
+    {profile && <ProtectedRoute path={route}>
+      {profile.mode === 'edit'
+        ? <PatientProfilePage key={route} mode="edit" patientId={profile.id} service={patientProfileService}
+          onDirtyChange={setProfileDirty} onSaved={recordUpdate} />
+        : <PatientProfilePage key={route} mode="view" patientId={profile.id} load={patientProfileService.load} />}
     </ProtectedRoute>}
     {sprint && route === appointmentsPath && <ProtectedRoute path={route}>
       <AppointmentsPage service={sprint.appointments} examinations={sprint.examinations} demo={sprint.mode === 'demo'} />
