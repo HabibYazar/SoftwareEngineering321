@@ -165,6 +165,12 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 - **FR-02.3 (Menu Visibility):** The frontend shall hide navigation items and workflow actions that are not authorized for the signed-in user's role.
 - **FR-02.4 (Protected Routes):** The frontend shall prevent unauthorized access through direct URLs, browser history navigation and page refresh.
 - **FR-02.5 (Authorization Errors):** The frontend shall handle applicable HTTP 401 responses by invalidating the current client session and HTTP 403 responses by displaying an access-denied message without incorrectly logging the user out.
+- - **FR-02.6 (Physician Patient Access):** The frontend shall allow authorized Physicians to search patients and view existing patient profiles according to the approved `PATIENT_VIEW` permission.
+- **FR-02.7 (Permission Separation):** The frontend shall distinguish patient viewing permissions from patient registration and updating permissions.
+- **FR-02.8 (Physician Write Restrictions):** The frontend shall prevent Physicians from accessing patient registration and demographic editing workflows, including through direct navigation.
+- **FR-02.9 (Existing Role Permissions):** The frontend shall preserve the approved patient registration and editing permissions of Administrator and Receptionist roles.
+
+**Requirement Change Reference:** V12 permission migration, PR #278 and frontend PR #282.
 
 **Verification Method:** Test all seven roles, menu visibility, direct URL access, refresh, browser navigation, session expiration and HTTP 401/403 responses.
 
@@ -240,6 +246,12 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 - **FR-07.3 (Empty Results):** When no matching patients are found, the frontend shall display a clear "No patient found" message.
 - **FR-07.4 (Search Feedback):** The frontend shall display appropriate loading and error states and distinguish failed requests from successful searches with no results.
 - **FR-07.5 (Patient Selection):** The frontend shall allow an authorized Receptionist to select a matching patient and navigate to that patient's profile.
+- - **FR-07.6 (Authorized Patient Search):** The frontend shall allow authorized Administrator, Receptionist and Physician roles to search existing patient records.
+- **FR-07.7 (Role-Based Profile Navigation):** The frontend shall provide patient profile navigation according to the authenticated user's viewing and editing permissions.
+- **FR-07.8 (Physician Read-Only Access):** The frontend shall direct Physicians to a read-only patient profile when selecting a patient search result.
+- **FR-07.9 (Search Context Preservation):** The frontend shall preserve the relevant patient search context when returning from the read-only profile.
+
+**Requirement Change Reference:** V12 permission migration and frontend PR #282.
 
 **Verification Method:** Test exact national ID lookup, partial-name queries, multiple results, empty results, network failures and navigation to a selected patient's profile.
 
@@ -261,6 +273,12 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 - **FR-08.4 (Advanced Condition Validation):** When the patient's condition level is Advanced, including when changed from Mild or Moderate, the frontend shall require valid relative contact information before allowing an update.
 - **FR-08.5 (Update Feedback):** The frontend shall display saving, success and error states, prevent duplicate update submissions and warn users before discarding unsaved changes.
 - **FR-08.6 (Updated Patient Information):** After a successful update, the frontend shall display the updated patient information in subsequent authorized patient searches and profile views.
+- - **FR-08.7 (Patient Update Authorization):** The frontend shall restrict demographic patient updates to authorized users holding the applicable patient update permission.
+- **FR-08.8 (Read-Only Patient Profile):** The frontend shall allow authorized Physicians to view existing patient information without exposing editing or saving controls.
+- **FR-08.9 (Unauthorized Update Protection):** The frontend shall prevent unauthorized patient update submissions before initiating HTTP update requests or modifying development mock data.
+- **FR-08.10 (Clinical Permission Preservation):** The frontend shall preserve separately authorized physician clinical record operations when restricting demographic patient editing.
+
+**Requirement Change Reference:** V12 permission migration and frontend PR #282.
 
 **Verification Method:** Test patient selection, read-only national ID, editable fields, shared validation rules, Advanced relative contact requirements, synthetic patient updates, updated search results, unsaved changes warnings and access restrictions.
 
@@ -273,6 +291,153 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 * **DR-08.2 (Same Validation):** DR-06.1 to DR-06.5 shall also apply to updates.
 * **DR-08.3 (Permission):** Only roles holding `PATIENT_UPDATE` (Administrator and Receptionist) may update a patient; other roles shall be rejected (`HA403`).
 * **DR-08.4 (Audit):** Each update shall be logged with before and after values (see US-03).
+
+### 3.3 Epic EP-02: Appointment Management — Sprint 3
+
+#### US-11: Create Appointment (`#181`)
+
+##### Frontend Requirements (`#188` — Owner: `@ardaservetusta-lang`)
+
+- **FR-11.1 (Patient Selection):** The frontend shall allow an authorized Receptionist to search for and select an existing registered patient.
+- **FR-11.2 (Physician Selection):** The frontend shall allow the Receptionist to select a department and display the corresponding physicians.
+- **FR-11.3 (Date and Time Validation):** The frontend shall prevent the selection of past appointment dates and times.
+- **FR-11.4 (Available Time Slots):** The frontend shall display only available 15-minute slots within the selected physician's working hours, as provided by the backend.
+- **FR-11.5 (Appointment Creation):** The frontend shall allow the Receptionist to submit the selected patient, physician and appointment time using the approved API contract.
+- **FR-11.6 (Booking Conflict):** The frontend shall display an appropriate error message when the selected appointment slot is no longer available.
+- **FR-11.7 (Submission Feedback):** The frontend shall display loading, success and error states and prevent duplicate submissions while a booking request is pending.
+- **FR-11.8 (Availability Refresh):** The frontend shall refresh appointment and availability information after a successful booking.
+
+**Verification Method:** Test registered patient selection, department-based physician filtering, available slots, past dates, booking conflicts, successful submissions and API error handling.
+
+#### US-12: Cancel Appointment (`#174`)
+
+##### Frontend Requirements (`#178` — Owner: `@ardaservetusta-lang`)
+
+- **FR-12.1 (Appointment Selection):** The frontend shall allow an authorized Receptionist to select an existing appointment for cancellation.
+- **FR-12.2 (Cancellation Eligibility):** The frontend shall display cancellation actions only for appointments eligible for cancellation.
+- **FR-12.3 (Cancellation Confirmation):** The frontend shall request confirmation before submitting a cancellation request.
+- **FR-12.4 (Completed Appointment Protection):** The frontend shall prevent the cancellation of completed appointments.
+- **FR-12.5 (Status Update):** The frontend shall display the updated appointment status after a successful cancellation.
+- **FR-12.6 (Released Slot):** The frontend shall refresh available time slots after cancellation so that the released slot can be offered again when confirmed by the backend.
+- **FR-12.7 (Error Handling):** The frontend shall display appropriate error messages for failed, repeated or unauthorized cancellation requests without reporting false success.
+
+**Verification Method:** Test successful cancellation, confirmation, released slot availability, repeated cancellation, completed appointment restrictions and API errors.
+
+#### US-13: Reschedule Appointment (`#97`)
+
+##### Frontend Requirements (`#99` — Owner: `@ardaservetusta-lang`)
+
+- **FR-13.1 (Appointment Selection):** The frontend shall allow an authorized Receptionist to select an appointment eligible for rescheduling.
+- **FR-13.2 (Current Appointment Information):** The frontend shall display the existing patient, physician and appointment time before rescheduling.
+- **FR-13.3 (Available Time Slots):** The frontend shall display available 15-minute slots according to the availability, working-hour and overlap rules defined in US-11.
+- **FR-13.4 (Appointment Identity):** The frontend shall preserve the existing patient and physician association when rescheduling an appointment.
+- **FR-13.5 (Invalid Rescheduling):** The frontend shall prevent rescheduling of appointments whose current status does not permit this operation.
+- **FR-13.6 (Appointment Update):** The frontend shall display the updated appointment time after successful rescheduling.
+- **FR-13.7 (Failure Handling):** The frontend shall display an appropriate error message if rescheduling fails and shall not present the requested time as confirmed.
+
+**Verification Method:** Test successful rescheduling, unavailable slots, past appointment times, conflicting requests, appointment identity preservation and failed-request handling.
+
+#### US-14: Physician Daily Schedule (`#101`)
+
+##### Frontend Requirements (`#104` — Owner: `@ardaservetusta-lang`)
+
+- **FR-14.1 (Schedule Access):** The frontend shall provide access to the daily appointment schedule for the authorized Physician role.
+- **FR-14.2 (Physician Appointment Scope):** The frontend shall display only the authenticated physician's appointments for the current day.
+- **FR-14.3 (Chronological Ordering):** The frontend shall display appointments in ascending chronological order.
+- **FR-14.4 (Appointment Information):** The frontend shall display the patient name, appointment time and current status for each appointment.
+- **FR-14.5 (Cancelled Appointment Visibility):** The frontend shall keep cancelled appointments visible in their chronological positions within the daily schedule.
+- **FR-14.6 (Cancelled Appointment Presentation):** The frontend shall visually distinguish cancelled appointments using a muted appearance and a readable Cancelled label.
+- **FR-14.7 (Cancelled Appointment Restrictions):** The frontend shall prevent examination start and completion actions for cancelled appointments.
+- **FR-14.8 (Schedule Feedback):** The frontend shall display appropriate loading, empty and error states.
+- **FR-14.9 (Theme Compatibility):** The frontend shall maintain readable appointment information in both light and dark themes without relying exclusively on color to communicate appointment status.
+
+**Verification Method:** Test physician-specific appointments, chronological ordering, appointment information, cancelled appointment visibility, unauthorized access, empty schedules and light/dark theme compatibility.
+
+**Requirement Change Reference:** Product Owner feedback in issue #234 and frontend PR #282.
+
+### 3.4 Epic EP-04: Outpatient Management — Sprint 3
+
+#### US-15: Start and Complete Examination (`#106`)
+
+##### Frontend Requirements (`#109` — Owner: `@ardaservetusta-lang`)
+
+- **FR-15.1 (Examination Access):** The frontend shall provide examination lifecycle actions through the authorized physician's appointment workflow.
+- **FR-15.2 (Physician Ownership):** The frontend shall allow examination initiation only for appointments assigned to the authenticated physician.
+- **FR-15.3 (Start Examination):** The frontend shall provide an action to start an eligible examination.
+- **FR-15.4 (Complete Examination):** The frontend shall provide an action to complete an examination that is currently in progress.
+- **FR-15.5 (Status Transition):** The frontend shall display examination status according to the approved lifecycle: Scheduled → In Examination → Completed.
+- **FR-15.6 (Cancelled Appointment Protection):** The frontend shall prevent examination initiation for cancelled appointments.
+- **FR-15.7 (Invalid Transition Protection):** The frontend shall prevent unsupported lifecycle actions and display appropriate error messages when a transition is rejected.
+- **FR-15.8 (Status Synchronization):** The frontend shall update the displayed status after a successful examination lifecycle operation.
+
+**Verification Method:** Test examination initiation, completion, status transitions, assigned physician restrictions, cancelled appointments and invalid transition handling.
+
+### 3.5 Epic EP-05: Electronic Medical Records (EMR) — Sprint 3
+
+#### US-17.1: Examination Note and Diagnosis (`#116`)
+
+##### Frontend Requirements (`#120` — Owner: `@ardaservetusta-lang`)
+
+- **FR-17.1.1 (Examination Context):** The frontend shall associate the clinical note workflow with the selected patient and examination.
+- **FR-17.1.2 (Clinical Note Fields):** The frontend shall provide fields for recording the patient's complaint, examination findings and diagnosis.
+- **FR-17.1.3 (ICD-10 Diagnosis):** The frontend shall allow authorized Physicians to select a diagnosis from the approved ICD-10 subset.
+- **FR-17.1.4 (Free-Text Diagnosis):** The frontend shall allow diagnosis information to be entered as free text according to the approved API contract.
+- **FR-17.1.5 (Input Validation):** The frontend shall validate required clinical note information before submission.
+- **FR-17.1.6 (Note Editing):** The frontend shall allow authorized editing of clinical notes until the associated examination is completed.
+- **FR-17.1.7 (Read-Only Notes):** The frontend shall display clinical notes associated with completed examinations in read-only mode.
+- **FR-17.1.8 (Submission Feedback):** The frontend shall display loading, saving, success and error states for clinical note operations.
+- **FR-17.1.9 (Unsaved Changes):** The frontend shall warn the user before discarding unsaved clinical note changes.
+
+**Verification Method:** Test required clinical fields, ICD-10 selection, free-text diagnosis, patient and examination association, note editing, completed examination restrictions and failed submissions.
+
+#### US-17.2: Medical History and Allergies (`#123`)
+
+##### Frontend Requirements (`#127` — Owner: `@ardaservetusta-lang`)
+
+- **FR-17.2.1 (Medical History Display):** The frontend shall display the selected patient's medical history to an authorized Physician.
+- **FR-17.2.2 (Chronic Conditions):** The frontend shall allow authorized recording and viewing of chronic medical conditions.
+- **FR-17.2.3 (Previous Illnesses and Surgeries):** The frontend shall allow authorized recording and viewing of previous illnesses and surgical history.
+- **FR-17.2.4 (Allergy Information):** The frontend shall allow authorized recording of drug, food and other allergies.
+- **FR-17.2.5 (Allergy Warning):** The frontend shall display recorded allergies as prominent warnings within the examination workflow.
+- **FR-17.2.6 (Unknown Allergy Status):** The frontend shall distinguish unknown allergy information from a confirmed absence of known allergies.
+- **FR-17.2.7 (Input Validation):** The frontend shall validate required medical history and allergy information before submission.
+- **FR-17.2.8 (Concurrent Update Handling):** The frontend shall display an appropriate conflict message when an update is rejected because the underlying medical record has changed.
+- **FR-17.2.9 (Access Restrictions):** The frontend shall restrict medical history and allergy operations according to the approved role-permission matrix.
+
+**Verification Method:** Test medical history recording, chronic conditions, previous illnesses, surgeries, allergy categories, allergy warnings, unknown allergy status, concurrent updates and unauthorized access.
+
+#### US-17.3: Medication History and Reports (`#129`)
+
+##### Frontend Requirements (`#134` — Owner: `@ardaservetusta-lang`)
+
+- **FR-17.3.1 (Medication History):** The frontend shall display the selected patient's current and past medications.
+- **FR-17.3.2 (Medication Recording):** The frontend shall allow authorized Physicians to record medication information.
+- **FR-17.3.3 (Medication Dates):** The frontend shall provide fields for medication start and end dates according to the approved data model.
+- **FR-17.3.4 (Date Validation):** The frontend shall prevent submission of medication records whose end date precedes the start date.
+- **FR-17.3.5 (Medical Report Creation):** The frontend shall allow authorized Physicians to create medical reports using the supported report categories.
+- **FR-17.3.6 (PDF Attachment):** The frontend shall allow authorized Physicians to attach medical reports in PDF format according to the approved API contract.
+- **FR-17.3.7 (Report Ordering):** The frontend shall display medical reports in chronological order as defined by the approved API contract.
+- **FR-17.3.8 (Report Access):** The frontend shall allow authorized users to view saved medical reports and access available PDF attachments.
+- **FR-17.3.9 (Submission Feedback):** The frontend shall display appropriate loading, success, validation and error states.
+- **FR-17.3.10 (Access Control):** The frontend shall restrict medication and medical report operations according to the approved role-permission matrix.
+
+**Verification Method:** Test current and past medications, medication dates, invalid date ranges, report creation, valid and invalid PDF attachments, report ordering, report access and unauthorized operations.
+
+#### US-18: View Patient History (`#138`)
+
+##### Frontend Requirements (`#142` — Owner: `@ardaservetusta-lang`)
+
+- **FR-18.1 (Previous Examinations):** The frontend shall display previous examinations associated with the selected patient.
+- **FR-18.2 (Reverse Chronological Ordering):** The frontend shall display previous examinations from newest to oldest.
+- **FR-18.3 (Examination Information):** The frontend shall display the examination date, physician and diagnosis for each historical examination.
+- **FR-18.4 (Clinical Note Access):** The frontend shall allow authorized users to view the clinical note associated with a previous examination.
+- **FR-18.5 (Authorized Roles):** The frontend shall restrict clinical note access to authorized Physician and Administrator roles.
+- **FR-18.6 (Unauthorized Access Protection):** The frontend shall not expose clinical note information or related navigation actions to unauthorized roles.
+- **FR-18.7 (Read-Only Historical Notes):** The frontend shall display completed examination notes in read-only mode.
+- **FR-18.8 (History Feedback):** The frontend shall display appropriate loading, empty-history and error states.
+- **FR-18.9 (Patient Context):** The frontend shall preserve the selected patient context while displaying previous examinations and clinical note details.
+
+**Verification Method:** Test patient-specific examination history, reverse chronological ordering, examination information, Physician and Administrator permissions, unauthorized access and read-only clinical notes.
 
 
 ## 4. Non-Functional Requirements (NFRs) & Quality Measures
