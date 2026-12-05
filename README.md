@@ -154,7 +154,7 @@ The [Sprint 2 integration and verification report](docs/sprint-2/README.md) docu
 |---|---|---|
 | Lead Software Architect & Technical Lead | Habib Yazar | @HabibYazar |
 | Product Owner & Requirements Engineer | Hüseyin Tutak | @huseyin-tutak |
-| Scrum Master & Agile Process Coach | Ali Ardıl Erkol | @aliardilerkol8-eng |
+| Scrum Master & Agile Process Coach | Ali Ardıl Erkol | @AliArdilErkol |
 | Quality Assurance & Test Automation Engineer | Yusuf Arda Şanlı | @Ekejje |
 | DevOps & CI/CD Infrastructure Engineer | Yılmaz Şanlı | @Zmly007 |
 | Implementation & Integration Engineer | Arda Servet Usta | @ardaservetusta-lang |
