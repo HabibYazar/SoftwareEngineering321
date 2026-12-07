@@ -94,7 +94,7 @@ The project targets at least 50% unit-test coverage by Sprint 3, with integratio
 
 - Product Backlog and Requirements — @huseyin-tutak
 - Architecture and Backend Accountability — @HabibYazar
-- Agile Tracking — @AliArdilErkol
+- Agile Tracking — @aliardilerkol8-eng
 - Quality Assurance — @Ekejje
 - DevOps and CI/CD — @Zmly007
 - Frontend and Integration — @ardaservetusta-lang
