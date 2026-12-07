@@ -57,9 +57,9 @@ class PostgresAppointmentCancellationTest extends PostgresAppointmentSupport {
     @Test
     void completedAppointmentCannotBeCancelled() throws Exception {
         UUID id = bookViaApi(slot(10, 0));
-        examine(id, "IN_EXAMINATION");
+        UUID encounter = startEncounter(id);
         cancel(id, receptionistToken).andExpect(status().isConflict());
-        examine(id, "COMPLETED");
+        completeEncounter(id, encounter);
 
         cancel(id, receptionistToken).andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("APPOINTMENT_STATE_CONFLICT"));
