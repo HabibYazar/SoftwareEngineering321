@@ -10,7 +10,7 @@
 |---|---|---|---|
 | ARCH | Lead Software Architect and Technical Lead | @HabibYazar | Habib Yazar |
 | PO | Product Owner and Requirements Engineer | @huseyin-tutak | Hüseyin Tutak |
-| SM | Scrum Master and Agile Process Coach | @AliArdilErkol | Ali Ardıl Erkol |
+| SM | Scrum Master and Agile Process Coach | @aliardilerkol8-eng | Ali Ardıl Erkol |
 | QA | Quality Assurance and Test Automation Engineer | @Ekejje | Yusuf Arda Şanlı |
 | DEVOPS | DevOps and CI/CD Infrastructure Engineer | @Zmly007 | Yılmaz Şanlı |
 | IMPL | Implementation and Integration Engineer | @ardaservetusta-lang | Arda Servet Usta |
