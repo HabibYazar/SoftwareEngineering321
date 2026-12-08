@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) & Product Backlog
 
-> **Status: Sprint 2 requirements baseline, revision 1.1 (2 December 2026; baseline v1.0 of 23 November 2026).** Implementation evidence and Product Owner acceptance are reported separately.
+> **Status: Sprint 3 requirements, revision 1.2 (8 December 2026; Sprint 2 baseline v1.0 of 23 November 2026).** Implementation evidence and Product Owner acceptance are reported separately.
 
 > Any changes to this document must be traceable. Entries must have a clear reason for existing / traceable link to the required functionality.
 
@@ -14,19 +14,20 @@
 | Course | BM321 / SENG321, Team 15 |
 | Baseline | Sprint 2, version 1.0 |
 | Baseline date | 23 November 2026 |
-| Current revision | 1.1 — 2 December 2026: data requirements for US-01, US-06 and US-08 added (`#114`, `#177`, `#196`); US-03 issue status corrected; gender values recorded (Product Owner decision, `#254`) |
+| Current revision | 1.2 — 8 December 2026: Sprint 3 refined backlog added (section 2.2); data requirements for US-11 to US-18 added (`#183`, `#102`, `#117`, `#124`, `#131`, `#139`; V13 in `#284`); Sprint 2 issue statuses updated; scope and constraints updated for Sprint 3; list formatting of FR-02.6, FR-07.6 and FR-08.7 corrected |
+| Previous revision | 1.1 — 2 December 2026: data requirements for US-01, US-06 and US-08 added (`#114`, `#177`, `#196`); US-03 issue status corrected; gender values recorded (Product Owner decision, `#254`) |
 | Requirements owner | Hüseyin Tutak — Product Owner |
 | Architecture owner | Habib Yazar — Technical Lead |
 | QA owner | Yusuf Arda Şanlı |
 | Repository | https://github.com/HabibYazar/SoftwareEngineering321 |
 | API contract | [OpenAPI 3.1](../api/openapi.yaml) |
-| Refined backlog | [Sprint 2 Refined Backlog](sprint-2/refined-backlog.md) |
+| Refined backlog | [Sprint 2 Refined Backlog](sprint-2/refined-backlog.md); Sprint 3 in section 2.2 |
 | Quality specifications | [NFR and Quality Measures](sprint-2/quality-measures.md) |
-| Verification | [Sprint 2 Integration Report](sprint-2/README.md) |
+| Verification | [Sprint 2 Integration Report](sprint-2/README.md); Sprint 3 integration checks in `#234` |
 
 ### 1.1 Purpose and scope
 
-This SRS establishes the functional and quality requirements for the educational HMS Community prototype. Sprint 2 focuses on staff authentication, authorization, audit infrastructure, patient registration, search and update, and the clinician directory. Appointment scheduling, clinical examinations and laboratory workflows belong to later iterations.
+This SRS establishes the functional and quality requirements for the educational HMS Community prototype. Sprint 2 covered staff authentication, authorization, audit infrastructure, patient registration, search and update, and the clinician directory. Sprint 3 (Week 8 MVP) adds appointment management, the physician daily schedule, the outpatient examination and core electronic medical records. Laboratory workflows belong to the Final iteration.
 
 All demonstration data must be synthetic. The application is not approved for clinical deployment.
 
@@ -37,15 +38,16 @@ All demonstration data must be synthetic. The application is not approved for cl
 - **Accepted:** the Product Owner has formally accepted the complete story.
 - A merged PR or a passing build does not automatically mean that every acceptance criterion is verified or that the parent Issue should be closed.
 
-The GitHub Issue states in this baseline were checked on 23 November 2026 and re-checked on 2 December 2026. Issue status and implementation evidence are deliberately tracked separately.
+The GitHub Issue states in this document were checked on 23 November 2026 and re-checked on 2 and 8 December 2026. Issue status and implementation evidence are deliberately tracked separately.
 
 ---
 
 ### 1.3 Stakeholders and operating context
 
-- **Receptionists:** register, search and update patients; browse doctors.
+- **Receptionists:** register, search and update patients; browse doctors; book, cancel and reschedule appointments.
 - **Administrators:** access permitted administration functions.
-- **Physicians and other staff:** authenticate and use functions allowed by the role-permission matrix.
+- **Physicians:** view their daily schedule, run examinations and keep the medical records of their patients.
+- **Other staff:** authenticate and use functions allowed by the role-permission matrix.
 - **Product Owner:** validates requirements and acceptance criteria.
 - **QA team:** verifies requirements through reproducible tests.
 
@@ -55,7 +57,7 @@ The GitHub Issue states in this baseline were checked on 23 November 2026 and re
 - **REST API:** Spring Boot, JSON, `/api/v1` endpoints.
 - **Authentication:** username/password login and Bearer session tokens.
 - **Database:** PostgreSQL 17 with JDBC and Flyway migrations.
-- **Future external systems:** laboratory devices and national healthcare integrations are outside the Sprint 2 implementation.
+- **Future external systems:** laboratory devices and national healthcare integrations are outside the current implementation.
 
 ### 1.5 Assumptions and constraints
 
@@ -64,32 +66,53 @@ The GitHub Issue states in this baseline were checked on 23 November 2026 and re
 - Protected operations require appropriate staff permissions.
 - National ID uniqueness is enforced in the database.
 - Architecture is a modular monolith with one backend deployment.
-- Sprint 2 does not implement appointment booking, examinations or laboratory workflows.
+- Hospital local time is Europe/Istanbul: working hours, appointment slots and "today" in the physician schedule use it.
+- Laboratory workflows (US-19 to US-21) belong to the Final iteration and are not part of Sprint 3.
 - Quality targets must not be reported as achieved without measurement evidence.
 
 ### 1.6 Requirement traceability
 
 Every Sprint 2 parent story is associated with its GitHub Issue, implementation files, verification tests and relevant integration evidence in the [requirements traceability matrix](sprint-2/traceability-matrix.md).
 
-Database requirements are numbered `DR-xx.y` after the story they serve and trace to that story's data sub-issue (owner `@huseyin-tutak`). They are implemented by the Flyway migrations and verified by `db-tests/schema_tests.sql`.
+Database requirements are numbered `DR-xx.y` after the story they serve and trace to that story's data sub-issue (owner `@huseyin-tutak`); US-12, US-13 and US-15 have no data sub-issue, so their requirements trace to the migration that implements them. They are implemented by the Flyway migrations (Sprint 3: V6 to V13) and verified by `db-tests/schema_tests.sql`, `db-tests/clinical_note_rules_tests.sql` (US-17.1) and `db-tests/encounter_completion_tests.sql` (US-15).
 
-## 2. Refined Product Backlog (Sprint 2)
+## 2. Refined Product Backlog
+
+### 2.1 Sprint 2
 
 The Sprint 2 baseline contains seven parent user stories totaling **35 Story Points**: 32 Must-priority points and 3 Should-priority points. Technical sub-issues do not add separate Story Points.
 
 | Story | Parent Issue | Epic | Priority | SP | Issue status | Implementation evidence |
 |---|---|---|---|---:|---|---|
-| US-01 Staff Login | [#107](https://github.com/HabibYazar/SoftwareEngineering321/issues/107) | EP-08 | Must | 5 | Open | Login API and Docker authentication smoke test |
-| US-02 Role-Based Access | [#130](https://github.com/HabibYazar/SoftwareEngineering321/issues/130) | EP-08 | Must | 8 | Open | Security filters and automated tests |
+| US-01 Staff Login | [#107](https://github.com/HabibYazar/SoftwareEngineering321/issues/107) | EP-08 | Must | 5 | Closed — accepted 6 Dec 2026 | Login API and Docker authentication smoke test; QA `#125` |
+| US-02 Role-Based Access | [#130](https://github.com/HabibYazar/SoftwareEngineering321/issues/130) | EP-08 | Must | 8 | Open | Security filters and automated tests; QA `#137` open |
 | US-03 Audit Logging | [#140](https://github.com/HabibYazar/SoftwareEngineering321/issues/140) | EP-08 | Must | 5 | Open | Database audit schema and functions; backend `#145` and QA `#148` still open |
-| US-06 Register Patient | [#175](https://github.com/HabibYazar/SoftwareEngineering321/issues/175) | EP-01 | Must | 8 | Open | Patient API, frontend and validation tests |
-| US-07 Search Patient | [#186](https://github.com/HabibYazar/SoftwareEngineering321/issues/186) | EP-01 | Must | 3 | Open | Search API and frontend tests |
-| US-08 Update Patient | [#193](https://github.com/HabibYazar/SoftwareEngineering321/issues/193) | EP-01 | Should | 3 | Open | Update API, frontend and audit-related code |
-| US-09 Doctor Directory | [#201](https://github.com/HabibYazar/SoftwareEngineering321/issues/201) | EP-03 | Must | 3 | Open | Directory API and Docker smoke test |
+| US-06 Register Patient | [#175](https://github.com/HabibYazar/SoftwareEngineering321/issues/175) | EP-01 | Must | 8 | Closed — accepted 6 Dec 2026 | Patient API, frontend and validation tests; QA `#184` |
+| US-07 Search Patient | [#186](https://github.com/HabibYazar/SoftwareEngineering321/issues/186) | EP-01 | Must | 3 | Closed — accepted 6 Dec 2026 | Search API and frontend tests; QA `#191` |
+| US-08 Update Patient | [#193](https://github.com/HabibYazar/SoftwareEngineering321/issues/193) | EP-01 | Should | 3 | Open | Update API, frontend and audit-related code; QA `#203` done, audit evidence pending |
+| US-09 Doctor Directory | [#201](https://github.com/HabibYazar/SoftwareEngineering321/issues/201) | EP-03 | Must | 3 | Open | Directory API and Docker smoke test; QA `#206` done, backend `#204` still open |
 
 **Acceptance status:** An open parent Issue must not be represented as formally accepted solely because its implementation was merged. Full acceptance remains subject to the Product Owner and QA review.
 
 Detailed prioritization, dependencies, acceptance checkpoints and traceability are recorded in [refined-backlog.md](sprint-2/refined-backlog.md).
+
+### 2.2 Sprint 3 (Week 8 MVP)
+
+The Sprint 3 scope contains nine parent user stories totaling **35 Story Points**: 24 Must-priority points and 11 Should-priority points, as planned in [Product Backlog V3](sprint-1/backlog.md). Technical sub-issues do not add separate Story Points. All Sprint 3 data sub-issues are closed.
+
+| Story | Parent Issue | Epic | Priority | SP | Issue status | Implementation evidence |
+|---|---|---|---|---:|---|---|
+| US-11 Create Appointment | [#181](https://github.com/HabibYazar/SoftwareEngineering321/issues/181) | EP-02 | Must | 8 | Open | Booking with conflict-safe 15-minute slots works in the browser; QA `#190` open |
+| US-12 Cancel Appointment | [#174](https://github.com/HabibYazar/SoftwareEngineering321/issues/174) | EP-02 | Must | 2 | Open | Cancellation releases the slot; QA `#180` open |
+| US-13 Reschedule Appointment | [#97](https://github.com/HabibYazar/SoftwareEngineering321/issues/97) | EP-02 | Should | 3 | Open | Moving to a free slot works; QA `#100` open |
+| US-14 Physician Daily Schedule | [#101](https://github.com/HabibYazar/SoftwareEngineering321/issues/101) | EP-02 | Must | 3 | Open | Own appointments in time order, cancelled rows marked; QA `#105` open |
+| US-15 Start and Complete Examination | [#106](https://github.com/HabibYazar/SoftwareEngineering321/issues/106) | EP-04 | Must | 3 | Open | Database rules in V6, V8 and V13 (`#284`); backend `#108` not implemented |
+| US-17.1 Examination Note and Diagnosis | [#116](https://github.com/HabibYazar/SoftwareEngineering321/issues/116) | EP-05 | Must | 5 | Open | Note API (`#119`), editor and ICD-10 subset (V10, V11) in place; blocked until US-15 can start an examination |
+| US-17.2 Medical History and Allergies | [#123](https://github.com/HabibYazar/SoftwareEngineering321/issues/123) | EP-05 | Must | 3 | Open | History, allergies and allergy warning work in the browser; QA `#128` open |
+| US-17.3 Medication History and Reports | [#129](https://github.com/HabibYazar/SoftwareEngineering321/issues/129) | EP-05 | Should | 5 | Open | Medications, text reports and PDF upload work in the browser; QA `#136` open |
+| US-18 View Patient History | [#138](https://github.com/HabibYazar/SoftwareEngineering321/issues/138) | EP-05 | Should | 3 | Open | Data and indexes in V8; backend `#141` not implemented |
+
+**Status on 8 December 2026:** The second integration check (`#234`, 7 December 2026) found no defects in US-11, US-12, US-13, US-14, US-17.2 and US-17.3. US-15, US-17.1 and US-18 cannot be demonstrated until `#108` and `#141` are implemented; US-17.1 depends on US-15 because a note belongs to an examination. No Sprint 3 story has been accepted yet: acceptance follows QA verification of each story's acceptance criteria.
 
 ---
 
@@ -165,7 +188,7 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 - **FR-02.3 (Menu Visibility):** The frontend shall hide navigation items and workflow actions that are not authorized for the signed-in user's role.
 - **FR-02.4 (Protected Routes):** The frontend shall prevent unauthorized access through direct URLs, browser history navigation and page refresh.
 - **FR-02.5 (Authorization Errors):** The frontend shall handle applicable HTTP 401 responses by invalidating the current client session and HTTP 403 responses by displaying an access-denied message without incorrectly logging the user out.
-- - **FR-02.6 (Physician Patient Access):** The frontend shall allow authorized Physicians to search patients and view existing patient profiles according to the approved `PATIENT_VIEW` permission.
+- **FR-02.6 (Physician Patient Access):** The frontend shall allow authorized Physicians to search patients and view existing patient profiles according to the approved `PATIENT_VIEW` permission.
 - **FR-02.7 (Permission Separation):** The frontend shall distinguish patient viewing permissions from patient registration and updating permissions.
 - **FR-02.8 (Physician Write Restrictions):** The frontend shall prevent Physicians from accessing patient registration and demographic editing workflows, including through direct navigation.
 - **FR-02.9 (Existing Role Permissions):** The frontend shall preserve the approved patient registration and editing permissions of Administrator and Receptionist roles.
@@ -246,7 +269,7 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 - **FR-07.3 (Empty Results):** When no matching patients are found, the frontend shall display a clear "No patient found" message.
 - **FR-07.4 (Search Feedback):** The frontend shall display appropriate loading and error states and distinguish failed requests from successful searches with no results.
 - **FR-07.5 (Patient Selection):** The frontend shall allow an authorized Receptionist to select a matching patient and navigate to that patient's profile.
-- - **FR-07.6 (Authorized Patient Search):** The frontend shall allow authorized Administrator, Receptionist and Physician roles to search existing patient records.
+- **FR-07.6 (Authorized Patient Search):** The frontend shall allow authorized Administrator, Receptionist and Physician roles to search existing patient records.
 - **FR-07.7 (Role-Based Profile Navigation):** The frontend shall provide patient profile navigation according to the authenticated user's viewing and editing permissions.
 - **FR-07.8 (Physician Read-Only Access):** The frontend shall direct Physicians to a read-only patient profile when selecting a patient search result.
 - **FR-07.9 (Search Context Preservation):** The frontend shall preserve the relevant patient search context when returning from the read-only profile.
@@ -273,7 +296,7 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 - **FR-08.4 (Advanced Condition Validation):** When the patient's condition level is Advanced, including when changed from Mild or Moderate, the frontend shall require valid relative contact information before allowing an update.
 - **FR-08.5 (Update Feedback):** The frontend shall display saving, success and error states, prevent duplicate update submissions and warn users before discarding unsaved changes.
 - **FR-08.6 (Updated Patient Information):** After a successful update, the frontend shall display the updated patient information in subsequent authorized patient searches and profile views.
-- - **FR-08.7 (Patient Update Authorization):** The frontend shall restrict demographic patient updates to authorized users holding the applicable patient update permission.
+- **FR-08.7 (Patient Update Authorization):** The frontend shall restrict demographic patient updates to authorized users holding the applicable patient update permission.
 - **FR-08.8 (Read-Only Patient Profile):** The frontend shall allow authorized Physicians to view existing patient information without exposing editing or saving controls.
 - **FR-08.9 (Unauthorized Update Protection):** The frontend shall prevent unauthorized patient update submissions before initiating HTTP update requests or modifying development mock data.
 - **FR-08.10 (Clinical Permission Preservation):** The frontend shall preserve separately authorized physician clinical record operations when restricting demographic patient editing.
@@ -309,6 +332,14 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 
 **Verification Method:** Test registered patient selection, department-based physician filtering, available slots, past dates, booking conflicts, successful submissions and API error handling.
 
+##### Dependent Data Requirements (`#183` — Owner: `@huseyin-tutak`)
+* **DR-11.1 (Slot Model):** An appointment shall reference one registered patient and one physician, last exactly 15 minutes and start on a quarter hour (:00, :15, :30 or :45).
+* **DR-11.2 (No Double Booking):** A physician shall not have two non-cancelled appointments with the same start time. Booking or moving an appointment into a taken slot shall be rejected (409 `SLOT_UNAVAILABLE`), also when two requests arrive at the same time.
+* **DR-11.3 (Bookable Physician):** Only a physician assigned to an active department whose account is not deactivated can be booked (`HB002`).
+* **DR-11.4 (Future Time):** An appointment shall start in the future (`HB003`).
+* **DR-11.5 (Working Hours):** The whole slot shall fall within one of the physician's working-hour periods for that weekday in hospital time (`HB004`). Working hours are stored per ISO weekday in quarter-hour steps; in Sprint 3 they come from seed data, and managing them is US-10 (Final).
+* **DR-11.6 (Creation):** A new appointment shall have the status `SCHEDULED`. Only roles holding `APPOINTMENT_CREATE` (Receptionist and Administrator) may create one (`HA403`). Creation shall be audited (US-03).
+
 #### US-12: Cancel Appointment (`#174`)
 
 ##### Frontend Requirements (`#178` — Owner: `@ardaservetusta-lang`)
@@ -323,6 +354,12 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 
 **Verification Method:** Test successful cancellation, confirmation, released slot availability, repeated cancellation, completed appointment restrictions and API errors.
 
+##### Dependent Data Requirements (migration V6 — Owner: `@huseyin-tutak`)
+* **DR-12.1 (Allowed Transition):** Only a `SCHEDULED` appointment may be cancelled; cancelling an appointment in any other status, including one that is already cancelled, shall be rejected (409 `APPOINTMENT_STATE_CONFLICT`, `HB001`). Only roles holding `APPOINTMENT_CANCEL` (Receptionist and Administrator) may cancel (`HA403`).
+* **DR-12.2 (Released Slot):** A cancelled appointment shall remain stored with the status `CANCELLED` and shall no longer occupy its slot, so the slot can be booked again.
+* **DR-12.3 (No Deletion):** The application shall not delete appointments. An appointment is removed only together with its patient, by an administrator, with a recorded reason (US-03).
+* **DR-12.4 (Audit):** A cancellation shall be logged as its own action (`RECORD_CANCEL`) with the previous and new status.
+
 #### US-13: Reschedule Appointment (`#97`)
 
 ##### Frontend Requirements (`#99` — Owner: `@ardaservetusta-lang`)
@@ -336,6 +373,12 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 - **FR-13.7 (Failure Handling):** The frontend shall display an appropriate error message if rescheduling fails and shall not present the requested time as confirmed.
 
 **Verification Method:** Test successful rescheduling, unavailable slots, past appointment times, conflicting requests, appointment identity preservation and failed-request handling.
+
+##### Dependent Data Requirements (migration V6 — Owner: `@huseyin-tutak`)
+* **DR-13.1 (Eligible Status):** Only a `SCHEDULED` appointment may be moved (409 `APPOINTMENT_STATE_CONFLICT`, `HB001`). Only roles holding `APPOINTMENT_RESCHEDULE` (Receptionist and Administrator) may move it (`HA403`).
+* **DR-13.2 (Same Patient and Physician):** Rescheduling shall change only the time. The patient and physician of an appointment cannot change, and the status and time cannot change in the same operation (`HB001`).
+* **DR-13.3 (Same Slot Rules):** The new time shall meet DR-11.1 to DR-11.5.
+* **DR-13.4 (Audit):** A change of time shall be logged with the old and new values (US-03).
 
 #### US-14: Physician Daily Schedule (`#101`)
 
@@ -355,6 +398,11 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 
 **Requirement Change Reference:** Product Owner feedback in issue #234 and frontend PR #282.
 
+##### Dependent Data Requirements (`#102` — Owner: `@huseyin-tutak`)
+* **DR-14.1 (Physician Identity):** Each physician's login account shall be linked to their staff record. The database shall identify the physician from the signed-in account, not from a value supplied by the client.
+* **DR-14.2 (Own Schedule):** A physician (`APPOINTMENT_VIEW_OWN`) shall see only their own appointments. Viewing any physician's appointments requires `APPOINTMENT_VIEW` (Receptionist and Administrator).
+* **DR-14.3 (Day and Status):** The schedule day shall be the calendar day in hospital time. Cancelled appointments shall remain in the schedule with the status `CANCELLED`.
+
 ### 3.4 Epic EP-04: Outpatient Management — Sprint 3
 
 #### US-15: Start and Complete Examination (`#106`)
@@ -371,6 +419,12 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 - **FR-15.8 (Status Synchronization):** The frontend shall update the displayed status after a successful examination lifecycle operation.
 
 **Verification Method:** Test examination initiation, completion, status transitions, assigned physician restrictions, cancelled appointments and invalid transition handling.
+
+##### Dependent Data Requirements (migrations V6, V8 and V13 `#284` — Owner: `@huseyin-tutak`)
+* **DR-15.1 (Lifecycle):** An appointment shall move only from `SCHEDULED` to `IN_EXAMINATION` to `COMPLETED`; any other status change shall be rejected (`HB001`). Only the appointment's own physician, holding `ENCOUNTER_MANAGE`, may make these changes (`HC002`, `HA403`).
+* **DR-15.2 (Start):** Starting an examination shall set the appointment to `IN_EXAMINATION` and create its examination record (encounter) in the same transaction. Each appointment shall have at most one encounter, with the same patient and physician. An encounter cannot be opened for a cancelled or completed appointment (`HB005`).
+* **DR-15.3 (Completion):** Completing an examination shall set the appointment and its encounter to `COMPLETED` in the same transaction and record the completion time. When the transaction commits, an appointment shall be `COMPLETED` if and only if its encounter is `COMPLETED`; otherwise the whole transaction is rejected (`HB005`, 409 `ENCOUNTER_STATE_CONFLICT`). Product Owner decision: Option A in `#108`.
+* **DR-15.4 (Final State):** A completed encounter cannot change (`HB005`). Starting and completing shall be audited (US-03).
 
 ### 3.5 Epic EP-05: Electronic Medical Records (EMR) — Sprint 3
 
@@ -390,6 +444,14 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 
 **Verification Method:** Test required clinical fields, ICD-10 selection, free-text diagnosis, patient and examination association, note editing, completed examination restrictions and failed submissions.
 
+##### Dependent Data Requirements (`#117` — Owner: `@huseyin-tutak`)
+* **DR-17.1.1 (Note Link):** Each examination shall have at most one note, linked to that examination and to the same patient. A note cannot move to another examination or patient (`HC001`).
+* **DR-17.1.2 (Content):** Complaint (up to 2,000 characters), findings (up to 4,000) and diagnosis (up to 1,000) shall be required and not blank (`HV001`).
+* **DR-17.1.3 (ICD-10 Subset):** The optional ICD-10 code shall come from the approved subset of 76 codes (V10). A new or changed code shall be active (`HV001`, `NOT_ALLOWED`). A code is retired by deactivating it, never by deleting it, so earlier notes keep their code.
+* **DR-17.1.4 (Diagnosis Text):** The diagnosis text shall always be stored. When the physician selects only a code, the code's title is stored as the diagnosis text.
+* **DR-17.1.5 (Editing Window):** Only the examination's physician, holding `CLINICAL_NOTE_EDIT`, may write the note (`HC002`), and only while the appointment and the encounter are `IN_EXAMINATION`. After completion the note is read-only (`HC001`).
+* **DR-17.1.6 (Audit Privacy):** Changes to clinical records shall be audited with the changed field names and the patient identifier only; clinical text shall not be copied into the audit log. This applies to US-17.1, US-17.2 and US-17.3.
+
 #### US-17.2: Medical History and Allergies (`#123`)
 
 ##### Frontend Requirements (`#127` — Owner: `@ardaservetusta-lang`)
@@ -405,6 +467,14 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 - **FR-17.2.9 (Access Restrictions):** The frontend shall restrict medical history and allergy operations according to the approved role-permission matrix.
 
 **Verification Method:** Test medical history recording, chronic conditions, previous illnesses, surgeries, allergy categories, allergy warnings, unknown allergy status, concurrent updates and unauthorized access.
+
+##### Dependent Data Requirements (`#124` — Owner: `@huseyin-tutak`)
+* **DR-17.2.1 (Recorded or Unknown):** Each patient shall have at most one medical record. No record means that the history and allergies were never recorded (unknown); a record without allergies means that no allergies are known.
+* **DR-17.2.2 (History Entries):** A history entry shall have a category (`CHRONIC_CONDITION` | `PAST_ILLNESS` | `SURGERY`) and a description of up to 500 characters. The same active entry cannot be recorded twice for a patient (case-insensitive).
+* **DR-17.2.3 (Allergies):** An allergy shall have a type (`DRUG` | `FOOD` | `OTHER`), a substance of up to 200 characters and optional notes of up to 1,000 characters. The same active allergy (type and substance, case-insensitive) cannot be recorded twice.
+* **DR-17.2.4 (Removal):** A removed entry or allergy shall be marked as removed, not deleted, and cannot be changed afterwards (`HC001`). An entry cannot move to another patient.
+* **DR-17.2.5 (Concurrent Updates):** The medical record shall carry a version number. An update based on an older version shall be rejected without writing anything.
+* **DR-17.2.6 (Permissions):** Reading requires `CLINICAL_RECORD_VIEW` and writing requires `CLINICAL_RECORD_EDIT`; both are held by Physician and Administrator. Other roles shall be rejected (`HA403`).
 
 #### US-17.3: Medication History and Reports (`#129`)
 
@@ -423,6 +493,14 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 
 **Verification Method:** Test current and past medications, medication dates, invalid date ranges, report creation, valid and invalid PDF attachments, report ordering, report access and unauthorized operations.
 
+##### Dependent Data Requirements (`#131` — Owner: `@huseyin-tutak`)
+* **DR-17.3.1 (Medications):** A medication shall have a name (up to 200 characters) and a start date (1900-01-01 or later), and may have a dosage, an end date and notes. An end date before the start date shall be rejected.
+* **DR-17.3.2 (Current and Past):** A medication is current when it has no end date or its end date is today or later; otherwise it is past.
+* **DR-17.3.3 (Reports):** A report shall have a type (`SICK_LEAVE` | `HEALTH` | `OTHER`), a title of up to 200 characters, a report date, and a text of up to 10,000 characters, a PDF attachment or both. Its author shall be the signed-in staff member (`HC002`).
+* **DR-17.3.4 (PDF Attachments):** An attachment shall be a PDF file (content starting with `%PDF-`) of at most 5 MiB, with a file name of up to 150 characters. Its size and SHA-256 checksum are stored with the report and shall match the file. Report lists shall not load file content.
+* **DR-17.3.5 (Immutability):** Reports and their attachments cannot be changed after saving (`HC001`). A medication cannot move to another patient (`HC001`), and a medication update based on an older version shall be rejected.
+* **DR-17.3.6 (Permissions):** As DR-17.2.6.
+
 #### US-18: View Patient History (`#138`)
 
 ##### Frontend Requirements (`#142` — Owner: `@ardaservetusta-lang`)
@@ -438,6 +516,11 @@ Detailed prioritization, dependencies, acceptance checkpoints and traceability a
 - **FR-18.9 (Patient Context):** The frontend shall preserve the selected patient context while displaying previous examinations and clinical note details.
 
 **Verification Method:** Test patient-specific examination history, reverse chronological ordering, examination information, Physician and Administrator permissions, unauthorized access and read-only clinical notes.
+
+##### Dependent Data Requirements (`#139` — Owner: `@huseyin-tutak`)
+* **DR-18.1 (History Data):** A patient's examinations shall be retrievable with their date, physician and diagnosis (text and ICD-10 code), newest first, through a per-patient index on the examination date.
+* **DR-18.2 (Access):** Only roles holding `CLINICAL_RECORD_VIEW` may read previous examinations and their notes: Physician and Administrator (Product Owner decision of 1 December 2026, V12). Other roles shall be rejected (`HA403`).
+* **DR-18.3 (Read-Only Notes):** Notes of completed examinations cannot be changed (DR-17.1.5).
 
 
 ## 4. Non-Functional Requirements (NFRs) & Quality Measures
