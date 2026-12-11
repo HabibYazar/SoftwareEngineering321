@@ -35,8 +35,9 @@ public class InMemoryStaffSessionStore implements StaffSessionStore {
         StaffRole.RECEPTIONIST, EnumSet.of(Permission.PATIENT_CREATE, Permission.PATIENT_VIEW,
             Permission.PATIENT_UPDATE, Permission.DOCTOR_DIRECTORY_VIEW, Permission.APPOINTMENT_CREATE,
             Permission.APPOINTMENT_VIEW, Permission.APPOINTMENT_CANCEL, Permission.APPOINTMENT_RESCHEDULE),
-        StaffRole.PHYSICIAN, EnumSet.of(Permission.PATIENT_VIEW, Permission.APPOINTMENT_VIEW_OWN, Permission.CLINICAL_RECORD_VIEW,
-            Permission.CLINICAL_RECORD_EDIT, Permission.CLINICAL_NOTE_EDIT));
+        StaffRole.PHYSICIAN, EnumSet.of(Permission.PATIENT_VIEW, Permission.APPOINTMENT_VIEW_OWN,
+            Permission.ENCOUNTER_MANAGE, Permission.CLINICAL_RECORD_VIEW, Permission.CLINICAL_RECORD_EDIT,
+            Permission.CLINICAL_NOTE_EDIT));
 
     /** {@code auth_login_failure} çağrısı: eşleşen hesap ve neden. */
     public record FailedLogin(StaffAccount matchedAccount, LoginFailureReason reason) {

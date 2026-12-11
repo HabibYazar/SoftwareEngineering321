@@ -106,13 +106,13 @@ The Sprint 3 scope contains nine parent user stories totaling **35 Story Points*
 | US-12 Cancel Appointment | [#174](https://github.com/HabibYazar/SoftwareEngineering321/issues/174) | EP-02 | Must | 2 | Open | Cancellation releases the slot; QA `#180` open |
 | US-13 Reschedule Appointment | [#97](https://github.com/HabibYazar/SoftwareEngineering321/issues/97) | EP-02 | Should | 3 | Open | Moving to a free slot works; QA `#100` open |
 | US-14 Physician Daily Schedule | [#101](https://github.com/HabibYazar/SoftwareEngineering321/issues/101) | EP-02 | Must | 3 | Open | Own appointments in time order, cancelled rows marked; QA `#105` open |
-| US-15 Start and Complete Examination | [#106](https://github.com/HabibYazar/SoftwareEngineering321/issues/106) | EP-04 | Must | 3 | Open | Database rules in V6, V8 and V13 (`#284`); backend `#108` not implemented |
-| US-17.1 Examination Note and Diagnosis | [#116](https://github.com/HabibYazar/SoftwareEngineering321/issues/116) | EP-05 | Must | 5 | Open | Note API (`#119`), editor and ICD-10 subset (V10, V11) in place; blocked until US-15 can start an examination |
+| US-15 Start and Complete Examination | [#106](https://github.com/HabibYazar/SoftwareEngineering321/issues/106) | EP-04 | Must | 3 | Open | Database rules in V6, V8 and V13 (`#284`); backend `#108` (`POST /encounters`, `PATCH /encounters/{encounterId}`) implemented; QA `#110` open |
+| US-17.1 Examination Note and Diagnosis | [#116](https://github.com/HabibYazar/SoftwareEngineering321/issues/116) | EP-05 | Must | 5 | Open | Note API (`#119`), editor and ICD-10 subset (V10, V11) in place; backend `#108` unblocked, frontend `#120` and QA `#121` open |
 | US-17.2 Medical History and Allergies | [#123](https://github.com/HabibYazar/SoftwareEngineering321/issues/123) | EP-05 | Must | 3 | Open | History, allergies and allergy warning work in the browser; QA `#128` open |
 | US-17.3 Medication History and Reports | [#129](https://github.com/HabibYazar/SoftwareEngineering321/issues/129) | EP-05 | Should | 5 | Open | Medications, text reports and PDF upload work in the browser; QA `#136` open |
-| US-18 View Patient History | [#138](https://github.com/HabibYazar/SoftwareEngineering321/issues/138) | EP-05 | Should | 3 | Open | Data and indexes in V8; backend `#141` not implemented |
+| US-18 View Patient History | [#138](https://github.com/HabibYazar/SoftwareEngineering321/issues/138) | EP-05 | Should | 3 | Open | Data and indexes in V8; backend `#141` (`GET /patients/{patientId}/examinations`) implemented; QA `#143` open |
 
-**Status on 8 December 2026:** The second integration check (`#234`, 7 December 2026) found no defects in US-11, US-12, US-13, US-14, US-17.2 and US-17.3. US-15, US-17.1 and US-18 cannot be demonstrated until `#108` and `#141` are implemented; US-17.1 depends on US-15 because a note belongs to an examination. No Sprint 3 story has been accepted yet: acceptance follows QA verification of each story's acceptance criteria.
+**Status on 11 December 2026:** The second integration check (`#234`, 7 December 2026) found no defects in US-11, US-12, US-13, US-14, US-17.2 and US-17.3. The backend APIs for US-15 (`#108`) and US-18 (`#141`) are now implemented on the feature branch with unit and PostgreSQL integration tests, unblocking frontend integration (`#109`, `#120`, `#142`) and QA verification. No Sprint 3 story has been accepted yet: acceptance follows QA verification of each story's acceptance criteria.
 
 ---
 
