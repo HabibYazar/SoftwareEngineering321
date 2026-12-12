@@ -169,7 +169,7 @@ class PostgresClinicalNoteTest extends PostgresAppointmentSupport {
         save(encounterId, physicianToken, coded).andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("icd10Code"));
         assertRejected(asPhysician() + "UPDATE clinical_notes SET icd10_code = 'Z99.9' WHERE encounter_id = '" + encounterId + "'",
-            "23503");
+            "HV001");
     }
 
     @Test

@@ -93,15 +93,6 @@ public abstract class PostgresAppointmentSupport extends PostgresIntegrationTest
             .params(physician.staffMemberId(), start.atOffset(ZoneOffset.UTC)).query(Long.class).single();
     }
 
-    /**
-     * Muayene modülünün (US-15, #108; henüz birleşmedi) yapacağı durum geçişini, randevunun doktoru olarak
-     * doğrudan veritabanında uygular. Testler bu geçişin kurallarını değil, sonrasındaki davranışı sınar.
-     */
-    protected void examine(UUID appointmentId, String status) throws SQLException {
-        inTransaction("SELECT hms_set_context('%s', NULL); UPDATE appointments SET status = '%s' WHERE id = '%s'"
-            .formatted(physician.accountId(), status, appointmentId));
-    }
-
     /** Muayeneyi, US-15'in (#108) yapacağı gibi tek işlemde başlatır: randevu durumu ve muayene kaydı birlikte. */
     protected UUID startEncounter(UUID appointmentId) throws SQLException {
         UUID encounterId = UUID.randomUUID();
@@ -110,6 +101,17 @@ public abstract class PostgresAppointmentSupport extends PostgresIntegrationTest
             + "INSERT INTO encounters (id, appointment_id, patient_id, physician_id) VALUES ('%s', '%s', '%s', '%s')")
             .formatted(physician.accountId(), appointmentId, encounterId, appointmentId, patientId, physician.staffMemberId()));
         return encounterId;
+    }
+
+    /**
+     * Muayeneyi, US-15'in (#108) yapacağı gibi tek işlemde tamamlar: randevu ve muayene birlikte COMPLETED.
+     * V13 bu ikisinin ayrı ayrı tamamlanmasını commit anında HB005 ile reddeder.
+     */
+    protected void completeEncounter(UUID appointmentId, UUID encounterId) throws SQLException {
+        inTransaction(("SELECT hms_set_context('%s', NULL); "
+            + "UPDATE appointments SET status = 'COMPLETED' WHERE id = '%s'; "
+            + "UPDATE encounters SET status = 'COMPLETED', completed_at = now() WHERE id = '%s'")
+            .formatted(physician.accountId(), appointmentId, encounterId));
     }
 
     /** İfadeleri, uygulamanın en az yetkili kullanıcısıyla tek bir işlemde çalıştırır. */

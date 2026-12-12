@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
 import { patientSearchPath } from '../../auth/routing'
 import { Alert, Button, Card } from '../../components/ui'
 import { PatientDetailFields, PatientRelativeFields } from '../PatientDetailFields'
+import { phoneCountryField, type PhoneCountry, type PhoneField } from '../phoneNumbers'
 import type { Patient } from '../types'
 import { useFieldFeedback } from '../useFieldFeedback'
 import { useUnsavedPatientForm } from '../useUnsavedPatientForm'
@@ -20,14 +21,15 @@ interface ProfileProps {
 
 type LoadState = { status: 'loading' } | { status: 'ready'; patient: Patient } | { status: 'error'; error: PatientProfileError }
 type Feedback = { tone: 'info' | 'error'; message: string }
+type ProfileMode = ({ mode: 'edit' } & ProfileProps) | { mode: 'view'; load: PatientProfileService['load'] }
 
 function SearchLink({ children }: { children: string }) {
   return <a href={'#' + patientSearchPath} className="button button--secondary">{children}</a>
 }
 
 // Yalnızca URL'de seçilen kayıt yüklenir. Hatalı adresler servis çağrısı yapmaz.
-export function PatientProfilePage({ patientId, ...props }: ProfileProps & { patientId: string | null }) {
-  const { service } = props
+export function PatientProfilePage({ patientId, ...props }: ProfileMode & { patientId: string | null }) {
+  const load = props.mode === 'edit' ? props.service.load : props.load
   const { getAccessToken } = useAuth()
   const [record, setRecord] = useState<LoadState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -35,7 +37,7 @@ export function PatientProfilePage({ patientId, ...props }: ProfileProps & { pat
   useEffect(() => {
     if (!patientId) return
     const controller = new AbortController()
-    service.load(patientId, getAccessToken(), controller.signal).then(patient => {
+    load(patientId, getAccessToken(), controller.signal).then(patient => {
       if (!controller.signal.aborted) setRecord({ status: 'ready', patient })
     }).catch((failure: unknown) => {
       if (controller.signal.aborted) return
@@ -43,7 +45,7 @@ export function PatientProfilePage({ patientId, ...props }: ProfileProps & { pat
       setRecord({ status: 'error', error })
     })
     return () => controller.abort()
-  }, [attempt, getAccessToken, patientId, service])
+  }, [attempt, getAccessToken, patientId, load])
 
   const error = patientId === null ? new PatientProfileError('missing') : record.status === 'error' ? record.error : null
   function retry() {
@@ -54,12 +56,12 @@ export function PatientProfilePage({ patientId, ...props }: ProfileProps & { pat
 
   return <section className="intro registration patient-profile" aria-labelledby="page-title">
     <div className="page-heading">
-      <h1 id="page-title" tabIndex={-1}>Edit patient profile</h1>
+      <h1 id="page-title" tabIndex={-1}>{props.mode === 'edit' ? 'Edit patient profile' : 'View patient profile'}</h1>
       {record.status === 'ready' && <p className="muted">{record.patient.firstName} {record.patient.lastName}</p>}
     </div>
-    {patientProfileMockEnabled && <Alert tone="warning">Demo profile editing is active. Records are synthetic and temporary.</Alert>}
-    {!service.canUpdate && <Alert tone="warning">{new PatientProfileError('unavailable').message}</Alert>}
-    <Card className={record.status === 'ready' && !error ? 'form-surface' : undefined}>
+    {patientProfileMockEnabled && <Alert tone="warning">{props.mode === 'edit' ? 'Demo profile editing is active.' : 'Demo profile viewing is active.'} Records are synthetic and temporary.</Alert>}
+    {props.mode === 'edit' && !props.service.canUpdate && <Alert tone="warning">{new PatientProfileError('unavailable').message}</Alert>}
+    <Card className={props.mode === 'edit' && record.status === 'ready' && !error ? 'form-surface' : undefined}>
       {error ? <div className="profile-actions">
         <Alert tone="error">{error.message}</Alert>
         <div className="profile-buttons">
@@ -67,9 +69,43 @@ export function PatientProfilePage({ patientId, ...props }: ProfileProps & { pat
           <SearchLink>Back to search</SearchLink>
         </div>
       </div> : record.status === 'loading' ? <p className="resource-loading" role="status">Loading patient profile…</p>
-        : record.status === 'ready' && <ProfileForm {...props} initial={record.patient} />}
+        : record.status === 'ready' && (props.mode === 'edit'
+          ? <ProfileForm {...props} initial={record.patient} /> : <ReadOnlyPatientDetails patient={record.patient} />)}
     </Card>
   </section>
+}
+
+function ReadOnlyField({ label, children }: { label: string; children: ReactNode }) {
+  return <div><dt>{label}</dt><dd>{children}</dd></div>
+}
+
+export function ReadOnlyPatientDetails({ patient }: { patient: Patient }) {
+  const relative = patient.relativeInformation
+  return <div className="profile-actions profile-read-only">
+    <Alert>Read-only profile</Alert>
+    <section aria-labelledby="profile-details-title">
+      <h2 id="profile-details-title">Patient details</h2>
+      <dl className="registration-fields">
+        <ReadOnlyField label="First name">{patient.firstName}</ReadOnlyField>
+        <ReadOnlyField label="Last name">{patient.lastName}</ReadOnlyField>
+        <ReadOnlyField label="T.C. Kimlik No">{patient.nationalId}</ReadOnlyField>
+        <ReadOnlyField label="Date of birth"><time dateTime={patient.dateOfBirth}>{patient.dateOfBirth}</time></ReadOnlyField>
+        <ReadOnlyField label="Gender">{patient.gender}</ReadOnlyField>
+        <ReadOnlyField label="Phone number"><bdi>{patient.phone}</bdi></ReadOnlyField>
+        <div className="registration-wide"><dt>Address</dt><dd>{patient.address}</dd></div>
+        <ReadOnlyField label="Condition level">{patient.conditionLevel.toLowerCase()}</ReadOnlyField>
+      </dl>
+    </section>
+    {relative && <section aria-labelledby="profile-relative-title">
+      <h2 id="profile-relative-title">Relative contact</h2>
+      <dl className="registration-fields">
+        <ReadOnlyField label="Relative’s full name">{relative.fullName}</ReadOnlyField>
+        <ReadOnlyField label="Relationship">{relative.relationship}</ReadOnlyField>
+        <ReadOnlyField label="Relative’s phone number"><bdi>{relative.phone}</bdi></ReadOnlyField>
+      </dl>
+    </section>}
+    <div className="profile-buttons"><SearchLink>Back to search</SearchLink></div>
+  </div>
 }
 
 // Kaydedilmiş veri ve taslak ayrı tutulur. Başarısız kayıtta kullanıcı girdileri korunur.
@@ -84,7 +120,7 @@ function ProfileForm({ initial, service, onDirtyChange, onSaved }: ProfileProps 
   const form = useRef<HTMLFormElement>(null)
   const notice = useRef<HTMLDivElement>(null)
   const focusAfterRender = useRef<'field' | 'notice' | null>(null)
-  const validation = validateProfile(draft, includeRelative)
+  const validation = validateProfile(draft, includeRelative, patient)
   const fieldsFeedback = useFieldFeedback<PatientDetailsField>('errors' in validation ? validation.errors : {})
   const { errors } = fieldsFeedback
   const changed = isProfileDirty(patient, draft, includeRelative)
@@ -106,6 +142,12 @@ function ProfileForm({ initial, service, onDirtyChange, onSaved }: ProfileProps 
   function update<Field extends PatientDetailsField>(field: Field, value: PatientDetailsDraft[Field]) {
     if (field === 'conditionLevel' && value === 'ADVANCED') setIncludeRelative(true)
     setDraft(current => ({ ...current, [field]: value }))
+    fieldsFeedback.clearField(field)
+    setFeedback(null)
+  }
+
+  function updatePhone(field: PhoneField, value: string, country: PhoneCountry) {
+    setDraft(current => ({ ...current, [field]: value, [phoneCountryField[field]]: country }))
     fieldsFeedback.clearField(field)
     setFeedback(null)
   }
@@ -143,7 +185,8 @@ function ProfileForm({ initial, service, onDirtyChange, onSaved }: ProfileProps 
     onSaved(saved.patient)
   }
 
-  const fields = { prefix: 'profile', draft, errors, disabled, onChange: update, onBlur: fieldsFeedback.touch }
+  const fields = { prefix: 'profile', draft, errors, disabled, onChange: update, onBlur: fieldsFeedback.touch,
+    onPhoneChange: updatePhone, savedPhones: { phone: patient.phone, relativePhone: patient.relativeInformation?.phone } }
   return <>
     {feedback && <div ref={notice} tabIndex={-1} className="registration-feedback">
       <Alert tone={feedback.tone}>{feedback.message}</Alert>

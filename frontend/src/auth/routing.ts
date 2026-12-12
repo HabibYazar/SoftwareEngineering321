@@ -12,18 +12,39 @@ export const auditLogsPath = '/admin/audit-logs'
 export const staffManagementPath = '/admin/staff'
 export const registrationPath = '/patients/register'
 export const patientSearchPath = '/patients/search'
+export const appointmentsPath = '/appointments'
+export const physicianSchedulePath = '/schedule/today'
+export const workingHoursPath = '/admin/working-hours'
+export const laboratoryPath = '/laboratory/worklist'
+export const wardOccupancyPath = '/wards/occupancy'
 const patientEditBase = '/patients/edit'
+const patientViewBase = '/patients/view'
 
 export function patientEditPath(id: string): string {
   return patientEditBase + '/' + encodeURIComponent(id)
 }
 
+export function patientViewPath(id: string): string {
+  return patientViewBase + '/' + encodeURIComponent(id)
+}
+
 // undefined başka bir rotayı, null ise eksik veya hatalı profil adresini ifade eder.
-export function readPatientEditPath(path: string): string | null | undefined {
-  if (path === patientEditBase) return null
-  if (!path.startsWith(patientEditBase + '/')) return undefined
-  const id = path.slice(patientEditBase.length + 1)
+function readPatientId(path: string, base: string): string | null | undefined {
+  if (path === base) return null
+  if (!path.startsWith(base + '/')) return undefined
+  const id = path.slice(base.length + 1)
   return isPatientId(id) ? id : null
+}
+
+export function readPatientEditPath(path: string) {
+  return readPatientId(path, patientEditBase)
+}
+
+export function readPatientProfilePath(path: string) {
+  const editId = readPatientEditPath(path)
+  if (editId !== undefined) return { id: editId, mode: 'edit' } as const
+  const viewId = readPatientId(path, patientViewBase)
+  if (viewId !== undefined) return { id: viewId, mode: 'view' } as const
 }
 
 export const canViewDoctors = (role: Role | null) => hasPermission(role, 'viewDoctors')
@@ -53,7 +74,27 @@ export const workflowRoutes = [
     path: staffManagementPath, permission: 'manageDemoStaff', icon: 'staff',
     label: 'Staff management', heading: 'Staff management', description: 'Manage demo accounts, roles and departments.',
   },
-] as const satisfies readonly { path: string; permission: Permission; icon: 'medical' | 'patient' | 'search' | 'archive' | 'staff';
+  {
+    path: appointmentsPath, permission: 'manageAppointments', icon: 'patient',
+    label: 'Appointments', heading: 'Appointments', description: 'Book and manage patient appointments.',
+  },
+  {
+    path: physicianSchedulePath, permission: 'viewOwnSchedule', icon: 'medical',
+    label: 'Today’s schedule', heading: 'Today’s schedule', description: 'View your schedule and open clinical records.',
+  },
+  {
+    path: workingHoursPath, permission: 'manageWorkingHours', icon: 'staff',
+    label: 'Doctor working hours', heading: 'Doctor working hours', description: 'Manage weekly schedules for doctors.',
+  },
+  {
+    path: laboratoryPath, permission: 'enterLabResults', icon: 'medical',
+    label: 'Laboratory worklist', heading: 'Laboratory worklist', description: 'Review requests and enter test results.',
+  },
+  {
+    path: wardOccupancyPath, permission: 'viewWardDemo', icon: 'department',
+    label: 'Ward occupancy', heading: 'Ward occupancy', description: 'Review bed availability by ward.',
+  },
+] as const satisfies readonly { path: string; permission: Permission; icon: 'medical' | 'patient' | 'search' | 'archive' | 'staff' | 'department';
   label: string; heading: string; description: string }[]
 
 // Menü ve kartlara yalnızca geçerli oturumun açabileceği ekranlar gider.
@@ -70,7 +111,8 @@ export function canAccessRoute(path: string, role: Role | null): boolean {
   if (path === '/foundation') return true
   if (role === null || !roles.includes(role)) return path === '/login'
   if (path === homePath(role)) return true
-  if (readPatientEditPath(path) !== undefined) return hasPermission(role, 'editPatients')
+  const profile = readPatientProfilePath(path)
+  if (profile) return hasPermission(role, profile.mode === 'edit' ? 'editPatients' : 'viewPatientProfiles')
   const workflow = workflowRoutes.find(route => route.path === path)
   return workflow !== undefined && hasPermission(role, workflow.permission)
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hmscommunity.testsupport.ApiTestSupport.bearer;
 import static org.hmscommunity.testsupport.ApiTestSupport.loginAs;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -64,6 +65,12 @@ class RoleBasedAccessIntegrationTest {
         RESCHEDULE_APPOINTMENT(Permission.APPOINTMENT_RESCHEDULE,
             () -> post("/api/v1/appointments/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/reschedule")
                 .contentType(MediaType.APPLICATION_JSON).content("{}")),
+        START_ENCOUNTER(Permission.ENCOUNTER_MANAGE,
+            () -> post("/api/v1/encounters").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        COMPLETE_ENCOUNTER(Permission.ENCOUNTER_MANAGE,
+            () -> patch("/api/v1/encounters/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")
+                .contentType(MediaType.APPLICATION_JSON).content("{}")),
+        LIST_PATIENT_EXAMINATIONS(Permission.CLINICAL_RECORD_VIEW, () -> get(SOME_PATIENT + "/examinations")),
         VIEW_MEDICAL_HISTORY(Permission.CLINICAL_RECORD_VIEW, () -> get(SOME_PATIENT + "/medical-history")),
         RECORD_MEDICAL_HISTORY(Permission.CLINICAL_RECORD_EDIT,
             () -> put(SOME_PATIENT + "/medical-history").contentType(MediaType.APPLICATION_JSON).content("{}")),

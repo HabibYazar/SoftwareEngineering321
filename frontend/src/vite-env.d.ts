@@ -12,4 +12,5 @@ interface ImportMetaEnv {
   readonly VITE_PATIENT_REGISTRATION_MOCK?: string
   readonly VITE_PATIENT_SEARCH_MOCK?: string
   readonly VITE_PATIENT_PROFILE_MOCK?: string
+  readonly VITE_SPRINT_WORKFLOWS_MOCK?: string
 }

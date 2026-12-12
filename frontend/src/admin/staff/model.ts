@@ -34,6 +34,7 @@ export interface StaffManagementService {
   setActive(id: string, active: boolean): Promise<void>
   requestPasswordReset(id: string): Promise<void>
   setPermission(role: Role, permission: DemoPermission, enabled: boolean): Promise<void>
+  addDepartment(name: string): Promise<void>
   setAssignment(id: string, departmentId: string, assigned: boolean): Promise<void>
 }
 

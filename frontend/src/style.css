@@ -46,6 +46,38 @@ h3 { font-size: 1.15rem; margin: 0 0 var(--space-1); }
   border-inline-end: 1px solid var(--border);
 }
 
+@media (forced-colors: none) {
+  /* Belgeyi kök görünüm, masaüstü menüyü ise sidebar kaydırır. */
+  :root, .sidebar {
+    --scroll-thumb: var(--control-border);
+    --scroll-thumb-hover: color-mix(in srgb, var(--scroll-thumb) 78%, var(--text));
+    --scroll-thumb-active: color-mix(in srgb, var(--scroll-thumb) 60%, var(--text));
+  }
+  :root { --scroll-track: var(--page); }
+  .sidebar { --scroll-track: var(--sidebar); }
+
+  @supports selector(::-webkit-scrollbar) {
+    :root::-webkit-scrollbar, .sidebar::-webkit-scrollbar { width: 0.875rem; height: 0.875rem; }
+    :root::-webkit-scrollbar-track, .sidebar::-webkit-scrollbar-track {
+      background: var(--scroll-track);
+      border-radius: var(--radius);
+    }
+    :root::-webkit-scrollbar-thumb, .sidebar::-webkit-scrollbar-thumb {
+      background: var(--scroll-thumb);
+      border: 2px solid var(--scroll-track);
+      border-radius: var(--radius);
+    }
+    :root::-webkit-scrollbar-thumb:hover, .sidebar::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+    :root::-webkit-scrollbar-thumb:active, .sidebar::-webkit-scrollbar-thumb:active { background: var(--scroll-thumb-active); }
+    :root::-webkit-scrollbar-corner, .sidebar::-webkit-scrollbar-corner { background: var(--scroll-track); }
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    :root, .sidebar { scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
+    body, .sidebar > * { scrollbar-color: auto; }
+  }
+}
+
 .sidebar-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
 .brand { display: flex; gap: var(--space-3); align-items: center; min-height: 44px; text-decoration: none; color: var(--text); }
 .brand-name { line-height: 1.2; font-weight: 760; letter-spacing: -0.025em; }
@@ -282,6 +314,7 @@ h3 { font-size: 1.15rem; margin: 0 0 var(--space-1); }
 }
 .login-heading { display: grid; gap: var(--space-2); margin-bottom: var(--space-5); }
 .login-heading h1 { font-size: clamp(2rem, 3vw, 2.7rem); }
+.login-heading > h1#page-title[tabindex="-1"]:focus-visible { outline: none; }
 .login-card form { display: grid; gap: var(--space-4); }
 .login-card > .alert, .login-note { margin: var(--space-5) 0 0; }
 .login-card > .login-heading + .alert { margin: 0 0 var(--space-4); }

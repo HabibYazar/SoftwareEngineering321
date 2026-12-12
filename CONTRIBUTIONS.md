@@ -32,7 +32,7 @@
 
 ### 3. Ali Ardıl Erkol
 - **Student ID:** 230204019
-- **GitHub:** **Verify account:** the Sprint 1 issues are assigned to [@AliArdilErkol](https://github.com/AliArdilErkol), while RACI V5 lists `@aliardilerkol8-eng`.
+- **GitHub:** [@AliArdilErkol](https://github.com/AliArdilErkol) (confirmed account; replaces the `@aliardilerkol8-eng` handle previously listed in RACI V5).
 - **Role:** Scrum Master and Agile Process Coach
 - **Responsibilities:** Sprint coordination, Git-Flow and Issue organization, submission links and release tracking.
 - **Documented Sprint 1 responsibility:** Coordinated/tracked through assigned and closed GitHub Issues. These links document ownership; they do not independently establish authorship of code or commits.
@@ -79,7 +79,6 @@
 
 ## Verification Required Before Submission
 
-- Confirm Ali Ardıl Erkol's correct GitHub account; align RACI V5 and Issue assignments if necessary.
 - Correct Arda Servet Usta's surname in RACI V5, which currently says “Şanlı”.
 - Add verifiable individual Sprint 1 contribution evidence for Ali Ardıl, Yusuf Arda and Yılmaz if available. Avoid crediting future-sprint task assignments as completed implementation.
 - After changing the GitHub documentation, decide whether to create a corrected Sprint 1 submission release/tag snapshot. The already-published `sprint-1` tag will **not** automatically include later changes.

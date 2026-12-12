@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AuditLogsPage } from './admin/audit/AuditLogsPage'
 import { StaffManagementPage } from './admin/staff/StaffManagementPage'
+import { WorkingHoursPage } from './admin/hours/WorkingHoursPage'
+import { AppointmentsPage } from './appointments/AppointmentsPage'
 import type { AuditService } from './admin/audit/model'
 import type { StaffManagementService } from './admin/staff/model'
 import { useAuth } from './auth/AuthProvider'
 import { LoginPage } from './auth/LoginPage'
 import { ProtectedRoute } from './auth/ProtectedRoute'
-import { auditLogsPath, staffManagementPath, doctorsPath, homePath, patientSearchPath, readPatientEditPath, registrationPath, roleLabels, workflowRoutes } from './auth/routing'
+import { appointmentsPath, auditLogsPath, doctorsPath, homePath, laboratoryPath, patientSearchPath, physicianSchedulePath,
+  readPatientProfilePath, registrationPath, roleLabels, staffManagementPath, wardOccupancyPath, workflowRoutes, workingHoursPath } from './auth/routing'
 import { AppLayout } from './components/AppLayout'
+import { PhysicianSchedulePage } from './examinations/PhysicianSchedulePage'
+import { LaboratoryPage } from './laboratory/LaboratoryPages'
 import { useAppNavigation } from './navigation/useAppNavigation'
 import { ArchitecturePage } from './pages/ArchitecturePage'
 import { WorkspacePage } from './pages/WorkspacePage'
@@ -20,32 +25,39 @@ import { appendRecentPatient, updateRecentPatient, type PatientSummary } from '.
 import type { Patient, PatientRegistrationService } from './patients/types'
 import { DoctorDirectory } from './staff/DoctorDirectory'
 import type { DirectoryServices } from './staff/service'
+import type { SprintServices } from './sprintWorkflows/model'
+import { WardOccupancyPage } from './wards/WardOccupancyPage'
 
 const leaveMessages = {
   registration: 'Leave patient registration? An unsaved form will be lost. If a registration is in progress, its outcome may be unknown.',
   profile: 'Leave patient editing? Unsaved changes will be lost. If a save is in progress, its outcome may be unknown.',
+  examination: 'Leave the examination note? Unsaved changes will be lost. If a save is in progress, its outcome may be unknown.',
 }
 
 // Geçmiş ve yenileme ortak yerleşimde paylaşılır. Korunan ekranların izni rota tanımından gelir.
-function App({ audit, staffManagement, directory, registrationService, patientSearchService, patientProfileService }: {
+function App({ audit, staffManagement, directory, registrationService, patientSearchService, patientProfileService, createSprintServices }: {
   audit: AuditService | null
   staffManagement: StaffManagementService | null
   directory: DirectoryServices
   registrationService: PatientRegistrationService
   patientSearchService: PatientSearchService
   patientProfileService: PatientProfileService
+  createSprintServices: () => SprintServices
 }) {
   const { role, sessionMarker, busy, logout } = useAuth()
+  const sprint = useMemo(() => sessionMarker ? createSprintServices() : null, [createSprintServices, sessionMarker])
   // Kayıt ve düzenleme aynı ayrılma denetimini kullanır. Yalnızca açık form uyarı gösterebilir.
   const dirtyForm = useRef<keyof typeof leaveMessages | null>(null)
   const setRegistrationDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'registration' : null }, [])
   const setProfileDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'profile' : null }, [])
+  const setExaminationDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'examination' : null }, [])
   const confirmLeave = useCallback(() => !dirtyForm.current || window.confirm(leaveMessages[dirtyForm.current]), [])
   const { path: route, navigate, back, forward, canGoBack, canGoForward } = useAppNavigation(role, confirmLeave)
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [searchRefreshReady, setSearchRefreshReady] = useState(false)
   const refresh = useCallback(() => setRefreshVersion(previous => previous + 1), [])
-  const patientId = readPatientEditPath(route)
+  const profile = readPatientProfilePath(route)
+  const profileMode = profile?.mode
   const [recent, setRecent] = useState<{ session: object; patients: PatientSummary[] } | null>(null)
   const recentPatients = recent?.session === sessionMarker ? recent.patients : []
 
@@ -67,12 +79,12 @@ function App({ audit, staffManagement, directory, registrationService, patientSe
 
   useEffect(() => {
     const title = route === '/foundation' ? 'Architecture foundation'
-      : patientId !== undefined ? 'Edit patient profile'
+      : profileMode ? (profileMode === 'edit' ? 'Edit patient profile' : 'View patient profile')
       : workflowRoutes.find(workflow => workflow.path === route)?.label
         ?? (role ? roleLabels[role] + ' home' : 'Staff sign in')
     document.title = title + ' | HMS Community'
     document.getElementById('page-title')?.focus()
-  }, [patientId, role, route])
+  }, [profileMode, role, route])
 
   // Arama ekranı ancak geçerli bir sorgu gönderildiyse ortak Refresh eylemini açar.
   const navigation = {
@@ -105,16 +117,33 @@ function App({ audit, staffManagement, directory, registrationService, patientSe
     {route === registrationPath && <ProtectedRoute path={registrationPath}>
       <PatientRegistrationPage service={registrationService} onDirtyChange={setRegistrationDirty} onRegistered={recordRegistration} />
     </ProtectedRoute>}
-    {/* Düzenlemeden dönünce ölçütler korunur. İş akışından veya oturumdan çıkınca arama kaldırılır. */}
-    {(route === patientSearchPath || patientId !== undefined) && <ProtectedRoute path={patientSearchPath}>
+    {/* Profilden dönünce ölçütler korunur. İş akışından veya oturumdan çıkınca arama kaldırılır. */}
+    {(route === patientSearchPath || profile) && <ProtectedRoute path={patientSearchPath}>
       <div hidden={route !== patientSearchPath}>
         <PatientSearchPage service={patientSearchService} refreshVersion={refreshVersion}
           onRefreshReady={setSearchRefreshReady} active={route === patientSearchPath} recentPatients={recentPatients} />
       </div>
     </ProtectedRoute>}
-    {patientId !== undefined && <ProtectedRoute path={route}>
-      <PatientProfilePage key={route} patientId={patientId} service={patientProfileService}
-        onDirtyChange={setProfileDirty} onSaved={recordUpdate} />
+    {profile && <ProtectedRoute path={route}>
+      {profile.mode === 'edit'
+        ? <PatientProfilePage key={route} mode="edit" patientId={profile.id} service={patientProfileService}
+          onDirtyChange={setProfileDirty} onSaved={recordUpdate} />
+        : <PatientProfilePage key={route} mode="view" patientId={profile.id} load={patientProfileService.load} />}
+    </ProtectedRoute>}
+    {sprint && route === appointmentsPath && <ProtectedRoute path={route}>
+      <AppointmentsPage service={sprint.appointments} examinations={sprint.examinations} demo={sprint.mode === 'demo'} />
+    </ProtectedRoute>}
+    {sprint && route === physicianSchedulePath && <ProtectedRoute path={route}>
+      <PhysicianSchedulePage services={sprint} onDirtyChange={setExaminationDirty} confirmLeave={confirmLeave} />
+    </ProtectedRoute>}
+    {sprint && route === workingHoursPath && <ProtectedRoute path={route}>
+      <WorkingHoursPage service={sprint.hours} demo={sprint.mode === 'demo'} />
+    </ProtectedRoute>}
+    {sprint && route === laboratoryPath && <ProtectedRoute path={route}>
+      <LaboratoryPage service={sprint.laboratory} demo={sprint.mode === 'demo'} />
+    </ProtectedRoute>}
+    {sprint && route === wardOccupancyPath && <ProtectedRoute path={route}>
+      <WardOccupancyPage service={sprint.wards} demo={sprint.mode === 'demo'} />
     </ProtectedRoute>}
     {role && route === homePath(role) && <WorkspacePage role={role} />}
   </AppLayout>

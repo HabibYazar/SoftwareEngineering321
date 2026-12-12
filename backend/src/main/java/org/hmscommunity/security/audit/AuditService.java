@@ -29,6 +29,7 @@ public class AuditService {
     /** EMR'nin hangi bölümünün görüntülendiği. */
     public enum MedicalRecordSection {
         HISTORY,
+        EXAMINATIONS,
         CLINICAL_NOTE,
         MEDICATIONS,
         REPORTS,

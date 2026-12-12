@@ -122,9 +122,9 @@ class PostgresAppointmentRescheduleTest extends PostgresAppointmentSupport {
         UUID cancelled = bookViaApi(slot(10, 0));
         service.cancel(cancelled, receptionist);
         UUID completed = bookViaApi(slot(10, 15));
-        examine(completed, "IN_EXAMINATION");
+        UUID encounter = startEncounter(completed);
         reschedule(completed, slot(11, 0), receptionistToken).andExpect(status().isConflict());
-        examine(completed, "COMPLETED");
+        completeEncounter(completed, encounter);
 
         for (UUID id : List.of(cancelled, completed)) {
             reschedule(id, slot(11, 0), receptionistToken).andExpect(status().isConflict())

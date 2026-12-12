@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createAppHistory } from '../src/navigation/history.ts'
-import { homePath } from '../src/auth/routing.ts'
+import { homePath, patientEditPath, patientSearchPath, patientViewPath, registrationPath } from '../src/auth/routing.ts'
 import { initializeTheme, saveThemePreference } from '../src/theme/preference.ts'
 
 // Sahte tarayıcı, asenkron go isteğini ve ileri geçmişin push sırasında kesilmesini taklit eder.
@@ -88,6 +88,29 @@ test('sign-in lands on the active role home and unauthorized internal links do n
   assert.equal(browser.entries.length, 1)
   assert.equal(browser.read().path, '/home/Physician')
   assert.deepEqual(Object.keys(browser.read().state).sort(), ['hmsScope', 'index'])
+})
+
+test('Physician can revisit a read-only profile but direct registration and edit addresses resolve to home', () => {
+  const id = '00000000-0000-4000-8000-000000000001'
+  const view = patientViewPath(id)
+  const home = homePath('Physician')
+  const browser = makeBrowser(home)
+  const history = createAppHistory(browser)
+  history.sync('Physician')
+  history.navigate(patientSearchPath)
+  assert.equal(history.navigate(view).path, view)
+  history.move(-1)
+  browser.flush()
+  assert.equal(history.sync('Physician').path, patientSearchPath)
+  browser.nativeGo(1)
+  assert.equal(history.sync('Physician').path, view)
+
+  for (const path of [patientEditPath(id), '/patients/edit/invalid', registrationPath]) {
+    assert.equal(history.navigate(path).path, browser.read().path)
+    browser.push(path, null)
+    assert.equal(history.sync('Physician').path, home)
+    assert.equal(browser.read().path, home)
+  }
 })
 
 test('after logout native history never brings an authenticated route back', () => {

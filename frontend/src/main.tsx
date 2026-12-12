@@ -8,12 +8,14 @@ import { createAuthSession } from './auth/session'
 import { createAuthService } from './auth/service'
 import { createPatientProfileService } from './patients/profile/service'
 import { createPatientSearchService } from './patients/search/service'
+import { createSprintServiceFactory } from './sprintWorkflows/service'
 import { createRegistrationService } from './patients/service'
 import { createDirectoryServices } from './staff/service'
 import { initializeTheme } from './theme/preference'
 import './style.css'
 import './staff/directory.css'
 import './admin/admin.css'
+import './sprintWorkflows/sprint.css'
 
 // Oturum, klinisyen, kayıt ve arama servisleri bağımsız seçilir. Tema ilk React çiziminden önce uygulanır.
 initializeTheme()
@@ -26,13 +28,14 @@ Promise.all([
   createDirectoryServices(createAuthorizedRequest(session, 'viewDoctors')),
   createRegistrationService(createAuthorizedRequest(session, 'registerPatients')),
   createPatientSearchService(createAuthorizedRequest(session, 'searchPatients')),
-  createPatientProfileService(createAuthorizedRequest(session, 'editPatients')),
-]).then(([authService, adminServices, directory, registrationService, patientSearchService, patientProfileService]) => {
+  createPatientProfileService(session),
+  createSprintServiceFactory(session),
+]).then(([authService, adminServices, directory, registrationService, patientSearchService, patientProfileService, createSprintServices]) => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <AuthProvider service={authService} session={session}>
         <App {...adminServices} directory={directory} registrationService={registrationService} patientSearchService={patientSearchService}
-          patientProfileService={patientProfileService} />
+          patientProfileService={patientProfileService} createSprintServices={createSprintServices} />
       </AuthProvider>
     </StrictMode>,
   )

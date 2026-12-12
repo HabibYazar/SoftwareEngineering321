@@ -10,13 +10,15 @@ These are the direct dependencies declared by the frontend, with exact versions 
 | --- | --- | --- | --- |
 | `react` | `^19.2.0` | `19.3.1` | Components, context, and hooks |
 | `react-dom` | `^19.2.0` | `19.3.1` | Browser rendering |
+| `libphonenumber-js` | `1.13.17` | `1.13.17` | Local country-specific phone validation and E.164 formatting with full metadata |
+| `react-day-picker` | `10.0.2` | `10.0.2` | Shared accessible calendar with month and year selection |
 | `typescript` | `~5.9.0` | `5.9.3` | Static type checking |
 | `vite` | `^7.1.0` | `7.3.8` | Development server and production bundle |
 | `@vitejs/plugin-react` | `^5.0.0` | `5.2.0` | React transforms and Fast Refresh |
 | `@types/react` | `^19.2.0` | `19.3.0` | React type declarations |
 | `@types/react-dom` | `^19.2.0` | `19.3.0` | React DOM type declarations |
 
-Use Node.js 22.18 or later for the repository's documented test workflow. The locked Vite tooling declares Node support of `^20.19.0 || >=22.12.0`. The tests also import TypeScript directly through Node's built-in type stripping. The package does not define an npm version requirement. The local versions checked were Node.js `26.13.1` and npm `11.20.0`. There are no direct routing, UI framework, or test framework dependencies. [Package manifest](../package.json) · [Lockfile](../package-lock.json)
+Use Node.js 22.18 or later for the repository's documented test workflow. The locked Vite tooling declares Node support of `^20.19.0 || >=22.12.0`. The tests also import TypeScript directly through Node's built-in type stripping. The package does not define an npm version requirement. The local versions checked were Node.js `26.13.1` and npm `11.20.0`. React DayPicker 10.0.2 declares React and React types `>=16.8.0`, Node `>=18`, typed package exports and an ESM entry point. TypeScript and Vite verify resolution with the locked React 19 stack. Its transitive packages resolve to `@date-fns/tz 1.5.0` and `date-fns 4.4.0`. [Package manifest](../package.json) · [Lockfile](../package-lock.json) · [React DayPicker package metadata](https://github.com/gpbl/react-day-picker/blob/v10.0.2/packages/react-day-picker/package.json)
 
 ## Development and verification
 
@@ -33,14 +35,56 @@ npm.cmd test
 npm.cmd run build
 ```
 
-The build script runs `tsc -b` followed by `vite build`. Tests use Node's built-in runner for contracts, authorization, navigation, validation and synthetic services. A local Vite SSR harness checks accessible patient form markup and registration actions without opening an HTTP listener. This increment adds no dependencies. Browser interaction checks are listed in the story documents. The [frontend README](../README.md) lists synthetic sign-in credentials.
+The build script runs `tsc -b` followed by `vite build`. Tests use Node's built-in runner for contracts, authorization, navigation, validation and synthetic services. A local Vite SSR harness checks accessible patient and calendar markup without opening an HTTP listener. The [frontend README](../README.md) lists synthetic sign-in credentials and remaining manual interaction checks.
 
 Backend references are Java 21 and Spring Boot 3.5.16 from the local Maven manifest, plus PostgreSQL and Flyway migrations inspected read-only. No backend runtime was started for this frontend change.
+
+## Node coverage
+
+Node.js `26.13.1` supports the built-in coverage flag. Both runs below passed 165 tests. Run them from `frontend` in PowerShell.
+
+```powershell
+node --experimental-test-coverage --test tests/*.test.mjs
+node --experimental-test-coverage --test-coverage-include-all '--test-coverage-include=src/**/*.ts' '--test-coverage-include=src/**/*.tsx' --test tests/*.test.mjs
+```
+
+| Report | Line | Branch | Function | Files included |
+| --- | ---: | ---: | ---: | --- |
+| Default | 98.81% | 92.25% | 97.35% | 53 `.ts` application files and `tests/fixtures/turkishNationalId.mjs` |
+| Application source with `include-all` | 89.70% | 92.22% | 97.33% | All 66 `.ts` files below `src`, including `vite-env.d.ts` |
+
+The default report omits sources for which Node collected no coverage. The expanded report adds 13 `.ts` sources and scopes the inventory to application source. It can report 100% branch and function values for a file with no measured functions or branches. Repeated expanded runs produced the same line and function results and branch values of 92.22% or 92.29%. Both reports omit all 35 `.tsx` files and CSS. Node counts modules it can load directly through TypeScript stripping. Vite’s SSR transforms allow the markup tests to execute TSX and imports such as `patients/profile/service.ts`, but Node does not attribute those transformed executions to their original files in these reports.
+
+<details>
+<summary>Files in the default report</summary>
+
+| Directory | Files |
+| --- | --- |
+| `src` | `apiProblem.ts` |
+| `src/admin/audit` | `mockAuditService.ts`, `model.ts` |
+| `src/admin/staff` | `mockStaffManagementService.ts`, `model.ts` |
+| `src/appointments` | `httpAppointmentService.ts`, `model.ts` |
+| `src/auth` | `authorizedRequest.ts`, `httpAuthService.ts`, `mockAuthService.ts`, `permissions.ts`, `routing.ts`, `session.ts`, `types.ts` |
+| `src/clinicalRecords` | `httpClinicalRecordsService.ts`, `model.ts`, `validation.ts` |
+| `src/components` | `dateOnly.ts`, `resourceRequest.ts` |
+| `src/navigation` | `history.ts` |
+| `src/patients` | `fieldFeedback.ts`, `formOptions.ts`, `httpRegistrationService.ts`, `mockPatientStore.ts`, `mockRegistrationService.ts`, `patientProblem.ts`, `phoneNumbers.ts`, `recentPatients.ts`, `registrationAttempt.ts`, `types.ts`, `validation.ts` |
+| `src/patients/profile` | `httpProfileService.ts`, `mockProfileService.ts`, `model.ts`, `saveRunner.ts` |
+| `src/patients/search` | `httpSearchService.ts`, `mockSearchService.ts`, `model.ts`, `searchRunner.ts` |
+| `src/sprintWorkflows` | `http.ts`, `mockSprintServices.ts`, `mode.ts`, `model.ts`, `syntheticReport.ts` |
+| `src/staff` | `departments.ts`, `filtering.ts`, `httpDepartmentService.ts`, `httpStaffService.ts`, `mockStaffService.ts`, `pr251DepartmentPreview.ts`, `previewMode.ts`, `types.ts` |
+| `src/theme` | `preference.ts` |
+| `tests/fixtures` | `turkishNationalId.mjs` |
+
+</details>
+
+The Sprint 3 project-wide 50% requirement remains unverified. To assess it, use an approved coverage setup that maps Vite transforms to original TypeScript and TSX source, includes unexecuted frontend source and measures backend code with the project’s agreed denominator.
 
 ## Shared design and layout
 
 - `AppLayout` renders the shared sidebar, page controls, skip link, and main landmark. `Sidebar` contains the role-aware Home link, theme toggle, and sign-out action. It collapses below the shared breakpoint and restores focus to Menu when closed with Escape.
 - The app reuses `Button`, `TextField`, `Card`, `Alert`, and `Icon` for consistent semantics and styling. Flex wrapping keeps page controls usable on narrow screens. The shared CSS supplies the typography, focus outline, spacing, and control sizing.
+- `DateField` keeps a keyboard-editable date input and loads the shared calendar when opened. Calendar CSS uses theme tokens and is scoped to the date dialog. The phone country and number are form state. The existing API still receives only `phone` and `relativeInformation.phone`. The viewport and sidebar are the existing scroll containers. A CSS selector suppresses the outline only on the programmatically focused sign-in heading.
 - The light palette uses warm neutral beige. The dark palette uses navy and charcoal. `tokens.css` defines both palettes, shared spacing and motion. The theme applies through the root `data-theme` attribute and follows the system preference on first load. The user can override it with `hms.theme` in local storage. The reduced-motion preference disables token-based transitions. [Shared components](../src/components) · [Theme tokens](../src/theme/tokens.css)
 
 ## Routing and history

@@ -21,6 +21,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -54,8 +55,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
      * çevrilir. Backend doğrulaması veritabanı kurallarını kapsadığı için bu yola düşülmesi iki katmanın
      * kurallarının ayrıştığına işaret eder; bu yüzden değer içermeyen bir uyarı loglanır.
      */
-    @ExceptionHandler(DataAccessException.class)
-    ResponseEntity<ProblemDetail> handleDataAccess(DataAccessException ex) throws Exception {
+    @ExceptionHandler({DataAccessException.class, TransactionException.class})
+    ResponseEntity<ProblemDetail> handleDataAccess(RuntimeException ex) throws Exception {
         Optional<ApiException> translated = PostgresErrors.translate(ex);
         if (translated.isEmpty()) {
             return handleUnexpected(ex);

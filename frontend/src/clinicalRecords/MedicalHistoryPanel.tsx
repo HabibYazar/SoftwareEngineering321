@@ -1,0 +1,97 @@
+import { useCallback, useState, type FormEvent } from 'react'
+import { useResource } from '../components/useResource'
+import { Alert, Button, Card, TextField } from '../components/ui'
+import { Resource, SelectField, TextArea, useAction } from '../sprintWorkflows/ui'
+import { allergyTypes, type Allergy, type ClinicalRecordsService, type History, type HistoryInput } from './model'
+import { validateHistory, type FieldErrors } from './validation'
+
+const categories = { chronicConditions: 'Chronic conditions', previousIllnesses: 'Previous illnesses', surgeries: 'Surgeries' } as const
+const keys = Object.keys(categories) as (keyof typeof categories)[]
+const labels: Record<Allergy['type'], string> = { DRUG: 'Drug', FOOD: 'Food', OTHER: 'Other' }
+
+export function MedicalHistoryPanel({ service, patientId, demo }: { service: ClinicalRecordsService; patientId: string; demo: boolean }) {
+  const load = useCallback((signal: AbortSignal) => service.history(patientId, signal), [service, patientId])
+  const history = useResource(load)
+  return <Card><h2>Medical history and allergies</h2>
+    <Resource resource={history} loading="Loading medical history…">{initial =>
+      <HistoryEditor key={initial.patientId} initial={initial} service={service} demo={demo} reload={history.retry} />}</Resource>
+  </Card>
+}
+
+function HistoryEditor({ initial, service, demo, reload }: { initial: History; service: ClinicalRecordsService; demo: boolean; reload: () => void }) {
+  const [record, setRecord] = useState(initial)
+  const [allergies, setAllergies] = useState<Allergy[]>(initial.allergies)
+  const [entries, setEntries] = useState(() => Object.fromEntries(keys.map(key => [key, initial[key].join('\n')])) as Record<typeof keys[number], string>)
+  const [editing, setEditing] = useState(false)
+  const [fields, setFields] = useState<FieldErrors>({})
+  const action = useAction()
+
+  function edit() {
+    setAllergies(record.allergies)
+    setEntries({ chronicConditions: record.chronicConditions.join('\n'), previousIllnesses: record.previousIllnesses.join('\n'), surgeries: record.surgeries.join('\n') })
+    setFields({}); setEditing(true); action.clear()
+  }
+
+  function changeAllergy(index: number, update: Partial<Allergy>) {
+    setAllergies(previous => previous.map((item, position) => position === index ? { ...item, ...update } : item))
+    setFields({}); action.clear()
+  }
+
+  function save(event: FormEvent) {
+    event.preventDefault()
+    const lines = (value: string) => value.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+    const input: HistoryInput = { chronicConditions: lines(entries.chronicConditions), previousIllnesses: lines(entries.previousIllnesses),
+      surgeries: lines(entries.surgeries), allergies: allergies.map(item => ({
+        ...item, substance: item.substance.trim(), notes: item.notes?.trim() || undefined,
+      })), version: record.version }
+    const errors = validateHistory(input)
+    setFields(errors)
+    if (Object.values(errors).some(Boolean)) return
+    void action.run(signal => service.saveHistory(record.patientId, input, signal), saved => {
+      setRecord(saved); setEditing(false)
+      return demo ? 'Demo: Medical history saved.' : 'Medical history saved.'
+    })
+  }
+
+  return <div className="sprint-stack">
+    {/* Kayıt yoksa alerji olmadığı sonucuna varılmaz. İlaç alerjileri en üstte görünür. */}
+    {record.hasAllergies ? <Alert tone="warning"><strong>{record.hasDrugAllergies ? 'Drug allergy warning' : 'Allergy warning'}</strong>
+      <ul>{record.allergies.map(item => <li key={item.type + item.substance}>{labels[item.type]} · {item.substance}{item.notes && ' · ' + item.notes}</li>)}</ul>
+    </Alert> : <Alert>{record.lastUpdatedAt ? 'No allergies were recorded.' : 'Allergy status is unknown. Medical history has not been recorded.'}</Alert>}
+    {action.feedback}
+    {!editing ? <>
+      <div className="assignment-grid">{keys.map(key => <div key={key}><h3>{categories[key]}</h3>
+        {record[key].length ? <ul>{record[key].map(item => <li key={item}>{item}</li>)}</ul> : <p className="muted">No entries recorded.</p>}
+      </div>)}</div>
+      <div><Button variant="secondary" onClick={edit}>Edit medical history</Button></div>
+    </> : <form className="sprint-stack" onSubmit={save} noValidate>
+      {keys.map(key => <TextArea key={key} label={categories[key]} hint="Enter one item per line." rows={3} value={entries[key]}
+        disabled={action.busy} error={fields[key] || action.fieldError(key)} onChange={event => {
+          setEntries({ ...entries, [key]: event.target.value }); setFields({}); action.clear()
+        }} />)}
+      <div className="assignment-grid">{allergies.map((item, index) => {
+        const field = 'allergies[' + index + ']'
+        return <fieldset key={index} className="sprint-stack" disabled={action.busy}><legend>Allergy {index + 1}</legend>
+          <SelectField label="Type" value={item.type} error={fields[field + '.type'] || action.fieldError(field + '.type')}
+            onChange={event => changeAllergy(index, { type: event.target.value as Allergy['type'] })}>
+            {allergyTypes.map(type => <option key={type} value={type}>{labels[type]}</option>)}
+          </SelectField>
+          <TextField label="Substance" required maxLength={200} value={item.substance} error={fields[field + '.substance'] || action.fieldError(field + '.substance')}
+            onChange={event => changeAllergy(index, { substance: event.target.value })} />
+          <TextField label="Allergy notes" maxLength={1000} value={item.notes ?? ''} error={fields[field + '.notes'] || action.fieldError(field + '.notes')}
+            onChange={event => changeAllergy(index, { notes: event.target.value })} />
+          <Button variant="secondary" onClick={() => { setAllergies(allergies.filter((_, position) => position !== index)); setFields({}); action.clear() }}>Remove allergy</Button>
+        </fieldset>
+      })}</div>
+      {(fields.allergies || action.fieldError('allergies')) && <p className="field-error" role="alert">{fields.allergies || action.fieldError('allergies')}</p>}
+      <div className="admin-actions">
+        <Button variant="secondary" disabled={action.busy || allergies.length >= 200} onClick={() => setAllergies([...allergies, { type: 'DRUG', substance: '' }])}>Add allergy</Button>
+        <Button type="submit" disabled={action.busy} loading={action.busy}>Save medical history</Button>
+        <Button variant="secondary" disabled={action.busy} onClick={() => { setEditing(false); action.clear() }}>Discard history edits</Button>
+        {action.error?.code === 'CONCURRENT_UPDATE' && <Button variant="secondary" onClick={() => {
+          if (window.confirm('Reload the latest history and discard these edits?')) reload()
+        }}>Reload latest history</Button>}
+      </div>
+    </form>}
+  </div>
+}

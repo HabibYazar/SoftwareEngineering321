@@ -8,12 +8,12 @@ Spring Boot 3.5 / Java 21 modular monolith. The schema is owned by the Data work
 | Variable | Purpose |
 |---|---|
 | `HMS_DB_URL` | JDBC URL, e.g. `jdbc:postgresql://db:5432/hms_community`. When unset, the backend starts without a database and every login/patient operation answers `503 INTEGRATION_PENDING` (fail-closed). |
-| `HMS_DB_USER` / `HMS_DB_PASSWORD` | Runtime login. In production this should be a member of the least-privilege role `hms_app`. |
-| `HMS_DB_MIGRATION_USER` / `HMS_DB_MIGRATION_PASSWORD` | Optional separate owner for Flyway migrations (defaults to the runtime login, as in `compose.yaml`). |
-| `HMS_FLYWAY_LOCATIONS` | Defaults to `classpath:db/migration` (schema only). `compose.yaml` adds `classpath:db/seed`, an idempotent repeatable migration with synthetic US-09 departments and doctors for the local demo. |
-| `HMS_BOOTSTRAP_ADMIN_USERNAME` / `HMS_BOOTSTRAP_ADMIN_PASSWORD` | Optional. When both are set and no administrator exists, the first administrator is created on startup through `security_bootstrap_admin(...)`; otherwise nothing changes. The password (12 characters to 72 bytes) is stored only as a BCrypt hash and never logged. |
+| `HMS_DB_USER` / `HMS_DB_PASSWORD` | Runtime login. Never a superuser: a member of the least-privilege role `hms_app` only (in `compose.yaml`: `hms_backend`, created by the one-shot service `db-init`). |
+| `HMS_DB_MIGRATION_USER` / `HMS_DB_MIGRATION_PASSWORD` | Optional separate owner for Flyway migrations when the backend migrates itself (defaults to the runtime login). Not used in `compose.yaml`. |
+| `HMS_FLYWAY_LOCATIONS` | Defaults to `classpath:db/migration` (schema only). Add `classpath:db/seed` for the synthetic local-demo data when the backend migrates itself; in `compose.yaml` the `migrate` service loads both directories. |
+| `HMS_BOOTSTRAP_ADMIN_USERNAME` / `HMS_BOOTSTRAP_ADMIN_PASSWORD` | Optional. When both are set and no administrator exists, the first administrator is created on startup through `security_bootstrap_admin(...)`; otherwise nothing changes. The password (12 characters to 72 bytes) is stored only as a BCrypt hash and never logged. Works only when the runtime login may execute that function (not with an `hms_app` login); in `compose.yaml` the same variables go to `db-init` instead. |
 
-Flyway runs on startup. A database whose schema was applied manually with `psql` has no
+Outside compose, Flyway runs on startup. A database whose schema was applied manually with `psql` has no
 `flyway_schema_history` table and must be baselined (or recreated, for the local demo) before the backend can start.
 
 No credentials are created by the migrations. The first administrator is created either by the bootstrap
@@ -26,6 +26,12 @@ variables above or manually with `security_bootstrap_admin(...)` as described in
 cp .env.example .env    # set HMS_BOOTSTRAP_ADMIN_USERNAME / HMS_BOOTSTRAP_ADMIN_PASSWORD for the first start
 docker compose up --build -d
 ```
+
+Start order: `db` → `migrate` (one-shot: Flyway 11.7.2, `db/migration` + `db/seed`, as the database superuser) →
+`db-init` (one-shot: the runtime login `HMS_APP_DB_USER` and, if requested, the first administrator; `db/setup`) →
+`backend` → `frontend`. The backend receives only the least-privilege runtime login (`SPRING_FLYWAY_ENABLED=false`);
+the superuser password stays with the two one-shot services. Both run again on every start and change nothing that
+is already in place, so an existing `hms_postgres` volume keeps its data. Their output: `docker compose logs migrate db-init`.
 
 The UI is served on `http://localhost:${HMS_HTTP_PORT:-80}`; the backend is published only on
 `127.0.0.1:${HMS_BACKEND_PORT:-8080}` (for the Vite dev proxy) and the database is not published. Nginx resolves the
@@ -43,9 +49,11 @@ The contract is `api/openapi.yaml`. All routes below are under `/api/v1` and den
 | #176 US-12 | `POST /appointments/{id}/cancel` | `APPOINTMENT_CANCEL` (Receptionist) |
 | #98 US-13 | `POST /appointments/{id}/reschedule` | `APPOINTMENT_RESCHEDULE` (Receptionist) |
 | #103 US-14 | `GET /appointments` | `APPOINTMENT_VIEW_OWN` (Physician: own schedule only), `APPOINTMENT_VIEW` (Receptionist) |
+| #108 US-15 | `POST /encounters`, `PATCH /encounters/{id}` | `ENCOUNTER_MANAGE` (Physician; assigned physician only) |
 | #119 US-17.1 | `GET/PUT /encounters/{id}/clinical-note`, `GET /icd10-codes` | `CLINICAL_RECORD_VIEW`, `CLINICAL_NOTE_EDIT` (Physician; writing only for the assigned physician) |
 | #126 US-17.2 | `GET/PUT /patients/{id}/medical-history` | `CLINICAL_RECORD_VIEW`, `CLINICAL_RECORD_EDIT` (Physician) |
 | #133 US-17.3 | `GET/POST /patients/{id}/medications`, `PUT .../{medicationId}`, `GET/POST /patients/{id}/reports`, `GET .../{reportId}`, `GET .../{reportId}/file` | `CLINICAL_RECORD_VIEW`, `CLINICAL_RECORD_EDIT` (Physician) |
+| #141 US-18 | `GET /patients/{id}/examinations` | `CLINICAL_RECORD_VIEW` (Physician and Administrator) |
 
 Administrator holds every permission by the V1 rule, but rules tied to a person still apply: an administrator
 cannot write another physician's examination note and cannot author a medical report.

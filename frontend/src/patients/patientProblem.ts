@@ -1,4 +1,4 @@
-import { patientPhoneMessage } from './formOptions.ts'
+import { patientPhoneMessage } from './phoneNumbers.ts'
 import { readApiProblem } from '../apiProblem.ts'
 import { earliestPatientBirthDate, fieldLimits, type RegistrationErrors, type RegistrationField } from './validation.ts'
 

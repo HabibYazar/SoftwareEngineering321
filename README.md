@@ -59,7 +59,7 @@ flowchart LR
 - Data: PostgreSQL 17 with Flyway migrations, role permissions, audit infrastructure, patient records and local-only synthetic demo seeds.
 - Interfaces: [OpenAPI 3.1 draft](api/openapi.yaml); `401/403/404/409` modeled where appropriate.
 - Cross-module rule: business logic belongs to its owning module, no direct access to another module's internal repositories; interfaces and IDs/event contracts at boundaries.
-- More: [Architecture index](docs/architecture/README.md), [C4 diagrams](docs/architecture/c4-context.mmd), [domain model](docs/architecture/domain-model.mmd).
+- More: [Software Requirements Specification (SRS)](docs/SRS.md), [Architecture index](docs/architecture/README.md), [C4 diagrams](docs/architecture/c4-context.mmd), [domain model](docs/architecture/domain-model.mmd).
 
 ## Local demo (non-production)
 
@@ -154,7 +154,7 @@ The [Sprint 2 integration and verification report](docs/sprint-2/README.md) docu
 |---|---|---|
 | Lead Software Architect & Technical Lead | Habib Yazar | @HabibYazar |
 | Product Owner & Requirements Engineer | Hüseyin Tutak | @huseyin-tutak |
-| Scrum Master & Agile Process Coach | Ali Ardıl Erkol | @aliardilerkol8-eng |
+| Scrum Master & Agile Process Coach | Ali Ardıl Erkol | @AliArdilErkol |
 | Quality Assurance & Test Automation Engineer | Yusuf Arda Şanlı | @Ekejje |
 | DevOps & CI/CD Infrastructure Engineer | Yılmaz Şanlı | @Zmly007 |
 | Implementation & Integration Engineer | Arda Servet Usta | @ardaservetusta-lang |

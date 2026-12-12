@@ -8,3 +8,7 @@
 }
 .profile-actions { display: grid; gap: var(--space-4); }
 .profile-buttons { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.profile-read-only h2 { margin: 0 0 var(--space-3); }
+.profile-read-only dl { margin: 0; }
+.profile-read-only dt { font-weight: 650; }
+.profile-read-only dd { margin: var(--space-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

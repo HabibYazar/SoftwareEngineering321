@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { homePath, listWorkflowRoutes, patientSearchPath, readPatientEditPath, roleLabels } from '../auth/routing'
+import { homePath, listWorkflowRoutes, patientSearchPath, readPatientProfilePath, roleLabels } from '../auth/routing'
 import type { Role } from '../auth/types'
 import { Button, Icon } from './ui'
 
@@ -47,7 +47,7 @@ export function Sidebar({ role, route, busy, onSignOut }: SidebarProps) {
         {workflows.length > 0 && <span className="menu-caption">Tools</span>}
         {workflows.map(({ path, label, icon }) =>
           <a key={path} href={'#' + path} aria-current={route === path ? 'page'
-            : path === patientSearchPath && readPatientEditPath(route) !== undefined ? 'location' : undefined} onClick={closeMenu}>
+            : path === patientSearchPath && readPatientProfilePath(route) ? 'location' : undefined} onClick={closeMenu}>
             <Icon name={icon} /> {label}
           </a>)}
         <a className="reference-link" href="#/foundation" aria-current={route === '/foundation' ? 'page' : undefined} onClick={closeMenu}>
