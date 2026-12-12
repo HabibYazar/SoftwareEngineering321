@@ -65,14 +65,20 @@ public class HttpSecurityConfiguration {
                 // US-13: taşıma.
                 .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/reschedule")
                     .hasAuthority(Permission.APPOINTMENT_RESCHEDULE.authority())
+                // US-15: muayene başlatma ve tamamlama.
+                .requestMatchers(HttpMethod.POST, "/api/v1/encounters")
+                    .hasAuthority(Permission.ENCOUNTER_MANAGE.authority())
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/encounters/*")
+                    .hasAuthority(Permission.ENCOUNTER_MANAGE.authority())
                 // US-17.2: tıbbi geçmiş ve alerjiler.
                 .requestMatchers(HttpMethod.GET, "/api/v1/patients/*/medical-history")
                     .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
                 .requestMatchers(HttpMethod.PUT, "/api/v1/patients/*/medical-history")
                     .hasAuthority(Permission.CLINICAL_RECORD_EDIT.authority())
-                // US-17.3: ilaçlar ve tıbbi raporlar.
+                // US-17.3 & US-18: ilaçlar, tıbbi raporlar ve geçmiş muayeneler.
                 .requestMatchers(HttpMethod.GET, "/api/v1/patients/*/medications", "/api/v1/patients/*/reports",
-                        "/api/v1/patients/*/reports/*", "/api/v1/patients/*/reports/*/file")
+                        "/api/v1/patients/*/reports/*", "/api/v1/patients/*/reports/*/file",
+                        "/api/v1/patients/*/examinations")
                     .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
                 .requestMatchers(HttpMethod.POST, "/api/v1/patients/*/medications", "/api/v1/patients/*/reports")
                     .hasAuthority(Permission.CLINICAL_RECORD_EDIT.authority())

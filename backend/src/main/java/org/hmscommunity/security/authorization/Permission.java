@@ -31,6 +31,8 @@ public enum Permission {
     APPOINTMENT_RESCHEDULE,
     /** US-14: hekimin yalnızca kendi günlük randevularını görmesi. */
     APPOINTMENT_VIEW_OWN,
+    /** US-15: hekimin kendi randevusunda muayeneyi başlatması ve tamamlaması (V6 migration'ı). */
+    ENCOUNTER_MANAGE,
     /** US-17.x/US-18: hastanın tıbbi kaydını görme (V7 migration'ı). */
     CLINICAL_RECORD_VIEW,
     /** US-17.2/US-17.3: tıbbi geçmiş, alerji, ilaç ve rapor kaydetme. */

@@ -49,9 +49,11 @@ The contract is `api/openapi.yaml`. All routes below are under `/api/v1` and den
 | #176 US-12 | `POST /appointments/{id}/cancel` | `APPOINTMENT_CANCEL` (Receptionist) |
 | #98 US-13 | `POST /appointments/{id}/reschedule` | `APPOINTMENT_RESCHEDULE` (Receptionist) |
 | #103 US-14 | `GET /appointments` | `APPOINTMENT_VIEW_OWN` (Physician: own schedule only), `APPOINTMENT_VIEW` (Receptionist) |
+| #108 US-15 | `POST /encounters`, `PATCH /encounters/{id}` | `ENCOUNTER_MANAGE` (Physician; assigned physician only) |
 | #119 US-17.1 | `GET/PUT /encounters/{id}/clinical-note`, `GET /icd10-codes` | `CLINICAL_RECORD_VIEW`, `CLINICAL_NOTE_EDIT` (Physician; writing only for the assigned physician) |
 | #126 US-17.2 | `GET/PUT /patients/{id}/medical-history` | `CLINICAL_RECORD_VIEW`, `CLINICAL_RECORD_EDIT` (Physician) |
 | #133 US-17.3 | `GET/POST /patients/{id}/medications`, `PUT .../{medicationId}`, `GET/POST /patients/{id}/reports`, `GET .../{reportId}`, `GET .../{reportId}/file` | `CLINICAL_RECORD_VIEW`, `CLINICAL_RECORD_EDIT` (Physician) |
+| #141 US-18 | `GET /patients/{id}/examinations` | `CLINICAL_RECORD_VIEW` (Physician and Administrator) |
 
 Administrator holds every permission by the V1 rule, but rules tied to a person still apply: an administrator
 cannot write another physician's examination note and cannot author a medical report.

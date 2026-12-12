@@ -408,7 +408,12 @@ paths:
     post:
       tags: [Outpatient]
       operationId: startEncounter
-      summary: Start outpatient encounter (planned)
+      summary: Start outpatient encounter (US-15, implemented)
+      description: |
+        Requires ENCOUNTER_MANAGE and the physician assigned to the appointment (403 otherwise).
+        Transitions the appointment from SCHEDULED to IN_EXAMINATION and creates the encounter
+        record in the same transaction. Cancelled, completed, or already-started appointments
+        return 409 ENCOUNTER_STATE_CONFLICT.
       requestBody:
         required: true
         content:
@@ -423,13 +428,18 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /encounters/{encounterId}:
     patch:
       tags: [Outpatient]
       operationId: completeEncounter
-      summary: Complete an active examination (US-15, planned for MVP)
-      description: Only the assigned physician may complete an IN_EXAMINATION encounter.
+      summary: Complete an active examination (US-15, implemented)
+      description: |
+        Requires ENCOUNTER_MANAGE and the physician assigned to the encounter (403 otherwise).
+        Transitions both the encounter and its appointment to COMPLETED in the same transaction
+        (enforced at commit by V13). Already-completed encounters return 409 ENCOUNTER_STATE_CONFLICT.
       parameters:
         - $ref: '#/components/parameters/encounterId'
       requestBody:
@@ -452,6 +462,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /encounters/{encounterId}/clinical-note:
     put:
       tags: [Records]
@@ -461,8 +472,7 @@ paths:
         Requires CLINICAL_NOTE_EDIT and the physician assigned to the encounter (403 otherwise,
         also for Administrator). The patient is taken from the encounter. Notes are editable
         while the examination is active; after completion 409 RECORD_LOCKED. Encounters are
-        started and completed by US-15 (POST /encounters, PATCH /encounters/{encounterId},
-        not implemented yet).
+        started and completed by US-15 (POST /encounters, PATCH /encounters/{encounterId}).
       parameters:
         - $ref: '#/components/parameters/encounterId'
       requestBody:
@@ -520,6 +530,30 @@ paths:
                 items: { $ref: '#/components/schemas/Icd10Code' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /patients/{patientId}/examinations:
+    get:
+      tags: [Records]
+      operationId: listPatientExaminations
+      summary: List patient examination history (US-18, implemented)
+      description: |
+        Requires CLINICAL_RECORD_VIEW (Physician and Administrator). Returns prior and active
+        examinations for the patient in reverse chronological order (newest first), including
+        physician identity and diagnosis summary. Every view is audited (RECORD_VIEW, MEDICAL_RECORD).
+      parameters:
+        - $ref: '#/components/parameters/patientId'
+      responses:
+        '200':
+          description: Patient examinations newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ExaminationSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /patients/{patientId}/medical-history:
     get:
@@ -1004,7 +1038,26 @@ components:
           required: [id, status]
           properties:
             id: { type: string, format: uuid }
+            patientId: { type: string, format: uuid }
+            physicianId: { type: string, format: uuid }
             status: { type: string, enum: [IN_EXAMINATION, COMPLETED] }
+            startedAt: { type: string, format: date-time }
+            completedAt: { type: string, format: date-time }
+    ExaminationSummary:
+      type: object
+      required: [encounterId, appointmentId, patientId, physicianId, physicianName, status, startedAt, hasClinicalNote]
+      properties:
+        encounterId: { type: string, format: uuid }
+        appointmentId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        physicianId: { type: string, format: uuid }
+        physicianName: { type: string }
+        status: { type: string, enum: [IN_EXAMINATION, COMPLETED] }
+        startedAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time }
+        diagnosis: { type: string }
+        icd10Code: { type: string, maxLength: 8 }
+        hasClinicalNote: { type: boolean }
     Icd10Code:
       type: object
       required: [code, title]
