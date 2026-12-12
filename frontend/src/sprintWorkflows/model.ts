@@ -2,13 +2,24 @@ import type { AppointmentService, ScheduleItem } from '../appointments/model.ts'
 import type { ClinicalNote, ClinicalRecordsService } from '../clinicalRecords/model.ts'
 
 export interface PastExamination {
-  id: string; date: string; clinicianName: string; note: ClinicalNote | null
+  id: string; date: string; clinicianName: string; status: 'IN_EXAMINATION' | 'COMPLETED'
+  diagnosis?: string; icd10Code?: string; hasClinicalNote: boolean; note?: ClinicalNote | null
 }
 export interface ExaminationService {
   checkIn(id: string): Promise<void>
   start(id: string): Promise<ScheduleItem>
   complete(id: string): Promise<ScheduleItem>
   previous(patientId: string, signal: AbortSignal): Promise<PastExamination[]>
+}
+
+export type EncounterRow = ScheduleItem & { encounterId: string; status: PastExamination['status'] }
+export type ExaminationSummary = PastExamination & {
+  appointmentId: string; patientId: string; physicianId: string; completedAt?: string
+}
+export interface EncounterService {
+  start(row: ScheduleItem, signal: AbortSignal): Promise<EncounterRow>
+  complete(row: ScheduleItem, signal: AbortSignal): Promise<EncounterRow>
+  previous(patientId: string, signal: AbortSignal): Promise<ExaminationSummary[]>
 }
 export const workingDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const
 export interface WorkingHours { day: typeof workingDays[number]; start: string; end: string }
@@ -37,13 +48,14 @@ export interface SprintServices {
   appointments: AppointmentService | null
   clinical: ClinicalRecordsService | null
   examinations: ExaminationService | null
+  encounters: EncounterService | null
   hours: WorkingHoursService | null
   laboratory: LaboratoryService | null
   wards: WardService | null
   demoPdf?: () => File
 }
 
-export function sortedHistory(entries: PastExamination[]) {
+export function sortedHistory<T extends PastExamination>(entries: T[]) {
   return [...entries].sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
 }
 

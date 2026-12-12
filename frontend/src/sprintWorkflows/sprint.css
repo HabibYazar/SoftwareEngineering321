@@ -17,6 +17,24 @@
   min-width: 24rem;
 }
 
+@media (max-width: 30rem) {
+  .physician-schedule-table :is(th, td) {
+    overflow-wrap: break-word;
+  }
+
+  .physician-schedule-table tr > :first-child {
+    min-inline-size: 10rem;
+  }
+
+  .physician-schedule-table tr > :last-child {
+    min-inline-size: 8rem;
+  }
+
+  .physician-schedule-table td:last-child .button {
+    white-space: nowrap;
+  }
+}
+
 @media (forced-colors: none) {
   .physician-schedule-table tbody tr.physician-schedule-cancelled {
     background: var(--disabled-bg);

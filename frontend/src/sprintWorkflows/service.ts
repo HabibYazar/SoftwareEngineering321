@@ -4,12 +4,13 @@ import { hasSessionExpired, type AuthSession } from '../auth/session'
 import type { Permission } from '../auth/permissions'
 import { mockEnabled } from '../auth/service'
 import { createHttpClinicalRecordsService } from '../clinicalRecords/httpClinicalRecordsService'
+import { createHttpEncounterService } from '../examinations/httpEncounterService'
 import { createHttpPatientSearchService } from '../patients/search/httpSearchService'
 import type { SprintServices } from './model'
 import { sprintMode } from './mode'
 
 const unavailable: SprintServices = {
-  mode: 'unavailable', appointments: null, clinical: null, examinations: null, hours: null, laboratory: null, wards: null,
+  mode: 'unavailable', appointments: null, clinical: null, examinations: null, encounters: null, hours: null, laboratory: null, wards: null,
 }
 
 export async function createSprintServiceFactory(session: AuthSession): Promise<() => SprintServices> {
@@ -41,14 +42,17 @@ export async function createSprintServiceFactory(session: AuthSession): Promise<
         ? request(input, init) : Promise.resolve(new Response(null, { status: 401 }))
     }
     const directoryRequest = authorized('viewDoctors')
+    const ownSchedule = authorized('viewOwnSchedule')
+    const clinicalRead = authorized('viewClinicalHistory')
     return {
       ...unavailable,
       mode: 'http',
-      appointments: createHttpAppointmentService(authorized(active.role === 'Physician' ? 'viewOwnSchedule' : 'manageAppointments'), {
+      appointments: createHttpAppointmentService(active.role === 'Physician' ? ownSchedule : authorized('manageAppointments'), {
         patientSearch: createHttpPatientSearchService(authorized('searchPatients')), accessToken: active.accessToken,
         staff: createHttpStaffService(directoryRequest), departments: createHttpDepartmentService(directoryRequest),
       }),
-      clinical: createHttpClinicalRecordsService(authorized('viewOwnSchedule')),
+      clinical: createHttpClinicalRecordsService(ownSchedule, clinicalRead, authorized('editClinicalNote')),
+      encounters: createHttpEncounterService(ownSchedule, clinicalRead),
     }
   }
 }

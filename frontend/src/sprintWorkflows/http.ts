@@ -4,6 +4,7 @@ import { isPatientId } from '../patients/validation.ts'
 const messages: Record<string, string> = {
   SLOT_UNAVAILABLE: 'That slot is no longer available. Choose another time.',
   APPOINTMENT_STATE_CONFLICT: 'This appointment has changed and is no longer eligible for that action.',
+  ENCOUNTER_STATE_CONFLICT: 'This examination has changed and is no longer eligible for that action.',
   CONCURRENT_UPDATE: 'This record has changed. Reload before saving again.',
   RECORD_LOCKED: 'This examination has been completed. Its note is read-only.',
   INTEGRATION_PENDING: 'This operation needs backend persistence that is currently unavailable.',
@@ -22,12 +23,19 @@ const statusMessages: Record<number, string> = {
 export class WorkflowError extends Error {
   readonly code: string
   readonly fields: string[]
+  readonly fieldMessages: Record<string, string>
 
-  constructor(message: string, code = 'invalid', fields: string[] = []) {
+  constructor(message: string, code = 'invalid', fields: string[] = [], fieldMessages: Record<string, string> = {}) {
     super(message)
     this.code = code
     this.fields = fields
+    this.fieldMessages = fieldMessages
   }
+}
+
+export function workflowFieldMessage(error: WorkflowError | undefined, name: string) {
+  if (!error?.fields.some(field => field === name || field.startsWith(name + '[') || field.startsWith(name + '.'))) return
+  return Object.hasOwn(error.fieldMessages, name) ? error.fieldMessages[name] : 'The server rejected this field. Check its value.'
 }
 
 export function workflowMessage(error: unknown) {
@@ -74,9 +82,12 @@ export async function httpResponse(request: typeof fetch, path: string, init: Re
     const problem = await readApiProblem(response, init.signal ?? undefined)
     const code = problem?.code
     const fields = problem?.errors?.flatMap(item => object(item) && typeof item.field === 'string' ? [item.field] : [])
+    const invalidPdf = response.status === 400 && code === 'VALIDATION_FAILED'
+      && problem?.errors?.some(item => object(item) && item.field === 'file' && item.code === 'InvalidPdf')
     // Ham problem metni hasta verisi içerebilir. Yalnızca bilinen kod ve alan adlarını kullanıyoruz.
     throw new WorkflowError((code && Object.hasOwn(messages, code) ? messages[code] : statusMessages[response.status])
-      ?? 'The service is temporarily unavailable. Try again later.', code ?? String(response.status), fields)
+      ?? 'The service is temporarily unavailable. Try again later.', code ?? String(response.status), fields,
+    invalidPdf ? { file: 'The file must be a complete PDF document.' } : {})
   }
   return response
 }

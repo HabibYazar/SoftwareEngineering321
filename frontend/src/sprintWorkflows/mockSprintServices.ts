@@ -71,6 +71,10 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
     signal?.throwIfAborted()
     if (currentRole() !== role) throw new WorkflowError('You do not have permission for this demo operation.', '403')
   }
+  function allowClinicalRead(signal?: AbortSignal) {
+    signal?.throwIfAborted()
+    if (currentRole() !== 'Administrator') allow('Physician', signal)
+  }
   const get = (id: string) => requireRecord(appointments.get(id), 'Appointment not found.')
   const patientList = () => [...patients, ...registeredPatients()]
   const patient = (id: string) => requireRecord(patientList().find(item => item.id === id), 'Patient not found.')
@@ -114,6 +118,7 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
   // Veriler tarayıcı belleğinde ortak tutulur. Rol değişimi iş akışını sürdürür, sayfa yenilemesi verileri sıfırlar.
   return {
     mode: 'demo',
+    encounters: null,
     demoPdf: syntheticReportFile,
     appointments: {
       async patients(query, signal) {
@@ -183,17 +188,19 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
         return result
       },
       async previous(patientId, signal) {
-        allow('Physician', signal); patient(patientId)
+        allowClinicalRead(signal); patient(patientId)
         return structuredClone(sortedHistory([...appointments.values()].filter(row => row.patientId === patientId
-          && row.status === 'COMPLETED' && row.encounterId).map(row => ({
-          id: row.encounterId!, date: row.startsAt, clinicianName: row.clinicianName, note: notes.get(row.encounterId!) ?? null,
-        }))))
+          && row.status === 'COMPLETED' && row.encounterId).map(row => {
+          const note = notes.get(row.encounterId!) ?? null
+          return { id: row.encounterId!, date: row.startsAt, clinicianName: row.clinicianName,
+            status: 'COMPLETED' as const, diagnosis: note?.diagnosis, icd10Code: note?.icd10Code, hasClinicalNote: !!note, note }
+        })))
       },
     },
     clinical: {
       async codes(signal) { allow('Physician', signal); return structuredClone(diagnoses) },
       async note(id, patientId, signal) {
-        allow('Physician', signal); encounter(id, patientId)
+        allowClinicalRead(signal); encounter(id, patientId)
         return structuredClone(notes.get(id) ?? null)
       },
       async saveNote(id, patientId, input, signal) {

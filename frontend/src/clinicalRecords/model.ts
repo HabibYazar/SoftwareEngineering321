@@ -1,3 +1,5 @@
+import type { AppointmentStatus } from '../appointments/model.ts'
+
 export interface NoteInput { complaint: string; findings: string; diagnosis?: string; icd10Code?: string }
 export interface ClinicalNote extends NoteInput { encounterId: string; patientId: string; diagnosis: string; editable: boolean; updatedAt: string }
 export interface DiagnosisCode { code: string; title: string }
@@ -40,4 +42,8 @@ export function compareReports(a: Report, b: Report) {
 
 export function compareMedications(a: Medication, b: Medication) {
   return a.status.localeCompare(b.status) || b.startDate.localeCompare(a.startDate)
+}
+export function isClinicalNoteEditable(status: AppointmentStatus, editable?: boolean, errorCode?: string) {
+  return status === 'IN_EXAMINATION' && editable !== false
+    && errorCode !== 'RECORD_LOCKED' && errorCode !== 'ACCESS_DENIED' && errorCode !== '403'
 }
