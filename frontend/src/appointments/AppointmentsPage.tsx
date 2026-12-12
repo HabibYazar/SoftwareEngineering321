@@ -7,7 +7,7 @@ import { validatePatientQuery, type PatientQuery, type SearchMode } from '../pat
 import type { ExaminationService } from '../sprintWorkflows/model'
 import { WorkflowError } from '../sprintWorkflows/http'
 import { Resource, SelectField, useAction, WorkflowPage } from '../sprintWorkflows/ui'
-import { hospitalDate, slotTime, statusLabel, type AppointmentService, type PatientChoice, type ScheduleItem, type Slot } from './model'
+import { hospitalDate, slotTime, statusLabel, type AppointmentService, type AppointmentStatus, type PatientChoice, type ScheduleItem, type Slot } from './model'
 
 function PatientPicker({ service, disabled, selected, onSelect }: {
   service: AppointmentService; disabled: boolean; selected: PatientChoice | null; onSelect: (patient: PatientChoice | null) => void
@@ -70,6 +70,16 @@ export function AppointmentsPage({ service, examinations, demo }: {
     {service ? <AppointmentWorkflow service={service} examinations={examinations} demo={demo} />
       : <Alert>Appointments are unavailable with this development sign-in. Enable the sprint demo to use synthetic records.</Alert>}
   </WorkflowPage>
+}
+
+export function AppointmentRowActions({ status, busy, onCancel, onReschedule, onCheckIn }: {
+  status: AppointmentStatus; busy: boolean; onCancel: () => void; onReschedule: () => void; onCheckIn?: () => void
+}) {
+  return <div className="admin-actions">{status === 'SCHEDULED' ? <>
+    <Button variant="danger" disabled={busy} onClick={onCancel}>Cancel</Button>
+    <Button variant="secondary" disabled={busy} onClick={onReschedule}>Reschedule</Button>
+    {onCheckIn && <Button variant="secondary" disabled={busy} onClick={onCheckIn}>Check in</Button>}
+  </> : <span className="muted">—</span>}</div>
 }
 
 function AppointmentWorkflow({ service, examinations, demo }: {
@@ -156,20 +166,19 @@ function AppointmentWorkflow({ service, examinations, demo }: {
               <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.id}><th scope="row">{row.patientName}</th>
               <td><time dateTime={row.startsAt}>{slotTime(row)}</time></td><td>{statusLabel[row.status]}</td>
-              <td><div className="admin-actions">{row.status === 'SCHEDULED' ? <>
-                <Button variant="danger" disabled={action.busy} onClick={() => {
+              <td><AppointmentRowActions status={row.status} busy={action.busy}
+                onCancel={() => {
                   if (!window.confirm('Cancel the appointment for ' + row.patientName + ' at ' + slotTime(row) + '?')) return
                   void action.run(signal => service.cancel(row.id, signal), () => {
                     setMove(null); refresh(); return prefix + 'Appointment cancelled for ' + row.patientName + '.'
                   }, refreshOnConflict)
-                }}>Cancel</Button>
-                <Button variant="secondary" disabled={action.busy} onClick={() => {
+                }}
+                onReschedule={() => {
                   setMove(row); setTargetDate(date >= today ? date : today); setTargetSlot(null); action.clear()
-                }}>Reschedule</Button>
-                {examinations && date === today && <Button variant="secondary" disabled={action.busy} onClick={() => {
+                }}
+                onCheckIn={demo && examinations && date === today ? () => {
                   void action.run(() => examinations.checkIn(row.id), () => { refresh(); return 'Demo: Patient checked in and marked Waiting.' }, refreshOnConflict)
-                }}>Check in</Button>}
-              </> : <span className="muted">—</span>}</div></td></tr>)}</tbody></table>
+                } : undefined} /></td></tr>)}</tbody></table>
           </div> : <p role="status">No appointments match this doctor and date.</p>}</Resource>}
     </Card>
     {move && <Card><h2>Reschedule appointment</h2>

@@ -41,6 +41,34 @@ Backend references are Java 21 and Spring Boot 3.5.16 from the local Maven manif
 
 ## Node coverage
 
+### Sprint 3 final integration
+
+All 178 tests passed on Node.js `26.13.1`, including the 165 role-polish baseline tests and 13 new examination integration tests. The standalone TypeScript check and `npm.cmd run build` passed with TypeScript 5.9 and Vite 7.3.8. Vite reported the existing main-chunk size warning. For these checks, the already installed toolchain was reused from a local worktree with the identical lockfile.
+
+The approved temporary Istanbul run also passed all 178 tests. Istanbul instrumented the original TS and TSX before Node type stripping and before Vite's SSR transform. The report merged worker counters and included source files with zero executions in the denominator. Instrumentation ran from the Windows worktree and required no npm manifest or repository configuration changes.
+
+| Frontend source | Files included | Files loaded | Statement | Line | Branch | Function |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Executable `.ts` below `src` | 66 | 60 | 88.98% | 91.31% | 87.48% | 89.03% |
+| `.tsx` below `src` | 36 | 19 | 8.81% | 10.70% | 12.81% | 7.62% |
+| Total | 102 | 79 | 53.36% (1,595/2,989) | 55.56% (1,299/2,338) | 51.01% (1,402/2,748) | 46.67% (435/932) |
+
+The Istanbul report excludes the declaration-only `src/vite-env.d.ts`, stylesheets, assets, tests and fixtures, build configuration, dependencies and backend code. These results measure frontend source coverage. Whole-project coverage, including the backend and the project-wide Sprint 3 50% requirement, remains unverified.
+
+The built-in Node report remains available for comparison.
+
+```powershell
+node --experimental-test-coverage --test-coverage-include-all '--test-coverage-include=src/**/*.ts' '--test-coverage-include=src/**/*.tsx' --test tests/*.test.mjs
+```
+
+| Statement | Line | Branch | Function | Scope |
+| --- | ---: | ---: | ---: | --- |
+| Unavailable | 89.96% | 92.41% | 97.49% | 67 of 67 `.ts` files below `src`, including `vite-env.d.ts`. 0 of 36 `.tsx` files |
+
+The built-in Node report excludes stylesheets, assets, tests and fixtures, Vite configuration, dependencies and backend code. It cannot attribute Vite SSR executions to the original TSX files. Attribution is also incomplete for TS modules reached only through Vite SSR. The built-in report provides no statement metric.
+
+### Role-polish baseline
+
 Node.js `26.13.1` supports the built-in coverage flag. Both runs below passed 165 tests. Run them from `frontend` in PowerShell.
 
 ```powershell

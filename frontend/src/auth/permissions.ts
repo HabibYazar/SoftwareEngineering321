@@ -16,6 +16,8 @@ const allowedRoles = {
   manageDemoStaff: ['Administrator'],
   manageAppointments: ['Receptionist'],
   viewOwnSchedule: ['Physician'],
+  viewClinicalHistory: ['Administrator', 'Physician'],
+  editClinicalNote: ['Physician'],
   manageWorkingHours: ['Administrator'],
   enterLabResults: ['LabTechnician'],
   // US-22 için sunucu matrisi onaylanana kadar yalnızca yönetici demosu açılır.

@@ -48,10 +48,18 @@ function App({ audit, staffManagement, directory, registrationService, patientSe
   const sprint = useMemo(() => sessionMarker ? createSprintServices() : null, [createSprintServices, sessionMarker])
   // Kayıt ve düzenleme aynı ayrılma denetimini kullanır. Yalnızca açık form uyarı gösterebilir.
   const dirtyForm = useRef<keyof typeof leaveMessages | null>(null)
+  const noteSaving = useRef(false)
   const setRegistrationDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'registration' : null }, [])
   const setProfileDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'profile' : null }, [])
   const setExaminationDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'examination' : null }, [])
-  const confirmLeave = useCallback(() => !dirtyForm.current || window.confirm(leaveMessages[dirtyForm.current]), [])
+  const setNoteSaving = useCallback((saving: boolean) => { noteSaving.current = saving }, [])
+  const confirmLeave = useCallback(() => {
+    if (noteSaving.current) {
+      window.alert('Wait for the examination note to finish saving before leaving.')
+      return false
+    }
+    return !dirtyForm.current || window.confirm(leaveMessages[dirtyForm.current])
+  }, [])
   const { path: route, navigate, back, forward, canGoBack, canGoForward } = useAppNavigation(role, confirmLeave)
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [searchRefreshReady, setSearchRefreshReady] = useState(false)
@@ -127,14 +135,15 @@ function App({ audit, staffManagement, directory, registrationService, patientSe
     {profile && <ProtectedRoute path={route}>
       {profile.mode === 'edit'
         ? <PatientProfilePage key={route} mode="edit" patientId={profile.id} service={patientProfileService}
-          onDirtyChange={setProfileDirty} onSaved={recordUpdate} />
-        : <PatientProfilePage key={route} mode="view" patientId={profile.id} load={patientProfileService.load} />}
+          onDirtyChange={setProfileDirty} onSaved={recordUpdate} sprint={sprint} />
+        : <PatientProfilePage key={route} mode="view" patientId={profile.id} load={patientProfileService.load} sprint={sprint} />}
     </ProtectedRoute>}
     {sprint && route === appointmentsPath && <ProtectedRoute path={route}>
       <AppointmentsPage service={sprint.appointments} examinations={sprint.examinations} demo={sprint.mode === 'demo'} />
     </ProtectedRoute>}
     {sprint && route === physicianSchedulePath && <ProtectedRoute path={route}>
-      <PhysicianSchedulePage services={sprint} onDirtyChange={setExaminationDirty} confirmLeave={confirmLeave} />
+      <PhysicianSchedulePage services={sprint} onDirtyChange={setExaminationDirty}
+        onNoteSavingChange={setNoteSaving} confirmLeave={confirmLeave} />
     </ProtectedRoute>}
     {sprint && route === workingHoursPath && <ProtectedRoute path={route}>
       <WorkingHoursPage service={sprint.hours} demo={sprint.mode === 'demo'} />

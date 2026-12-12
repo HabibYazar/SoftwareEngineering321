@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
+import { hasPermission } from '../../auth/permissions'
 import { patientSearchPath } from '../../auth/routing'
 import { Alert, Button, Card } from '../../components/ui'
+import { PatientExaminationHistory } from '../../examinations/PreviousExaminations'
+import type { SprintServices } from '../../sprintWorkflows/model'
 import { PatientDetailFields, PatientRelativeFields } from '../PatientDetailFields'
 import { phoneCountryField, type PhoneCountry, type PhoneField } from '../phoneNumbers'
 import type { Patient } from '../types'
@@ -28,11 +31,16 @@ function SearchLink({ children }: { children: string }) {
 }
 
 // Yalnızca URL'de seçilen kayıt yüklenir. Hatalı adresler servis çağrısı yapmaz.
-export function PatientProfilePage({ patientId, ...props }: ProfileMode & { patientId: string | null }) {
+export function PatientProfilePage({ patientId, sprint, ...props }: ProfileMode & { patientId: string | null; sprint?: SprintServices | null }) {
   const load = props.mode === 'edit' ? props.service.load : props.load
-  const { getAccessToken } = useAuth()
+  const { getAccessToken, role } = useAuth()
   const [record, setRecord] = useState<LoadState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const historyService = sprint && (sprint.mode === 'demo') === patientProfileMockEnabled
+    && hasPermission(role, 'viewClinicalHistory') ? sprint.encounters ?? sprint.examinations : null
+  const historyAction = historyService && sprint?.clinical && <Button variant="secondary" aria-expanded={historyOpen}
+    onClick={() => setHistoryOpen(open => !open)}>{historyOpen ? 'Hide previous examinations' : 'Show previous examinations'}</Button>
 
   useEffect(() => {
     if (!patientId) return
@@ -70,8 +78,11 @@ export function PatientProfilePage({ patientId, ...props }: ProfileMode & { pati
         </div>
       </div> : record.status === 'loading' ? <p className="resource-loading" role="status">Loading patient profile…</p>
         : record.status === 'ready' && (props.mode === 'edit'
-          ? <ProfileForm {...props} initial={record.patient} /> : <ReadOnlyPatientDetails patient={record.patient} />)}
+          ? <ProfileForm {...props} initial={record.patient} historyAction={historyAction} />
+          : <ReadOnlyPatientDetails patient={record.patient} historyAction={historyAction} />)}
     </Card>
+    {patientId && !error && record.status === 'ready' && historyOpen && historyService && sprint?.clinical
+      && <PatientExaminationHistory service={historyService} clinical={sprint.clinical} patientId={patientId} />}
   </section>
 }
 
@@ -79,7 +90,7 @@ function ReadOnlyField({ label, children }: { label: string; children: ReactNode
   return <div><dt>{label}</dt><dd>{children}</dd></div>
 }
 
-export function ReadOnlyPatientDetails({ patient }: { patient: Patient }) {
+export function ReadOnlyPatientDetails({ patient, historyAction }: { patient: Patient; historyAction?: ReactNode }) {
   const relative = patient.relativeInformation
   return <div className="profile-actions profile-read-only">
     <Alert>Read-only profile</Alert>
@@ -104,12 +115,13 @@ export function ReadOnlyPatientDetails({ patient }: { patient: Patient }) {
         <ReadOnlyField label="Relative’s phone number"><bdi>{relative.phone}</bdi></ReadOnlyField>
       </dl>
     </section>}
-    <div className="profile-buttons"><SearchLink>Back to search</SearchLink></div>
+    <div className="profile-buttons"><SearchLink>Back to search</SearchLink>{historyAction}</div>
   </div>
 }
 
 // Kaydedilmiş veri ve taslak ayrı tutulur. Başarısız kayıtta kullanıcı girdileri korunur.
-function ProfileForm({ initial, service, onDirtyChange, onSaved }: ProfileProps & { initial: Patient }) {
+function ProfileForm({ initial, service, onDirtyChange, onSaved, historyAction }:
+  ProfileProps & { initial: Patient; historyAction?: ReactNode }) {
   const { getAccessToken } = useAuth()
   const [patient, setPatient] = useState(initial)
   const [draft, setDraft] = useState(() => draftFromPatient(initial))
@@ -210,6 +222,7 @@ function ProfileForm({ initial, service, onDirtyChange, onSaved }: ProfileProps 
       <div className="registration-actions profile-buttons">
         <Button type="submit" disabled={disabled || !changed} loading={saving}>{saving ? 'Saving…' : 'Save changes'}</Button>
         <SearchLink>{feedback?.tone === 'info' || !service.canUpdate ? 'Back to search' : 'Cancel'}</SearchLink>
+        {historyAction}
         <span className="sr-only" role="status">{saving ? 'Saving patient profile.' : ''}</span>
       </div>
     </form>
