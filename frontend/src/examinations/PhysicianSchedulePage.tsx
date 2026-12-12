@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { slotTime, statusLabel, type AppointmentService, type AppointmentStatus, type ScheduleItem } from '../appointments/model'
 import { ClinicalNoteEditor } from '../clinicalRecords/ClinicalNoteEditor'
 import { MedicalHistoryPanel } from '../clinicalRecords/MedicalHistoryPanel'
@@ -8,80 +8,130 @@ import type { ClinicalRecordsService } from '../clinicalRecords/model'
 import { useResource } from '../components/useResource'
 import { Alert, Button, Card } from '../components/ui'
 import { ExaminationLaboratory } from '../laboratory/LaboratoryPages'
-import type { ExaminationService, SprintServices } from '../sprintWorkflows/model'
+import type { SprintServices } from '../sprintWorkflows/model'
 import { Resource, useAction, WorkflowPage } from '../sprintWorkflows/ui'
+import { examinationAction, recoverEncounter, shouldReconcileEncounter } from './httpEncounterService'
+import { PatientExaminationHistory, PreviousExaminations } from './PreviousExaminations'
 
-export function PhysicianSchedulePage({ services, onDirtyChange, confirmLeave }: {
-  services: SprintServices; onDirtyChange: (dirty: boolean) => void; confirmLeave: () => boolean
-}) {
-  const demo = services.mode === 'demo'
+type ScheduleProps = {
+  services: SprintServices; onDirtyChange: (dirty: boolean) => void
+  onNoteSavingChange: (saving: boolean) => void; confirmLeave: () => boolean
+}
+
+export function PhysicianSchedulePage(props: ScheduleProps) {
+  const demo = props.services.mode === 'demo'
   return <WorkflowPage title="Today’s schedule" description="Review your own appointments and open patient clinical records." demo={demo}>
-    {services.appointments
-      ? <Schedule service={services.appointments} services={services} onDirtyChange={onDirtyChange} confirmLeave={confirmLeave} />
+    {props.services.appointments
+      ? <Schedule service={props.services.appointments} {...props} />
       : <Alert>The schedule is unavailable with this development sign-in. Enable the sprint demo to use synthetic records.</Alert>}
   </WorkflowPage>
 }
 
-function Schedule({ service, services, onDirtyChange, confirmLeave }: {
-  service: AppointmentService; services: SprintServices; onDirtyChange: (dirty: boolean) => void; confirmLeave: () => boolean
-}) {
+function Schedule({ service, services, onDirtyChange, onNoteSavingChange, confirmLeave }: ScheduleProps & { service: AppointmentService }) {
   // Boş filtre ile çağrı yapan hekim, sunucuya başka bir hekim kimliği göndermez.
   const load = useCallback((signal: AbortSignal) => service.schedule({}, signal), [service])
   const schedule = useResource(load)
   const [selected, setSelected] = useState<ScheduleItem | null>(null)
   const action = useAction()
-  const { examinations, clinical, laboratory, demoPdf } = services
+  const { encounters, examinations, clinical, laboratory, demoPdf } = services
   const demo = services.mode === 'demo'
+  const patientId = selected?.patientId
+  const loadHistory = useCallback((signal: AbortSignal) => encounters!.previous(patientId!, signal), [encounters, patientId])
+  const history = useResource(encounters && patientId ? loadHistory : null)
+  const [noteDirty, setNoteDirty] = useState(false)
+  const [noteSaving, setNoteSaving] = useState(false)
+  const pendingNoteSave = useRef(false)
+  const sendDirty = useCallback((dirty: boolean) => {
+    setNoteDirty(dirty)
+    onDirtyChange(dirty)
+  }, [onDirtyChange])
+  const sendSaving = useCallback((saving: boolean) => {
+    pendingNoteSave.current = saving
+    setNoteSaving(saving)
+    onNoteSavingChange(saving)
+  }, [onNoteSavingChange])
+
+  // The unfiltered physician schedule is scoped to the authenticated physician by the server.
+  const current = selected && (schedule.state.status === 'success'
+    ? schedule.state.data.find(row => row.id === selected.id && row.patientId === selected.patientId && row.clinicianId === selected.clinicianId)
+    : selected)
+  const recovered = current && history.state.status === 'success' ? recoverEncounter(current, history.state.data) : undefined
+  const row = recovered ?? current ?? selected
+  const encounterId = demo ? current?.encounterId : recovered?.encounterId
+  const waitingForRecovery = !!encounters && history.state.status === 'loading'
+  const pending = action.busy || noteSaving
+  const complete = row?.status === 'IN_EXAMINATION'
 
   function select(row: ScheduleItem | null) {
-    if (action.busy || row?.id === selected?.id) return
-    if (confirmLeave()) { setSelected(row); action.clear() }
+    if (action.pending() || pendingNoteSave.current || row?.id === selected?.id) return
+    if (confirmLeave()) {
+      if (row && row.patientId === selected?.patientId) history.retry()
+      setSelected(row)
+      action.clear()
+    }
   }
 
-  function transition(row: ScheduleItem) {
-    const nextAction = examinationAction(row.status)
-    if (!nextAction || !examinations || action.busy || !confirmLeave()) return
-    const complete = nextAction === 'complete'
+  function transition() {
+    if (!current || !row || (!encounters && !examinations) || action.pending() || pendingNoteSave.current || waitingForRecovery) return
+    const nextAction = examinationAction(row.status, demo)
+    if (!nextAction || (complete && (!encounterId || noteDirty || !confirmLeave()))) return
     if (complete && !window.confirm('Complete this examination? The note will become read-only.')) return
-    void action.run(() => complete ? examinations.complete(row.id) : examinations.start(row.id), updated => {
-      setSelected(updated); schedule.retry()
-      return complete ? 'Demo: Examination completed.' : 'Demo: Examination started.'
+    void action.run(signal => {
+      if (encounters) return complete ? encounters.complete(row, signal) : encounters.start(row, signal)
+      return complete ? examinations!.complete(row.id) : examinations!.start(row.id)
+    }, updated => {
+      setSelected(updated)
+      schedule.retry()
+      history.retry()
+      if (updated.status === 'COMPLETED') return demo ? 'Demo: Examination completed.' : 'Examination completed.'
+      return demo ? 'Demo: Examination started.' : 'Examination is in progress.'
+    }, error => {
+      if (encounters && shouldReconcileEncounter(error)) {
+        schedule.retry()
+        history.retry()
+      }
     })
   }
 
   return <>
     <Card><div className="admin-heading-row"><h2 id="daily-schedule">Daily appointments</h2>
-      <Button variant="secondary" disabled={action.busy} onClick={() => {
+      <Button variant="secondary" disabled={pending} onClick={() => {
         if (confirmLeave()) { setSelected(null); schedule.retry() }
       }}>Refresh schedule</Button>
     </div>
       <Resource resource={schedule} loading="Loading today’s appointments…">{rows => rows.length
-        ? <ScheduleTable rows={rows} selectedId={selected?.id} busy={action.busy} onSelect={select} />
+        ? <ScheduleTable rows={rows} selectedId={selected?.id} busy={pending} onSelect={select} />
         : <p role="status">You have no appointments today.</p>}</Resource>
     </Card>
-    {selected && <>
-      <Card><div className="admin-heading-row"><h2>{selected.patientName}</h2>
-        <Button variant="tertiary" disabled={action.busy} onClick={() => select(null)}>Close record</Button></div>
-        <p><time dateTime={selected.startsAt}>{slotTime(selected)}</time> · <strong>{statusLabel[selected.status]}</strong></p>
-        {!examinations && <Alert>Starting and completing a real examination is unavailable. The daily schedule does not provide an encounter ID for clinical notes.</Alert>}
+    {row && <>
+      <Card><div className="admin-heading-row"><h2>{row.patientName}</h2>
+        <Button variant="tertiary" disabled={pending} onClick={() => select(null)}>Close record</Button></div>
+        <p><time dateTime={row.startsAt}>{slotTime(row)}</time> · <strong>{statusLabel[row.status]}</strong></p>
+        {!current && <Alert tone="error">This appointment is no longer available in your schedule.</Alert>}
+        {current && encounters && !waitingForRecovery && !encounterId && (complete || row.status === 'COMPLETED')
+          && <Alert tone="error">The examination could not be verified for this appointment. Refresh the history and try again.</Alert>}
+        {complete && noteDirty && !noteSaving && <Alert>Save or discard your note changes before completing the examination.</Alert>}
         <div className="admin-actions">
-          {examinations && <ExaminationActionButton status={selected.status} busy={action.busy} onClick={() => transition(selected)} />}
+          {current && (encounters || examinations) && <ExaminationActionButton status={row.status} demo={demo}
+            busy={action.busy} disabled={waitingForRecovery || (complete && (!encounterId || noteDirty || noteSaving))} onClick={transition} />}
         </div>
         {action.feedback}
       </Card>
-      {clinical && <ClinicalPanels key={selected.id} service={clinical} row={selected} demo={demo} demoPdf={demoPdf} />}
-      {clinical && selected.encounterId && <ClinicalNoteEditor key={selected.encounterId} service={clinical} row={selected}
-        encounterId={selected.encounterId} onDirtyChange={onDirtyChange} demo={demo} />}
-      {laboratory && selected.encounterId
-        ? <ExaminationLaboratory key={selected.encounterId} service={laboratory} encounterId={selected.encounterId}
-          patientId={selected.patientId} active={selected.status === 'IN_EXAMINATION'} />
+      {clinical && <ClinicalPanels key={row.id} service={clinical} row={row} demo={demo} demoPdf={demoPdf} />}
+      {clinical && encounterId && <ClinicalNoteEditor key={'clinical-note:' + encounterId} service={clinical} row={row}
+        encounterId={encounterId} onDirtyChange={sendDirty} onSavingChange={sendSaving} demo={demo}
+        transitioning={action.busy} canSave={() => !action.pending()} />}
+      {laboratory && encounterId
+        ? <ExaminationLaboratory key={'laboratory:' + encounterId} service={laboratory} encounterId={encounterId}
+          patientId={row.patientId} active={complete} />
         : !demo && <Alert>Laboratory test requests and results are unavailable in this release.</Alert>}
-      {examinations ? <PreviousExaminations key={selected.patientId + ':' + selected.status} service={examinations} patientId={selected.patientId} />
-        : <Alert>Previous examinations are unavailable. This release has no patient examination history endpoint.</Alert>}
+      {clinical && (encounters
+        ? <PreviousExaminations history={history} clinical={clinical} patientId={row.patientId} refreshDisabled={pending || noteDirty} />
+        : examinations && <PatientExaminationHistory key={row.patientId + ':' + row.status} service={examinations}
+          clinical={clinical} patientId={row.patientId} />)}
     </>}
   </>
 }
-
 export function ScheduleTable({ rows, selectedId, busy, onSelect }: {
   rows: ScheduleItem[]; selectedId?: string; busy: boolean; onSelect: (row: ScheduleItem) => void
 }) {
@@ -98,14 +148,11 @@ export function ScheduleTable({ rows, selectedId, busy, onSelect }: {
   </div>
 }
 
-function examinationAction(status: AppointmentStatus) {
-  if (status === 'SCHEDULED' || status === 'WAITING') return 'start'
-  if (status === 'IN_EXAMINATION') return 'complete'
-}
-
-export function ExaminationActionButton({ status, busy, onClick }: { status: AppointmentStatus; busy: boolean; onClick: () => void }) {
-  const action = examinationAction(status)
-  return action ? <Button disabled={busy} loading={busy} onClick={onClick}>
+export function ExaminationActionButton({ status, busy, disabled, demo = true, onClick }: {
+  status: AppointmentStatus; busy: boolean; disabled?: boolean; demo?: boolean; onClick: () => void
+}) {
+  const action = examinationAction(status, demo)
+  return action ? <Button disabled={busy || disabled} loading={busy} onClick={onClick}>
     {action === 'start' ? 'Start examination' : 'Complete examination'}
   </Button> : null
 }
@@ -124,18 +171,4 @@ function ClinicalPanels({ service, row, demo, demoPdf }: {
     {medications && <MedicationPanel service={service} patientId={row.patientId} demo={demo} />}
     {reports && <ReportPanel service={service} patientId={row.patientId} demo={demo} demoPdf={demoPdf} />}
   </>
-}
-
-function PreviousExaminations({ service, patientId }: { service: ExaminationService; patientId: string }) {
-  const load = useCallback((signal: AbortSignal) => service.previous(patientId, signal), [service, patientId])
-  const history = useResource(load)
-  return <Card className="sprint-stack"><div className="admin-heading-row"><h2>Previous examinations</h2>
-    <Button variant="secondary" onClick={history.retry}>Refresh history</Button></div>
-    <Resource resource={history} loading="Loading past examinations…">{rows => rows.length
-      ? rows.map(row => <details key={row.id}><summary>{row.date.slice(0, 10)} · {row.clinicianName} · {row.note?.diagnosis || 'No diagnosis recorded'}</summary>
-        {row.note ? <dl className="sprint-multiline"><dt>Complaint</dt><dd>{row.note.complaint}</dd><dt>Findings</dt><dd>{row.note.findings}</dd>
-          <dt>Diagnosis</dt><dd>{row.note.diagnosis}{row.note.icd10Code && ' (' + row.note.icd10Code + ')'}</dd></dl>
-          : <p>No examination note recorded.</p>}
-      </details>) : <p role="status">No previous examinations for this patient.</p>}</Resource>
-  </Card>
 }

@@ -7,7 +7,12 @@ const optionalText = (value: unknown) => value === undefined || typeof value ===
 const textList = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'string')
 const version = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 const patient = (id: string) => '/patients/' + pathId(id)
-const notePath = (id: string) => '/encounters/' + pathId(id) + '/clinical-note'
+function notePath(encounterId: string, patientId: string) {
+  pathId(patientId)
+  const id = pathId(encounterId)
+  if (id.toLowerCase() === patientId.toLowerCase()) throw new WorkflowError('Select a valid examination record.')
+  return '/encounters/' + id + '/clinical-note'
+}
 
 function isNote(value: unknown): value is ClinicalNote {
   return object(value) && isPatientId(value.encounterId) && isPatientId(value.patientId)
@@ -42,15 +47,14 @@ function isReport(value: unknown): value is Report {
       && typeof value.attachment.sha256 === 'string' && typeof value.attachment.size === 'number'))
 }
 
-export function createHttpClinicalRecordsService(request: typeof fetch): ClinicalRecordsService {
+export function createHttpClinicalRecordsService(request: typeof fetch, noteRead = request, noteWrite = request): ClinicalRecordsService {
   return {
     async codes(signal) {
       return listOf(await httpJson(request, '/icd10-codes', { signal }), isCode)
     },
     async note(encounterId, patientId, signal) {
-      pathId(patientId)
       try {
-        const data = await httpJson(request, notePath(encounterId), { signal })
+        const data = await httpJson(noteRead, notePath(encounterId, patientId), { signal })
         assertResponse(isNote(data) && data.encounterId === encounterId && data.patientId === patientId)
         return data
       } catch (error) {
@@ -60,8 +64,7 @@ export function createHttpClinicalRecordsService(request: typeof fetch): Clinica
       }
     },
     async saveNote(encounterId, patientId, input, signal) {
-      pathId(patientId)
-      const data = await httpJson(request, notePath(encounterId), { method: 'PUT', signal, ...jsonBody(input) })
+      const data = await httpJson(noteWrite, notePath(encounterId, patientId), { method: 'PUT', signal, ...jsonBody(input) })
       assertResponse(isNote(data) && data.encounterId === encounterId && data.patientId === patientId)
       return data
     },

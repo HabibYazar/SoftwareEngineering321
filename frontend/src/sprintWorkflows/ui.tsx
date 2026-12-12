@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Alert, Button } from '../components/ui'
 import type { useResource } from '../components/useResource'
-import { WorkflowError, workflowMessage } from './http'
+import { WorkflowError, workflowFieldMessage, workflowMessage } from './http'
 
 export function WorkflowPage({ title, description, demo, children }: {
   title: string; description: string; demo: boolean; children: ReactNode
@@ -13,14 +13,14 @@ export function WorkflowPage({ title, description, demo, children }: {
   </section>
 }
 
-export function Resource<T>({ resource, children, loading = 'Loading…' }: {
-  resource: ReturnType<typeof useResource<T>>; children: (data: T) => ReactNode; loading?: string
+export function Resource<T>({ resource, children, loading = 'Loading…', retryDisabled }: {
+  resource: ReturnType<typeof useResource<T>>; children: (data: T) => ReactNode; loading?: string; retryDisabled?: boolean
 }) {
   const { state, retry } = resource
   if (state.status === 'loading') return <p className="resource-loading" role="status">{loading}</p>
   if (state.status === 'error') return <div className="admin-feedback">
     <Alert tone="error">{workflowMessage(state.error)}</Alert>
-    <Button variant="secondary" onClick={retry}>Try again</Button>
+    <Button variant="secondary" disabled={retryDisabled} onClick={retry}>Try again</Button>
   </div>
   return state.status === 'success' ? children(state.data) : null
 }
@@ -81,8 +81,8 @@ export function useAction() {
     setError(undefined)
   }
 
-  const fieldError = (name: string) => error?.fields.some(field => field === name || field.startsWith(name + '[') || field.startsWith(name + '.'))
-    ? 'The server rejected this field. Check its value.' : undefined
+  const fieldError = (name: string) => workflowFieldMessage(error, name)
 
-  return { busy, run, clear, fieldError, error, feedback: notice && <Alert tone={notice.tone}>{notice.text}</Alert> }
+  return { busy, pending: () => request.current !== null, run, clear, fieldError, error,
+    feedback: notice && <Alert tone={notice.tone}>{notice.text}</Alert> }
 }
