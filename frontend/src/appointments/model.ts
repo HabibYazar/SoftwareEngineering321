@@ -1,3 +1,4 @@
+import { formatDateOnly } from '../components/dateOnly.ts'
 import type { Department } from '../staff/departments.ts'
 import type { Clinician } from '../staff/types.ts'
 import type { PatientQuery } from '../patients/search/model.ts'
@@ -39,6 +40,11 @@ export function hospitalDate(date = new Date()) {
   }).formatToParts(date)
   const get = (type: string) => parts.find(part => part.type === type)?.value
   return get('year') + '-' + get('month') + '-' + get('day')
+}
+
+/** Bir anı hastane takvim gününe çevirip GG.AA.YYYY olarak gösterir. */
+export function formatHospitalDate(instant: string | Date) {
+  return formatDateOnly(hospitalDate(typeof instant === 'string' ? new Date(instant) : instant))
 }
 
 export function slotTime(slot: Slot) {

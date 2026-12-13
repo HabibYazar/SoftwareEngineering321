@@ -2,11 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Reac
 import { useAuth } from '../../auth/AuthProvider'
 import { hasPermission } from '../../auth/permissions'
 import { patientSearchPath } from '../../auth/routing'
+import { formatDateOnly } from '../../components/dateOnly'
 import { Alert, Button, Card } from '../../components/ui'
 import { PatientExaminationHistory } from '../../examinations/PreviousExaminations'
 import type { SprintServices } from '../../sprintWorkflows/model'
 import { PatientDetailFields, PatientRelativeFields } from '../PatientDetailFields'
-import { phoneCountryField, type PhoneCountry, type PhoneField } from '../phoneNumbers'
+import { CountryFlag } from '../PhoneCountryPicker'
+import { displayPhone, phoneCountryField, type PhoneCountry, type PhoneField } from '../phoneNumbers'
 import type { Patient } from '../types'
 import { useFieldFeedback } from '../useFieldFeedback'
 import { useUnsavedPatientForm } from '../useUnsavedPatientForm'
@@ -86,6 +88,11 @@ export function PatientProfilePage({ patientId, sprint, ...props }: ProfileMode 
   </section>
 }
 
+function PhoneText({ value }: { value: string }) {
+  const phone = displayPhone(value)
+  return <span className="profile-phone">{phone.country && <CountryFlag code={phone.country} />}<bdi>{phone.text}</bdi></span>
+}
+
 function ReadOnlyField({ label, children }: { label: string; children: ReactNode }) {
   return <div><dt>{label}</dt><dd>{children}</dd></div>
 }
@@ -100,9 +107,9 @@ export function ReadOnlyPatientDetails({ patient, historyAction }: { patient: Pa
         <ReadOnlyField label="First name">{patient.firstName}</ReadOnlyField>
         <ReadOnlyField label="Last name">{patient.lastName}</ReadOnlyField>
         <ReadOnlyField label="T.C. Kimlik No">{patient.nationalId}</ReadOnlyField>
-        <ReadOnlyField label="Date of birth"><time dateTime={patient.dateOfBirth}>{patient.dateOfBirth}</time></ReadOnlyField>
+        <ReadOnlyField label="Date of birth"><time dateTime={patient.dateOfBirth}>{formatDateOnly(patient.dateOfBirth)}</time></ReadOnlyField>
         <ReadOnlyField label="Gender">{patient.gender}</ReadOnlyField>
-        <ReadOnlyField label="Phone number"><bdi>{patient.phone}</bdi></ReadOnlyField>
+        <ReadOnlyField label="Phone number"><PhoneText value={patient.phone} /></ReadOnlyField>
         <div className="registration-wide"><dt>Address</dt><dd>{patient.address}</dd></div>
         <ReadOnlyField label="Condition level">{patient.conditionLevel.toLowerCase()}</ReadOnlyField>
       </dl>
@@ -112,7 +119,7 @@ export function ReadOnlyPatientDetails({ patient, historyAction }: { patient: Pa
       <dl className="registration-fields">
         <ReadOnlyField label="Relative’s full name">{relative.fullName}</ReadOnlyField>
         <ReadOnlyField label="Relationship">{relative.relationship}</ReadOnlyField>
-        <ReadOnlyField label="Relative’s phone number"><bdi>{relative.phone}</bdi></ReadOnlyField>
+        <ReadOnlyField label="Relative’s phone number"><PhoneText value={relative.phone} /></ReadOnlyField>
       </dl>
     </section>}
     <div className="profile-buttons"><SearchLink>Back to search</SearchLink>{historyAction}</div>

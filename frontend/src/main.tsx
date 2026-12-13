@@ -5,7 +5,7 @@ import { createAdminServices } from './admin/service'
 import { AuthProvider } from './auth/AuthProvider'
 import { createAuthorizedRequest } from './auth/authorizedRequest'
 import { createAuthSession } from './auth/session'
-import { createAuthService } from './auth/service'
+import { createAuthService, mockEnabled } from './auth/service'
 import { createPatientProfileService } from './patients/profile/service'
 import { createPatientSearchService } from './patients/search/service'
 import { createSprintServiceFactory } from './sprintWorkflows/service'
@@ -21,10 +21,15 @@ import './sprintWorkflows/sprint.css'
 initializeTheme()
 
 // Gerçek iş servisleri, giriş ve çıkışla aynı oturumu ve ilgili iş akışının iznini kullanır.
-const session = createAuthSession()
+// Gerçek oturum aynı sekmede F5 sonrasında da kalır. Mock login kalıcı saklanmaz.
+let tabStorage: Storage | null = null
+if (!mockEnabled) {
+  try { tabStorage = window.sessionStorage } catch { /* Tarayıcı depolamayı engelliyor olabilir. */ }
+}
+const session = createAuthSession(tabStorage)
 Promise.all([
   createAuthService(),
-  createAdminServices(),
+  createAdminServices(session),
   createDirectoryServices(createAuthorizedRequest(session, 'viewDoctors')),
   createRegistrationService(createAuthorizedRequest(session, 'registerPatients')),
   createPatientSearchService(createAuthorizedRequest(session, 'searchPatients')),

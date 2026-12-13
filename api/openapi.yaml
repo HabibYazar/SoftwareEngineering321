@@ -885,6 +885,22 @@ components:
       required: true
       schema: { type: string, format: uuid }
   schemas:
+    WardOccupancy:
+      type: object
+      required: [id, name, beds]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        beds:
+          type: array
+          items: { $ref: '#/components/schemas/WardBed' }
+    WardBed:
+      type: object
+      required: [id, label, occupied]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        occupied: { type: boolean }
     Health:
       type: object
       required: [service, status]

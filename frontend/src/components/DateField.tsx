@@ -50,7 +50,7 @@ export function DateField({ id, name, label, value, min, max, today = localDateV
     <label htmlFor={fieldId}>{label}</label>
     <div className="hms-date-field-control">
       {/* Yerel giriş klavyeyle düzenlemeyi ve form kısıtlarını korur. Takvimi ayrı düğme açar. */}
-      <input ref={input} id={fieldId} name={name} className="text-field hms-date-input" type="date" value={value}
+      <input ref={input} id={fieldId} name={name} className="text-field hms-date-input" type="date" lang="tr-TR" value={value}
         min={min} max={max} required={required} disabled={disabled}
         aria-invalid={error ? true : undefined} aria-describedby={error ? fieldId + '-error' : undefined}
         onBlur={onBlur} onChange={event => onValueChange(event.currentTarget.value)} />
@@ -68,11 +68,11 @@ export function DateField({ id, name, label, value, min, max, today = localDateV
       <h2 id={dialogId + '-heading'}>{label}</h2>
       {open && <>
         {Calendar ? <Calendar value={value} today={today} min={min} max={max} select={commit} />
-          : failed ? <p role="alert">Unable to load the calendar. Close it to enter a date using the keyboard.</p>
-            : <p role="status">Loading calendar…</p>}
-        <div className="hms-date-dialog-actions">
-          {!required && (value || input.current?.validity.badInput) && <Button variant="tertiary" onClick={() => commit('')}>Clear date</Button>}
-          <Button variant="secondary" onClick={() => dialog.current?.close()}>Close</Button>
+          : failed ? <p role="alert" lang="tr">Takvim yüklenemedi. Kapatıp tarihi klavyeyle girebilirsiniz.</p>
+            : <p role="status" lang="tr">Takvim yükleniyor…</p>}
+        <div className="hms-date-dialog-actions" lang="tr">
+          {!required && (value || input.current?.validity.badInput) && <Button variant="tertiary" onClick={() => commit('')}>Tarihi temizle</Button>}
+          <Button variant="secondary" onClick={() => dialog.current?.close()}>Kapat</Button>
         </div>
       </>}
     </dialog>

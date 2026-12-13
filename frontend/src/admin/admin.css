@@ -25,6 +25,8 @@
 .data-table tbody tr { transition: background-color var(--motion); }
 .data-table tbody tr:focus-within, .data-table tbody tr:hover { background: var(--surface-hover); }
 .data-table td time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Durum gibi tek kelimelik değerler dar sütunda harf ortasından bölünmez. */
+.data-table td.nowrap { white-space: nowrap; overflow-wrap: normal; }
 .data-table th small { display: block; font-weight: 500; margin-top: var(--space-1); }
 .data-table input[type="checkbox"] { accent-color: var(--accent); inline-size: 1.125rem; block-size: 1.125rem; }
 .audit-table { min-width: 46rem; }
@@ -73,4 +75,125 @@
   .permission-table tbody tr > td:last-child { border-bottom: 0; }
   .permission-control { justify-content: start; gap: var(--space-3); padding-block: var(--space-2); font-weight: 560; }
   .permission-control > span { display: inline; }
+}
+
+
+/* Live administrator screens: keep text readable instead of squeezing table cells into letters. */
+.live-staff-table {
+  min-width: 72rem;
+  table-layout: auto;
+}
+.live-staff-table th,
+.live-staff-table td {
+  padding: var(--space-3) var(--space-4);
+  overflow-wrap: normal;
+  word-break: normal;
+  vertical-align: middle;
+}
+.live-staff-table td:nth-child(1) { min-width: 11rem; }
+.live-staff-table td:nth-child(2) { min-width: 9rem; white-space: nowrap; }
+.live-staff-table td:nth-child(3) { min-width: 10rem; }
+.live-staff-table td:nth-child(4) { min-width: 7.25rem; white-space: nowrap; }
+.live-staff-table td:nth-child(5) { min-width: 11rem; }
+.live-staff-table td:nth-child(5) .text-field { min-width: 10rem; max-width: 15rem; }
+.live-staff-table td:nth-child(6) { min-width: 20rem; }
+.live-staff-actions { flex-wrap: nowrap; gap: var(--space-2); }
+.live-staff-actions .button { min-height: 2.5rem; white-space: nowrap; padding-inline: var(--space-3); }
+
+/* Department names become separate chips and the add form stays compact. */
+.live-department-form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.live-department-form > .button { width: auto; white-space: nowrap; }
+.live-department-list { margin-block: var(--space-4) 0; padding: 0; gap: var(--space-2); }
+.live-department-list li {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--inset);
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+/* A permission is one row; roles are columns. No more character-by-character labels. */
+.live-permission-hint { font-size: 0.875rem; margin-top: var(--space-2); }
+.live-permission-region {
+  max-height: min(42rem, 70vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: var(--space-4);
+}
+.live-permission-table {
+  min-width: 75rem;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.live-permission-table th,
+.live-permission-table td {
+  box-sizing: border-box;
+  overflow-wrap: normal;
+  word-break: normal;
+  border-bottom: 1px solid var(--border);
+}
+.live-permission-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 4.5rem;
+  background: var(--inset);
+  vertical-align: middle;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  white-space: normal;
+}
+.live-permission-table th:first-child {
+  position: sticky;
+  left: 0;
+  width: 19rem;
+  min-width: 19rem;
+  z-index: 3;
+  text-align: left;
+  border-right: 1px solid var(--border);
+}
+.live-permission-table thead th:first-child { z-index: 4; }
+.live-permission-table tbody th:first-child {
+  background: var(--surface);
+  padding: var(--space-3) var(--space-4);
+}
+.live-permission-table tbody tr:nth-child(even) th:first-child { background: var(--inset); }
+.live-permission-table th:not(:first-child),
+.live-permission-table td {
+  width: 8rem;
+  min-width: 8rem;
+  text-align: center;
+}
+.live-permission-table td { padding: var(--space-3); }
+.live-permission-table input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 1.125rem;
+  height: 1.125rem;
+  cursor: pointer;
+}
+.live-permission-table input[type="checkbox"]:disabled { cursor: not-allowed; }
+.live-permission-name { display: block; color: var(--text); font-weight: 650; line-height: 1.4; }
+.live-permission-code {
+  display: block;
+  color: var(--muted);
+  margin-top: var(--space-1);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.71rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 48rem) {
+  .live-department-form { grid-template-columns: minmax(0, 1fr); }
+  .live-department-form > .button { justify-self: start; }
+  .live-permission-table { min-width: 71rem; }
+  .live-permission-table th:first-child { min-width: 16rem; width: 16rem; }
 }

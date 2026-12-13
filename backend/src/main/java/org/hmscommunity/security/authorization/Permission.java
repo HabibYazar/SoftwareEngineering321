@@ -13,6 +13,14 @@ package org.hmscommunity.security.authorization;
  * {@link #PATIENT_VIEW} ile korunur.
  */
 public enum Permission {
+    /** US-05: personel hesabı oluşturma, düzenleme, devre dışı bırakma, rol değiştirme ve parola sıfırlama. */
+    STAFF_ACCOUNT_MANAGE,
+    /** US-05: rol–yetki matrisini düzenleme. */
+    ROLE_PERMISSION_MANAGE,
+    /** US-05: departman ekleme, hekim–departman ataması ve hekim çalışma saatleri (V6 tetikleyicisi). */
+    DEPARTMENT_MANAGE,
+    /** US-04: denetim kayıtlarını arama ({@code audit_search}). */
+    AUDIT_LOG_VIEW,
     /** US-06: hasta kaydı oluşturma. */
     PATIENT_CREATE,
     /** US-07/US-08: hasta arama ve tek bir hasta kaydını görüntüleme. */
@@ -38,7 +46,9 @@ public enum Permission {
     /** US-17.2/US-17.3: tıbbi geçmiş, alerji, ilaç ve rapor kaydetme. */
     CLINICAL_RECORD_EDIT,
     /** US-17.1: hekimin kendi muayenesine not ve tanı yazması (V8 migration'ı). */
-    CLINICAL_NOTE_EDIT;
+    CLINICAL_NOTE_EDIT,
+    /** Optional US-22: read-only ward/bed occupancy overview. */
+    WARD_OCCUPANCY_VIEW;
 
     /** Spring Security yetki adı; veritabanındaki izin koduyla aynıdır. */
     public String authority() {

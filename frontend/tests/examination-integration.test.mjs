@@ -211,7 +211,11 @@ test('HTTP factory permits Administrator history and note GET, while denying wri
   signIn('Administrator')
   const admin = factory()
   assert.equal(admin.mode, 'http')
-  for (const property of ['examinations', 'laboratory', 'hours', 'wards']) assert.equal(admin[property], null)
+  for (const property of ['examinations', 'laboratory']) {
+  assert.equal(admin[property], null)
+}
+assert.ok(admin.wards)
+assert.ok(admin.hours)
   assert.equal((await admin.encounters.previous(patientId, signal))[0].id, encounterId)
   assert.equal((await admin.clinical.note(encounterId, patientId, signal)).editable, false)
   await assert.rejects(admin.clinical.saveNote(encounterId, patientId, input, signal), { code: '403' })

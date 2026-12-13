@@ -17,6 +17,11 @@
   min-width: 24rem;
 }
 
+.sprint-workflow .admin-filters > .slot-picker {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
 @media (max-width: 30rem) {
   .physician-schedule-table :is(th, td) {
     overflow-wrap: break-word;

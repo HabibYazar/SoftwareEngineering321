@@ -1,0 +1,118 @@
+/* Ülke seçici ve numara girişi tek bir kontrol gibi görünür: [bayrak +90 ▾][0500 000 00 00]. */
+.phone-input-group {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.phone-input-group .phone-number-input {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.phone-country { display: flex; }
+.phone-country-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  padding-inline: var(--space-3) var(--space-2);
+  border: 1px solid var(--control-border);
+  border-inline-end-width: 0;
+  border-radius: var(--control-radius) 0 0 var(--control-radius);
+  background: var(--inset);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--motion), border-color var(--motion);
+}
+.phone-country-trigger:hover:not(:disabled), .phone-country-trigger[aria-expanded="true"] {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+}
+.phone-country-trigger:focus-visible { position: relative; z-index: 1; }
+.phone-country-trigger:disabled { background: var(--disabled-bg); color: var(--disabled-text); cursor: default; }
+.phone-country-trigger[data-invalid="true"] { border-color: var(--error); }
+.phone-country-trigger .phone-country-dial { font-weight: 650; min-inline-size: 2.6ch; text-align: start; }
+.phone-country-chevron { inline-size: 1rem; block-size: 1rem; color: var(--muted); transition: transform var(--motion); }
+.phone-country-trigger[aria-expanded="true"] .phone-country-chevron { transform: rotate(180deg); }
+
+.phone-flag {
+  --CountryFlagIcon-height: 1rem;
+  flex: none;
+  display: inline-block;
+  inline-size: 1.5rem;
+  block-size: 1rem;
+  border-radius: 3px;
+  background-color: var(--border);
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent);
+}
+.phone-flag--globe { background: none; box-shadow: none; color: var(--muted); block-size: 1.25rem; inline-size: 1.5rem; }
+.phone-flag--text {
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.phone-country-popover {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-start: 0;
+  inline-size: max(100%, min(22rem, calc(100vw - 2 * var(--space-4))));
+  padding: var(--space-2);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  box-shadow: var(--shadow-raised);
+}
+.phone-country-search { position: relative; }
+.phone-country-search svg {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: var(--space-3);
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
+}
+.phone-country-search .text-field { padding-inline-start: 2.4rem; min-block-size: 2.6rem; }
+
+.phone-country-list {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  max-block-size: min(18rem, 50dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.phone-country-list [role="option"] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 2.5rem;
+  padding: var(--space-1) var(--space-3);
+  border-radius: calc(var(--control-radius) - 0.2rem);
+  cursor: pointer;
+}
+.phone-country-list [role="option"][data-active="true"] { background: var(--surface-hover); }
+.phone-country-list [role="option"][aria-selected="true"] {
+  font-weight: 650;
+  color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.phone-country-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-country-list .phone-country-dial { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.92rem; }
+.phone-country-empty { margin: var(--space-3); color: var(--muted); }
+
+@media (forced-colors: active) {
+  .phone-country-list [role="option"][data-active="true"] { outline: 2px solid Highlight; }
+  .phone-country-list [role="option"][aria-selected="true"] { outline: 1px solid CanvasText; }
+}

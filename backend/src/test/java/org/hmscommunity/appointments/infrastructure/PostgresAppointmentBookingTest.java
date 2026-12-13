@@ -164,7 +164,9 @@ class PostgresAppointmentBookingTest extends PostgresAppointmentSupport {
         UUID id = bookViaApi(slot(10, 0));
 
         assertSqlState(() -> applicationJdbc.sql("DELETE FROM appointments WHERE id = ?").param(id).update(), "42501");
-        assertSqlState(() -> applicationJdbc.sql("DELETE FROM physician_working_hours").update(), "42501");
+        // V14 backend rolüne çalışma saatleri için yazma yetkisi verir; satır düzeyindeki hms_guard yine de
+        // aktör bağlamı ve DEPARTMENT_MANAGE ister, bu yüzden bağlamsız silme reddedilir.
+        assertSqlState(() -> applicationJdbc.sql("DELETE FROM physician_working_hours").update(), "HA401");
     }
 
     /** US-08/Data kuralı korunur: yönetici hastayı gerekçeyle tamamen silebilir, randevuları da silinir. */

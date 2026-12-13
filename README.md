@@ -61,6 +61,14 @@ flowchart LR
 - Cross-module rule: business logic belongs to its owning module, no direct access to another module's internal repositories; interfaces and IDs/event contracts at boundaries.
 - More: [Software Requirements Specification (SRS)](docs/SRS.md), [Architecture index](docs/architecture/README.md), [C4 diagrams](docs/architecture/c4-context.mmd), [domain model](docs/architecture/domain-model.mmd).
 
+### Optional ward occupancy read model (US-22)
+
+The Administrator ward occupancy screen now reads `GET /api/v1/wards` from PostgreSQL.
+The `V15` migration creates **read-only** ward/bed tables; the optional local Compose
+seed contains fictional bed statuses, not patient records. No endpoint exists to
+admit a patient, assign a bed or discharge someone. This screen is not a real-time
+hospital census and does not constitute completion of inpatient US-23.
+
 ## Local demo (non-production)
 
 **Administrator setup:** A fresh Docker database does not contain
@@ -118,6 +126,19 @@ python scripts/validate_openapi.py
 ```
 
 The validation script performs structural checks and uses the OpenAPI specification validator when installed.
+
+### API smoke test
+
+With the Docker stack running, the script exercises the main REST workflow through Nginx with synthetic data
+(sign-in, patient registration/search/update, directory, appointment booking/reschedule/cancel, examination,
+clinical note, medical history, medications, text and PDF reports, role restrictions and logout). Requires Node.js 22+.
+
+```bash
+node scripts/api-smoke-test.mjs
+```
+
+Set `HMS_API_BASE` to target another URL, and `HMS_SMOKE_ADMIN_USERNAME` / `HMS_SMOKE_ADMIN_PASSWORD` to include the
+Administrator checks. Only run it against a local demo database: it creates synthetic patients and appointments.
 
 ### Continuous integration checks
 

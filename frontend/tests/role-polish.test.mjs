@@ -90,9 +90,13 @@ test('Physician search and profile use GET and display the original record witho
   const loaded = await profiles.load(match.id, token)
   const markup = renderToStaticMarkup(createElement(ReadOnlyPatientDetails, { patient: loaded }))
   assert.match(markup, /Read-only profile/)
-  assert.match(markup, /<time dateTime="2000-02-29">2000-02-29<\/time>/i)
+  // Ekranda Türkiye biçimi, makine okunur özniteliğinde ISO tarih bulunur.
+  assert.match(markup, /<time dateTime="2000-02-29">29\.02\.2000<\/time>/i)
   assert.ok(markup.includes('+44 7700 900123'))
-  assert.ok(markup.includes('+1 (202) 555-0100'))
+  // Kayıtlı numara aynı kalır; salt okunur ekranda uluslararası biçimde ve ülke bayrağıyla gösterilir.
+  assert.match(markup, /<span class="phone-flag flag:US" aria-hidden="true"><\/span><bdi>\+1 202 555 0100<\/bdi>/)
+  // Numaralandırma kurallarına uymayan kayıtlı değer olduğu gibi ve bayraksız gösterilir.
+  assert.ok(markup.includes('<span class="profile-phone"><bdi>+44 7700 900123</bdi></span>'))
   assert.match(markup, /Synthetic Contact/)
   assert.match(markup, /Synthetic legacy value/)
   assert.match(markup, /Synthetic example address/)
@@ -219,7 +223,7 @@ test('physician HTTP schedule renders cancelled rows in chronological order and 
       assert.match(bodyRows[index], /<span class="status-chip">Cancelled<\/span>/)
     } else {
       assert.ok(bodyRows[index].startsWith('<tr>'))
-      assert.ok(bodyRows[index].includes('<td>' + label + '</td>'))
+      assert.ok(bodyRows[index].includes('<td class="nowrap">' + label + '</td>'))
     }
   }
 })
