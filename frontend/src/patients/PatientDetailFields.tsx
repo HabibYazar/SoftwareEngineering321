@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { DateField } from '../components/DateField'
 import { localDateValue } from '../components/dateOnly'
 import { TextField } from '../components/ui'
 import { genderOptions, isSupportedGender } from './formOptions'
-import { defaultPhoneCountry, editPhone, phoneCountries, phoneCountryField, savedPhoneNotice, type PhoneCountry, type PhoneField } from './phoneNumbers'
+import { PhoneCountryPicker } from './PhoneCountryPicker'
+import { defaultPhoneCountry, editPhone, phoneCountryField, savedPhoneNotice, type PhoneCountry, type PhoneField } from './phoneNumbers'
 import { earliestPatientBirthDate, fieldLimits, type PatientDetailsDraft, type PatientDetailsErrors, type PatientDetailsField } from './validation'
 import './registration.css'
 
@@ -24,9 +25,12 @@ type TextInput = Exclude<PatientDetailsField, 'conditionLevel' | 'address' | 'ge
 function PatientPhoneField({ prefix, draft, errors, savedPhones, onPhoneChange, onBlur, field, label }:
   FieldsProps & { field: PhoneField; label: string }) {
   const [inputError, setInputError] = useState<string>()
+  const numberInput = useRef<HTMLInputElement>(null)
   const previous = draft[field]
   const country = draft[phoneCountryField[field]] ?? defaultPhoneCountry
   const countryId = prefix + '-' + phoneCountryField[field]
+  const inputId = prefix + '-' + field
+  const error = inputError ?? errors[field]
   const hint = (country === 'TR' ? 'Use 0500 000 00 00 or +90 500 000 00 00.' : 'Use a local number or paste a number with its calling code.')
   const savedNotice = savedPhoneNotice(previous, country, savedPhones?.[field])
 
@@ -40,32 +44,35 @@ function PatientPhoneField({ prefix, draft, errors, savedPhones, onPhoneChange, 
     onPhoneChange(field, edit.value, edit.country)
   }
 
-  return <div className="field">
-    <div className="field">
-      <label htmlFor={countryId}>{field === 'phone' ? 'Phone country or territory' : 'Relative’s phone country or territory'}</label>
-      <select id={countryId} className="text-field" value={country} onChange={event => {
-        setInputError(undefined)
-        onPhoneChange(field, previous, event.currentTarget.value as PhoneCountry)
-      }}>
-        <option value="">International number</option>
-        {phoneCountries.map(option => <option key={option.code} value={option.code}>{option.label} (+{option.callingCode})</option>)}
-      </select>
+  return <div className="field phone-field">
+    <label htmlFor={inputId}>{label}</label>
+    <div className="phone-input-group">
+      <PhoneCountryPicker id={countryId} value={country} invalid={Boolean(error)}
+        label={field === 'phone' ? 'Phone country or territory' : 'Relative’s phone country or territory'}
+        afterSelect={() => numberInput.current?.focus()}
+        onChange={next => {
+          setInputError(undefined)
+          onPhoneChange(field, previous, next)
+        }} />
+      <input ref={numberInput} id={inputId} name={field} className="text-field phone-number-input" type="tel" inputMode="tel" autoComplete="off"
+        placeholder={country === 'TR' ? '0500 000 00 00' : undefined} required value={previous}
+        aria-invalid={error ? true : undefined} aria-describedby={inputId + '-hint' + (error ? ' ' + inputId + '-error' : '')}
+        onBlur={() => onBlur(field)}
+        onPaste={event => {
+          event.preventDefault()
+          const input = event.currentTarget
+          const start = input.selectionStart ?? previous.length
+          const end = input.selectionEnd ?? start
+          const pasted = event.clipboardData.getData('text')
+          applyEdit(input, previous.slice(0, start) + pasted + previous.slice(end), start + pasted.length, 'insertFromPaste')
+        }}
+        onChange={event => {
+          const input = event.currentTarget
+          applyEdit(input, input.value, input.selectionStart ?? input.value.length, (event.nativeEvent as InputEvent).inputType)
+        }} />
     </div>
-    <TextField id={prefix + '-' + field} name={field} label={label}
-    type="tel" inputMode="tel" placeholder={country === 'TR' ? '0500 000 00 00' : undefined} hint={savedNotice ?? hint} required
-    value={previous} error={inputError ?? errors[field]} onBlur={() => onBlur(field)}
-    onPaste={event => {
-      event.preventDefault()
-      const input = event.currentTarget
-      const start = input.selectionStart ?? previous.length
-      const end = input.selectionEnd ?? start
-      const pasted = event.clipboardData.getData('text')
-      applyEdit(input, previous.slice(0, start) + pasted + previous.slice(end), start + pasted.length, 'insertFromPaste')
-    }}
-    onChange={event => {
-      const input = event.currentTarget
-      applyEdit(input, input.value, input.selectionStart ?? input.value.length, (event.nativeEvent as InputEvent).inputType)
-    }} />
+    <span id={inputId + '-hint'} className="field-hint">{savedNotice ?? hint}</span>
+    {error && <span id={inputId + '-error'} className="field-error">{error}</span>}
   </div>
 }
 

@@ -64,6 +64,13 @@ export function storedPhone(raw: string): { value: string; country: PhoneCountry
   return { value: raw, country: knownCountry ?? (startsInternationally(raw) ? '' : defaultPhoneCountry) }
 }
 
+// Salt okunur ekranlar kayıtlı E.164 numarayı ülke bayrağıyla ve okunur aralıklarla gösterir (ör. +90 532 123 45 67).
+export function displayPhone(raw: string): { text: string; country: PhoneCountry } {
+  const parsed = parsePhone(raw, '')
+  if (!parsed?.isValid()) return { text: raw, country: '' }
+  return { text: parsed.formatInternational(), country: identifiedCountry(parsed) }
+}
+
 export function savedPhoneNotice(value: string, country: PhoneCountry, original?: string) {
   if (!original) return undefined
   const saved = storedPhone(original)

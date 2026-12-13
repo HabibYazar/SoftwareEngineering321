@@ -89,6 +89,35 @@ public class HttpSecurityConfiguration {
                     .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
                 .requestMatchers(HttpMethod.PUT, "/api/v1/encounters/*/clinical-note")
                     .hasAuthority(Permission.CLINICAL_NOTE_EDIT.authority())
+                // US-04: denetim kayıtları yalnızca okunur; değiştiren/silen bir yol yoktur (#145).
+                .requestMatchers(HttpMethod.GET, "/api/v1/audit-events", "/api/v1/audit-actions")
+                    .hasAuthority(Permission.AUDIT_LOG_VIEW.authority())
+                // US-05: hekim–departman ataması departman yönetimidir; diğer hesap işlemleri hesap yönetimidir.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/staff-accounts/*/department")
+                    .hasAuthority(Permission.DEPARTMENT_MANAGE.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/staff-accounts")
+                    .hasAuthority(Permission.STAFF_ACCOUNT_MANAGE.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/staff-accounts", "/api/v1/staff-accounts/*/deactivate",
+                        "/api/v1/staff-accounts/*/activate")
+                    .hasAuthority(Permission.STAFF_ACCOUNT_MANAGE.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/staff-accounts/*", "/api/v1/staff-accounts/*/password")
+                    .hasAuthority(Permission.STAFF_ACCOUNT_MANAGE.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/role-permissions")
+                    .hasAuthority(Permission.ROLE_PERMISSION_MANAGE.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/role-permissions/*/*")
+                    .hasAuthority(Permission.ROLE_PERMISSION_MANAGE.authority())
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/role-permissions/*/*")
+                    .hasAuthority(Permission.ROLE_PERMISSION_MANAGE.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/departments")
+                    .hasAuthority(Permission.DEPARTMENT_MANAGE.authority())
+                // US-05 / US-11: hekimin haftalık çalışma saatleri (V6 tetikleyicisiyle aynı izin).
+                .requestMatchers(HttpMethod.GET, "/api/v1/staff/*/working-hours")
+                    .hasAuthority(Permission.DEPARTMENT_MANAGE.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/staff/*/working-hours")
+                    .hasAuthority(Permission.DEPARTMENT_MANAGE.authority())
+                // Optional US-22: only explicitly authorized staff may read a synthetic ward census.
+                .requestMatchers(HttpMethod.GET, "/api/v1/wards")
+                    .hasAuthority(Permission.WARD_OCCUPANCY_VIEW.authority())
                 // Açıkça tanımlanmamış her yol reddedilir (varsayılan olarak kapalı):
                 // anonim istek 401, kimliği doğrulanmış istek 403 alır.
                 .anyRequest().denyAll())

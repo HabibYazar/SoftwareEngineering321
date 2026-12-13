@@ -7,7 +7,7 @@ import { Resource, WorkflowPage } from '../sprintWorkflows/ui'
 export function WardOccupancyPage({ service, demo }: { service: WardService | null; demo: boolean }) {
   const load = useCallback((signal: AbortSignal) => service!.list(signal), [service])
   const wards = useResource(service ? load : null)
-  return <WorkflowPage title="Ward occupancy" description="Review available and occupied beds by ward." demo={demo}>
+  return <WorkflowPage title="Ward occupancy" description="Read-only bed availability by ward (local environment uses synthetic demo data)." demo={demo}>
     {!service ? <Alert>Ward occupancy is unavailable. A ward API and approved role permissions are required.</Alert>
       : <>
         <div><Button variant="secondary" onClick={wards.retry}>Refresh occupancy</Button></div>

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AuditLogsPage } from './admin/audit/AuditLogsPage'
+import { HttpAuditLogsPage, HttpStaffManagementPage } from './admin/HttpAdminPages'
+import type { AdminServices } from './admin/service'
 import { StaffManagementPage } from './admin/staff/StaffManagementPage'
 import { WorkingHoursPage } from './admin/hours/WorkingHoursPage'
 import { AppointmentsPage } from './appointments/AppointmentsPage'
-import type { AuditService } from './admin/audit/model'
-import type { StaffManagementService } from './admin/staff/model'
 import { useAuth } from './auth/AuthProvider'
 import { LoginPage } from './auth/LoginPage'
 import { ProtectedRoute } from './auth/ProtectedRoute'
@@ -35,9 +35,7 @@ const leaveMessages = {
 }
 
 // Geçmiş ve yenileme ortak yerleşimde paylaşılır. Korunan ekranların izni rota tanımından gelir.
-function App({ audit, staffManagement, directory, registrationService, patientSearchService, patientProfileService, createSprintServices }: {
-  audit: AuditService | null
-  staffManagement: StaffManagementService | null
+function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrationService, patientSearchService, patientProfileService, createSprintServices }: AdminServices & {
   directory: DirectoryServices
   registrationService: PatientRegistrationService
   patientSearchService: PatientSearchService
@@ -91,7 +89,6 @@ function App({ audit, staffManagement, directory, registrationService, patientSe
       : workflowRoutes.find(workflow => workflow.path === route)?.label
         ?? (role ? roleLabels[role] + ' home' : 'Staff sign in')
     document.title = title + ' | HMS Community'
-    document.getElementById('page-title')?.focus()
   }, [profileMode, role, route])
 
   // Arama ekranı ancak geçerli bir sorgu gönderildiyse ortak Refresh eylemini açar.
@@ -114,10 +111,10 @@ function App({ audit, staffManagement, directory, registrationService, patientSe
     {route === '/login' && <LoginPage />}
     {/* Bu ekranların demo durumu, merkezi rota yetkisini değiştirmez. */}
     {route === auditLogsPath && <ProtectedRoute path={auditLogsPath}>
-      <AuditLogsPage service={audit} refreshVersion={refreshVersion} />
+      {apiAudit ? <HttpAuditLogsPage service={apiAudit} refreshVersion={refreshVersion} /> : <AuditLogsPage service={audit} refreshVersion={refreshVersion} />}
     </ProtectedRoute>}
     {route === staffManagementPath && <ProtectedRoute path={staffManagementPath}>
-      <StaffManagementPage service={staffManagement} refreshVersion={refreshVersion} />
+      {apiStaff ? <HttpStaffManagementPage service={apiStaff} refreshVersion={refreshVersion} /> : <StaffManagementPage service={staffManagement} refreshVersion={refreshVersion} />}
     </ProtectedRoute>}
     {route === doctorsPath && <ProtectedRoute path={doctorsPath}>
       <DoctorDirectory directory={directory} refreshVersion={refreshVersion} />

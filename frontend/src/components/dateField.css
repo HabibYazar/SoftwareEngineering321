@@ -56,6 +56,104 @@
 .hms-date-dialog [data-selected="true"] .hms-date-calendar-day:hover:not(:disabled) { background: var(--action-hover); }
 .hms-date-dialog [data-disabled="true"] { color: var(--disabled-text); }
 
+/* Türkiye takvimi: Pazartesi başlangıç (yerel ayar), hafta sonu tonu, resmî tatil ve arife işaretleri. */
+.hms-date-dialog { --hms-holiday: #b42318; --hms-holiday-bg: #fdecea; }
+:root[data-theme="dark"] .hms-date-dialog { --hms-holiday: #ffb4a9; --hms-holiday-bg: #3a2224; }
+.hms-calendar-summary {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.hms-date-dialog .hms-date-calendar-weekday { color: var(--muted); font-size: 0.8rem; font-weight: 650; }
+.hms-date-dialog .hms-date-calendar-weekday:nth-child(n + 6) { color: var(--hms-holiday); }
+.hms-date-dialog .hms-date-calendar-day { position: relative; transition: background-color var(--motion); }
+/* Seçili gün her zaman seçim renginde kalır; hafta sonu ve tatil tonu yalnızca seçili olmayan günlere uygulanır. */
+.hms-date-dialog .hms-day--weekend:not([data-selected="true"]) .hms-date-calendar-day { color: var(--muted); }
+.hms-date-dialog .hms-day--holiday:not([data-selected="true"]) .hms-date-calendar-day {
+  color: var(--hms-holiday);
+  background: var(--hms-holiday-bg);
+  font-weight: 650;
+}
+.hms-date-dialog .hms-day--holiday .hms-date-calendar-day::after,
+.hms-date-dialog .hms-day--half-holiday .hms-date-calendar-day::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 3px;
+  inset-inline-start: 50%;
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: var(--hms-holiday);
+  translate: -50% 0;
+}
+.hms-date-dialog .hms-day--half-holiday .hms-date-calendar-day::after {
+  background: linear-gradient(90deg, var(--hms-holiday) 50%, transparent 50%);
+  box-shadow: 0 0 0 1px var(--hms-holiday);
+}
+.hms-date-dialog [data-selected="true"] .hms-date-calendar-day::after { background: var(--on-action); box-shadow: none; }
+.hms-date-dialog [data-today="true"]:not([data-selected="true"]) .hms-date-calendar-day {
+  border: 2px solid var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+.hms-date-dialog [data-outside="true"] .hms-date-calendar-day { opacity: 0.45; }
+
+.hms-calendar-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
+.hms-calendar-today {
+  min-block-size: 2.25rem;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: var(--inset);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.hms-calendar-today:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--accent); }
+.hms-calendar-today:disabled { color: var(--disabled-text); cursor: default; }
+.hms-calendar-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: 0.8rem; color: var(--muted); }
+.hms-calendar-legend-item { display: inline-flex; align-items: center; gap: 0.35rem; }
+.hms-calendar-legend-item::before {
+  content: "";
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  border-radius: 50%;
+  background: var(--hms-holiday);
+}
+.hms-calendar-legend-item--half::before {
+  background: linear-gradient(90deg, var(--hms-holiday) 50%, transparent 50%);
+  box-shadow: 0 0 0 1px var(--hms-holiday);
+}
+.hms-calendar-holidays {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  list-style: none;
+  font-size: 0.85rem;
+  background: var(--hms-holiday-bg);
+  border-radius: var(--control-radius);
+}
+.hms-calendar-holidays li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: var(--space-2); }
+.hms-calendar-holidays time { color: var(--hms-holiday); font-weight: 650; }
+.hms-calendar-holidays li[data-half="true"] { color: var(--muted); }
+
+@media (forced-colors: active) {
+  .hms-date-dialog .hms-day--holiday .hms-date-calendar-day { border: 1px dashed CanvasText; }
+  .hms-date-dialog .hms-day--holiday .hms-date-calendar-day::after,
+  .hms-date-dialog .hms-day--half-holiday .hms-date-calendar-day::after { background: CanvasText; }
+}
+
 .hms-date-dialog-actions {
   display: flex;
   flex-wrap: wrap;

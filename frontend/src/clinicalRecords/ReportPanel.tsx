@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { hospitalDate } from '../appointments/model'
 import { DateField } from '../components/DateField'
+import { formatDateOnly } from '../components/dateOnly'
 import { useResource } from '../components/useResource'
 import { Button, Card, TextField } from '../components/ui'
 import { Resource, SelectField, TextArea, useAction } from '../sprintWorkflows/ui'
@@ -66,7 +67,7 @@ export function ReportPanel({ service, patientId, demo, demoPdf }: {
         <table className="data-table"><thead><tr><th scope="col">Report</th><th scope="col">Date</th>
           <th scope="col">Physician</th><th scope="col">Attachment</th><th scope="col">Action</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.id}>
-          <th scope="row">{row.title}<small>{labels[row.type]}</small></th><td>{row.reportDate}</td>
+          <th scope="row">{row.title}<small>{labels[row.type]}</small></th><td><time dateTime={row.reportDate}>{formatDateOnly(row.reportDate)}</time></td>
           <td>{row.authorName}</td><td>{row.attachment?.fileName ?? '—'}</td>
           <td><Button variant="secondary" aria-label={'View ' + row.title} onClick={() => { setSelected(row.id); download.clear() }}>View report</Button></td>
         </tr>)}</tbody></table>

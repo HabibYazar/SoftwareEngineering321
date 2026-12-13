@@ -1,7 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { hospitalDate } from '../appointments/model'
 import { DateField } from '../components/DateField'
-import { isDateOnly } from '../components/dateOnly'
+import { formatDateOnly, isDateOnly } from '../components/dateOnly'
 import { useResource } from '../components/useResource'
 import { Button, Card, TextField } from '../components/ui'
 import { Resource, TextArea, useAction } from '../sprintWorkflows/ui'
@@ -26,7 +26,8 @@ export function MedicationPanel({ service, patientId, demo }: { service: Clinica
             <table className="data-table"><thead><tr><th scope="col">Medication</th><th scope="col">Dosage</th>
               <th scope="col">Start date</th><th scope="col">End date</th><th scope="col">Action</th></tr></thead>
             <tbody>{group.map(item => <tr key={item.id}><th scope="row">{item.name}{item.notes && <small>{item.notes}</small>}</th>
-              <td>{item.dosage || '—'}</td><td>{item.startDate}</td><td>{item.endDate || 'Ongoing'}</td>
+              <td>{item.dosage || '—'}</td><td><time dateTime={item.startDate}>{formatDateOnly(item.startDate)}</time></td>
+              <td>{item.endDate ? <time dateTime={item.endDate}>{formatDateOnly(item.endDate)}</time> : 'Ongoing'}</td>
               <td><Button variant="secondary" disabled={editing !== undefined} aria-label={'Edit ' + item.name}
                 onClick={() => { setEditing(item); setNotice('') }}>Edit</Button></td></tr>)}</tbody></table></div>
             : <p className="muted">No {status.toLowerCase()} medications recorded.</p>}

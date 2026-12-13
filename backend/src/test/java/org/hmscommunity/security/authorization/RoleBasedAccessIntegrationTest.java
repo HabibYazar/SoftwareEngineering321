@@ -93,7 +93,8 @@ class RoleBasedAccessIntegrationTest {
         WRITE_CLINICAL_NOTE(Permission.CLINICAL_NOTE_EDIT,
             () -> put("/api/v1/encounters/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/clinical-note")
                 .contentType(MediaType.APPLICATION_JSON).content("{}")),
-        LIST_ICD10_CODES(Permission.CLINICAL_RECORD_VIEW, () -> get("/api/v1/icd10-codes"));
+        LIST_ICD10_CODES(Permission.CLINICAL_RECORD_VIEW, () -> get("/api/v1/icd10-codes")),
+        LIST_WARDS(Permission.WARD_OCCUPANCY_VIEW, () -> get("/api/v1/wards"));
 
         public final Permission permission;
         public final Supplier<MockHttpServletRequestBuilder> request;

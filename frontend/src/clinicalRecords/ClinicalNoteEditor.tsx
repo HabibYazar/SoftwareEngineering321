@@ -93,7 +93,7 @@ export function NoteForm({ row, encounterId, service, onDirtyChange, onSavingCha
     <TextArea label="Diagnosis" rows={3} maxLength={1000} value={draft.diagnosis} readOnly={readOnly} disabled={disabled}
       hint={readOnly ? undefined : 'Enter a diagnosis or select an ICD-10 code.'}
       error={fields.diagnosis || action.fieldError('diagnosis')} onChange={event => setField('diagnosis', event.target.value)} />
-    {updated && <p className="muted">Last saved <time dateTime={updated}>{new Date(updated).toLocaleString('en-GB', { timeZone: 'Europe/Istanbul' })}</time> (hospital time)</p>}
+    {updated && <p className="muted">Last saved <time dateTime={updated}>{new Date(updated).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' })}</time> (hospital time)</p>}
     {action.feedback}
     {(!readOnly || changed) && <div className="admin-actions">
       {!readOnly && <Button type="submit" disabled={disabled || !changed} loading={action.busy}>Save examination note</Button>}
