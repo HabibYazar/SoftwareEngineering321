@@ -27,8 +27,11 @@ test('patient selectors and invalid controls retain associated labels and descri
   assert.match(markup, /aria-invalid="true" aria-describedby="profile-phone-hint profile-phone-error"/)
   assert.match(markup, /id="profile-phone-error"/)
   assert.match(markup, /inputMode="tel"/i)
-  assert.match(markup, /<label for="profile-phoneCountry">Phone country or territory<\/label>/)
-  assert.match(markup, /<option\b(?=[^>]*\bvalue="TR")(?=[^>]*\bselected="")[^>]*>Türkiye \(\+90\)<\/option>/)
+  // Ülke seçici bayraklı bir düğmedir; gizli etiket ve seçili değer birlikte erişilebilir adını oluşturur.
+  assert.match(markup, /<label id="profile-phoneCountry-label" for="profile-phoneCountry" class="sr-only">Phone country or territory<\/label>/)
+  assert.match(markup, /<button id="profile-phoneCountry" type="button" class="phone-country-trigger" aria-labelledby="profile-phoneCountry-label profile-phoneCountry-value" aria-haspopup="listbox" aria-expanded="false"/)
+  assert.match(markup, /<span class="phone-flag flag:TR" aria-hidden="true"><\/span><span id="profile-phoneCountry-value"><span class="sr-only">Türkiye <\/span><span class="phone-country-dial">\+90<\/span>/)
+  assert.doesNotMatch(markup, /<select id="profile-phoneCountry"/)
 })
 
 test('shared birth date controls and the calendar render labelled keyboard controls and inclusive disabled days', async () => {
@@ -54,8 +57,8 @@ test('shared birth date controls and the calendar render labelled keyboard contr
   const calendar = renderToStaticMarkup(createElement(DateCalendar, {
     value: '2026-12-03', today: '2026-12-02', min: '2026-12-01', max: '2026-12-03', select() {},
   }))
-  assert.match(calendar, /aria-label="Choose the Month"/)
-  assert.match(calendar, /aria-label="Choose the Year"/)
+  assert.match(calendar, /aria-label="Ayı seçin"/)
+  assert.match(calendar, /aria-label="Yılı seçin"/)
   assert.match(calendar, /data-day="2026-12-02"[^>]*data-today="true"/)
   assert.match(calendar, /data-day="2026-12-03"[^>]*data-selected="true"/)
   assert.match(calendar, /data-day="2026-12-04"[^>]*data-disabled="true"/)

@@ -37,6 +37,16 @@ public final class PostgresErrors {
     public static final String RECORD_LOCKED = "HC001";
     /** V6: işlemi yalnızca randevunun doktoru yapabilir. */
     public static final String NOT_ASSIGNED_PHYSICIAN = "HC002";
+    /** V1 (US-05): son aktif yönetici devre dışı bırakılamaz, silinemez, rolünü kaybedemez. */
+    public static final String LAST_ADMINISTRATOR = "HS001";
+    /** V1 (US-05): yönetici kendi hesabını devre dışı bırakamaz veya silemez. */
+    public static final String SELF_DEACTIVATION = "HS002";
+    /** V1 (US-05): departmana yalnızca hekim ve yalnızca aktif departman atanabilir. */
+    public static final String DOCTOR_ASSIGNMENT_CONFLICT = "HS004";
+    /** V1 (US-05): yönetici rolünün izinleri kaldırılamaz. */
+    public static final String ADMINISTRATOR_PERMISSIONS_LOCKED = "HS005";
+    /** V14: hekimin aynı gündeki çalışma saatleri çakışamaz. */
+    public static final String WORKING_HOURS_OVERLAP = "HB006";
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<List<Map<String, Object>>> FIELD_ERRORS = new TypeReference<>() {
@@ -112,6 +122,17 @@ public final class PostgresErrors {
                 new FieldViolation("startsAt", "InPast", "must be in the future")));
             case OUTSIDE_WORKING_HOURS -> new RequestValidationException(List.of(
                 new FieldViolation("startsAt", "OutsideWorkingHours", "must be within the clinician's working hours")));
+            case LAST_ADMINISTRATOR -> new ApiException(HttpStatus.CONFLICT, "LAST_ADMINISTRATOR", "Last administrator",
+                "At least one active administrator is required.");
+            case SELF_DEACTIVATION -> new ApiException(HttpStatus.CONFLICT, "SELF_DEACTIVATION", "Own account",
+                "Administrators cannot deactivate or delete their own account.");
+            case DOCTOR_ASSIGNMENT_CONFLICT -> new ApiException(HttpStatus.CONFLICT, "DOCTOR_ASSIGNMENT_CONFLICT",
+                "Assignment not allowed", "Only Physician staff can be assigned, and only to an active department.");
+            case ADMINISTRATOR_PERMISSIONS_LOCKED -> new ApiException(HttpStatus.CONFLICT,
+                "ADMINISTRATOR_PERMISSIONS_LOCKED", "Administrator permissions locked",
+                "Administrators always hold every permission.");
+            case WORKING_HOURS_OVERLAP -> new RequestValidationException(List.of(
+                new FieldViolation("ranges", "Overlap", "working hours on the same day must not overlap")));
             case PERMISSION_DENIED, NOT_ASSIGNED_PHYSICIAN -> new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Access denied",
                 "Your role is not permitted to perform this action.");
             default -> null;

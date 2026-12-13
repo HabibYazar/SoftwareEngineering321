@@ -141,7 +141,7 @@ export function ScheduleTable({ rows, selectedId, busy, onSelect }: {
       <tbody>{rows.map(row => <tr key={row.id} className={row.status === 'CANCELLED' ? 'physician-schedule-cancelled' : undefined}>
         <th scope="row">{row.patientName}</th>
         <td><time dateTime={row.startsAt}>{slotTime(row)}</time></td>
-        <td>{row.status === 'CANCELLED' ? <span className="status-chip">{statusLabel[row.status]}</span> : statusLabel[row.status]}</td>
+        <td className="nowrap">{row.status === 'CANCELLED' ? <span className="status-chip">{statusLabel[row.status]}</span> : statusLabel[row.status]}</td>
         <td><Button variant="secondary" disabled={busy || selectedId === row.id}
           aria-label={'Open clinical record for ' + row.patientName} onClick={() => onSelect(row)}>Open record</Button></td>
       </tr>)}</tbody></table>

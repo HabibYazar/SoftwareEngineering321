@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { hospitalDate, statusLabel } from '../appointments/model'
+import { formatHospitalDate, statusLabel } from '../appointments/model'
 import type { ClinicalNote, ClinicalRecordsService } from '../clinicalRecords/model'
 import { useResource } from '../components/useResource'
 import { Button, Card } from '../components/ui'
@@ -45,7 +45,7 @@ function HistoricalExamination({ entry, clinical, patientId }: HistoryProps & { 
   }, [clinical, entry.id, patientId])
   const note = useResource(open && entry.hasClinicalNote && !entry.note ? load : null)
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary><time dateTime={entry.date}>{hospitalDate(new Date(entry.date))}</time> · {entry.clinicianName} · {entry.diagnosis || 'No diagnosis recorded'}
+    <summary><time dateTime={entry.date}>{formatHospitalDate(entry.date)}</time> · {entry.clinicianName} · {entry.diagnosis || 'No diagnosis recorded'}
       {entry.icd10Code && ' (' + entry.icd10Code + ')'} · {statusLabel[entry.status]} · {entry.hasClinicalNote ? 'Note available' : 'No note'}</summary>
     {entry.note ? <HistoricalNote note={entry.note} /> : entry.hasClinicalNote
       ? <Resource resource={note} loading="Loading the examination note…">{data => <HistoricalNote note={data} />}</Resource>

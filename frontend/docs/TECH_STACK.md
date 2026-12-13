@@ -11,7 +11,8 @@ These are the direct dependencies declared by the frontend, with exact versions 
 | `react` | `^19.2.0` | `19.3.1` | Components, context, and hooks |
 | `react-dom` | `^19.2.0` | `19.3.1` | Browser rendering |
 | `libphonenumber-js` | `1.13.17` | `1.13.17` | Local country-specific phone validation and E.164 formatting with full metadata |
-| `react-day-picker` | `10.0.2` | `10.0.2` | Shared accessible calendar with month and year selection |
+| `react-day-picker` | `10.0.2` | `10.0.2` | Shared accessible calendar with month and year selection, Turkish locale (Monday first) and Turkish public holiday markers |
+| `country-flag-icons` | `1.6.20` | `1.6.20` | SVG country flags for the phone country picker, bundled locally and loaded as a separate CSS chunk (no CDN requests) |
 | `typescript` | `~5.9.0` | `5.9.3` | Static type checking |
 | `vite` | `^7.1.0` | `7.3.8` | Development server and production bundle |
 | `@vitejs/plugin-react` | `^5.0.0` | `5.2.0` | React transforms and Fast Refresh |

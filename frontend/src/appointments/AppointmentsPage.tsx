@@ -7,7 +7,7 @@ import { validatePatientQuery, type PatientQuery, type SearchMode } from '../pat
 import type { ExaminationService } from '../sprintWorkflows/model'
 import { WorkflowError } from '../sprintWorkflows/http'
 import { Resource, SelectField, useAction, WorkflowPage } from '../sprintWorkflows/ui'
-import { hospitalDate, slotTime, statusLabel, type AppointmentService, type AppointmentStatus, type PatientChoice, type ScheduleItem, type Slot } from './model'
+import { formatHospitalDate, hospitalDate, slotTime, statusLabel, type AppointmentService, type AppointmentStatus, type PatientChoice, type ScheduleItem, type Slot } from './model'
 
 function PatientPicker({ service, disabled, selected, onSelect }: {
   service: AppointmentService; disabled: boolean; selected: PatientChoice | null; onSelect: (patient: PatientChoice | null) => void
@@ -54,13 +54,14 @@ function SlotPicker({ service, clinicianId, date, selected, disabled, onChange, 
 }) {
   const load = useCallback((signal: AbortSignal) => service.available(clinicianId, date, signal), [service, clinicianId, date])
   const slots = useResource(clinicianId && isDateOnly(date) && date >= hospitalDate() ? load : null, revision)
-  return <Resource resource={slots} loading="Checking available time slots…">{rows => rows.length
+  // Saat listesi formun tüm satırını kullanır; dar sütunda seçenek metni kesilmez.
+  return <div className="slot-picker"><Resource resource={slots} loading="Checking available time slots…">{rows => rows.length
     ? <SelectField label="Available 15-minute slot (hospital time)" value={selected?.startsAt ?? ''} disabled={disabled}
       onChange={event => onChange(rows.find(slot => slot.startsAt === event.target.value) ?? null)}>
       <option value="">Select an available time</option>
       {rows.map(slot => <option key={slot.startsAt} value={slot.startsAt}>{slotTime(slot)}</option>)}
     </SelectField>
-    : <p role="status">No available slots for this date.</p>}</Resource>
+    : <p role="status">No available slots for this date.</p>}</Resource></div>
 }
 
 export function AppointmentsPage({ service, examinations, demo }: {
@@ -123,7 +124,7 @@ function AppointmentWorkflow({ service, examinations, demo }: {
     if (!patient || !slot || !clinician) return
     void action.run(signal => service.book(patient.id, clinician, slot, signal), result => {
       refresh()
-      return prefix + 'Appointment booked for ' + patient.name + ' on ' + result.startsAt.slice(0, 10) + ' at ' + slotTime(result) + '.'
+      return prefix + 'Appointment booked for ' + patient.name + ' on ' + formatHospitalDate(result.startsAt) + ' at ' + slotTime(result) + '.'
     }, refreshOnConflict)
   }
 
@@ -165,7 +166,7 @@ function AppointmentWorkflow({ service, examinations, demo }: {
             <table className="data-table"><thead><tr><th scope="col">Patient</th><th scope="col">Hospital time</th>
               <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.id}><th scope="row">{row.patientName}</th>
-              <td><time dateTime={row.startsAt}>{slotTime(row)}</time></td><td>{statusLabel[row.status]}</td>
+              <td><time dateTime={row.startsAt}>{slotTime(row)}</time></td><td className="nowrap">{statusLabel[row.status]}</td>
               <td><AppointmentRowActions status={row.status} busy={action.busy}
                 onCancel={() => {
                   if (!window.confirm('Cancel the appointment for ' + row.patientName + ' at ' + slotTime(row) + '?')) return
@@ -182,14 +183,14 @@ function AppointmentWorkflow({ service, examinations, demo }: {
           </div> : <p role="status">No appointments match this doctor and date.</p>}</Resource>}
     </Card>
     {move && <Card><h2>Reschedule appointment</h2>
-      <p>{move.patientName} · {move.clinicianName} · Current appointment {move.startsAt.slice(0, 10)} at {slotTime(move)}</p>
+      <p>{move.patientName} · {move.clinicianName} · Current appointment {formatHospitalDate(move.startsAt)} at {slotTime(move)}</p>
       <form className="admin-filters" onSubmit={event => {
         event.preventDefault()
         if (!targetSlot) return
         void action.run(signal => service.move(move.id, targetSlot, signal), result => {
           setMove(null); refresh()
-          return prefix + 'Appointment moved from ' + move.startsAt.slice(0, 10) + ' at ' + slotTime(move)
-            + ' to ' + result.startsAt.slice(0, 10) + ' at ' + slotTime(result) + '.'
+          return prefix + 'Appointment moved from ' + formatHospitalDate(move.startsAt) + ' at ' + slotTime(move)
+            + ' to ' + formatHospitalDate(result.startsAt) + ' at ' + slotTime(result) + '.'
         }, refreshOnConflict)
       }}>
         <DateField label="New appointment date" min={today} today={today} value={targetDate} disabled={action.busy}
