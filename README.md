@@ -142,17 +142,17 @@ Administrator checks. Only run it against a local demo database: it creates synt
 
 ### Continuous integration checks
 
-GitHub Actions runs three checks:
+GitHub Actions runs the shared Compose test suite in order and stops at the first failed stage. Run the same suite locally from the repository root:
 
-1. **Backend build and tests** — Maven build and automated tests.
-2. **Frontend build** — TypeScript and frontend production build.
-3. **OpenAPI validation** — OpenAPI 3.1 contract validation.
+```bash
+docker compose -f compose.yaml -f compose.test.yaml run --rm all_tests
+```
 
-All three checks are required for Pull Requests targeting the protected `main` and `develop` branches.
+The test Compose override reuses the normal Compose database, migration, and initialization services, while giving the database a separate `hms_test_postgres` volume. It provides `openapi_tests`, `frontend_tests`, `backend_tests`, `db_tests`, and `backend_postgres_tests`. For example, `docker compose -f compose.yaml -f compose.test.yaml run --rm db_tests` runs the prerequisite checks and database schema acceptance test. The full suite target also runs the backend PostgreSQL integration tests last. To remove the test database and cached test dependencies, use `docker compose -f compose.yaml -f compose.test.yaml down --volumes`.
 
-A JaCoCo coverage report is configured. **50% unit-test coverage is a Sprint 3 target; it is not claimed yet.**
+Test logs, JUnit/Surefire reports, and the JaCoCo HTML/XML report are uploaded as GitHub Actions artifacts for 14 days, including when a check fails. CI uses the same Compose test services as local runs.
 
-CI jobs install dependencies from their standard upstream registries.
+The JaCoCo 50% line coverage gate is configured in `backend/pom.xml` and runs during Maven `verify`.
 
 ## Sprint 2 / integration evidence
 
@@ -203,13 +203,10 @@ Workflow: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 The `main` and `develop` branches are protected by an active GitHub ruleset.
 
-The ruleset requires:
+The existing ruleset requires `OpenAPI validation`, `Frontend build`, and `Backend build and tests`. The first two keep their required names; `Backend build and tests` is a final gate that fails unless every Compose test stage succeeds. The workflow also reports separate Compose backend, database, and PostgreSQL integration checks for diagnosis.
 
 - A Pull Request before merging.
 - At least one approving review.
-- Successful backend build and test checks.
-- Successful frontend build checks.
-- Successful OpenAPI validation.
 - No force pushes.
 - Protection against branch deletion.
 
