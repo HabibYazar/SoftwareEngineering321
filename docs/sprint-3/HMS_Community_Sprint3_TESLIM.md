@@ -345,8 +345,8 @@ The Sprint 2 Figma prototype remains the earlier design baseline. Sprint 3 front
 | Habib Yazar — Technical Lead | Backend and architecture ownership; Sprint 3 foundational APIs PR #271; reviewed integrations and main PR #290. |
 | Hüseyin Tutak — Product Owner | SRS revision, acceptance criteria, backlog and data migrations V6–V13; PR #284 and related data PRs. |
 | Ali Ardıl Erkol — Scrum Master | Issue tracking and integration checks #233 and #234; earlier main synchronization PR #286. |
-| Yusuf Arda Şanlı — QA Engineer | Owner of nine Sprint 3 QA sub-issues; formal QA evidence not yet closed. |
-| Yılmaz Şanlı — DevOps / backend contributor | Examination lifecycle and clinical history API work in merged PR #288. |
+| Yusuf Arda Şanlı — QA Engineer | Quality assurance and testing of the product. Requirements validation & verification in all sprint-2 and sprint-3 tagged issues as the QA assigned sub-issue.|
+| Yılmaz Şanlı — DevOps / backend contributor | Examination lifecycle and clinical history API work in merged PR #288. dockerized full-stack testing configuration and CI integration with it in pr #296|
 | Arda Servet Usta — Implementation engineer | Sprint 3 frontend workflows PR #272; final live-API connections and UI improvements PR #289. |
 
 Ownership above follows the approved RACI V5: PO A/R for requirements and acceptance; ARCH A/R for architecture/backend; QA A/R for testing; DevOps A/R for CI/containerization; IMPL A/R for frontend; Scrum Master A/R for tracking. Contributions are based on GitHub records, not attendance or inferred effort.
