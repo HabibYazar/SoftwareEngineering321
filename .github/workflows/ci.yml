@@ -1,4 +1,4 @@
-name: CI
+name: CI — Docker Compose test suite
 
 on:
   pull_request:
@@ -8,31 +8,146 @@ permissions:
   contents: read
 
 jobs:
-  tests:
-    name: CI tests
+  openapi-validation:
+    name: OpenAPI validation
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Run all Compose test stages in order
-        run: docker compose -f compose.yaml -f compose.test.yaml run --rm all_tests
-      - name: Upload test reports and logs
-      - name: Print test logs on failure
-        if: failure()
+      - name: Run OpenAPI validation in Compose
         run: |
-          for f in artifacts/*.log artifacts/*.txt; do
-            [ -f "$f" ] && echo "=== $f ===" && tail -n 100 "$f"
-          done
+          mkdir -p artifacts
+          docker compose -f compose.yaml -f compose.test.yaml run --rm --no-deps openapi_tests
+      - name: Upload OpenAPI results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ci-test-results
+          name: openapi-validation-results
+          path: artifacts/openapi-validation.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
+  frontend:
+    name: Frontend build
+    needs: openapi-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Run frontend tests and build in Compose
+        run: |
+          mkdir -p artifacts
+          docker compose -f compose.yaml -f compose.test.yaml run --rm --no-deps frontend_tests
+      - name: Upload frontend results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-test-results
+          path: artifacts/frontend-tests.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
+  backend:
+    name: Compose · Backend tests and JaCoCo coverage
+    needs: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Run backend tests and enforce JaCoCo coverage in Compose
+        run: |
+          mkdir -p artifacts
+          docker compose -f compose.yaml -f compose.test.yaml run --rm --no-deps backend_tests
+      - name: Upload backend results and coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-and-coverage-results
           path: |
-            artifacts/**
+            artifacts/backend-tests.log
             backend/target/surefire-reports/**
             backend/target/site/jacoco/**
           if-no-files-found: ignore
           retention-days: 14
-      - name: Stop test services
+
+  database-validation:
+    name: Compose · Database migration and schema validation
+    needs: backend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Start Compose database and apply migrations
+        run: |
+          docker compose -f compose.yaml -f compose.test.yaml up -d --wait db
+          docker compose -f compose.yaml -f compose.test.yaml run --rm migrate
+          docker compose -f compose.yaml -f compose.test.yaml run --rm --no-deps db-init
+      - name: Run database schema acceptance tests
+        run: |
+          mkdir -p artifacts
+          docker compose -f compose.yaml -f compose.test.yaml run --rm --no-deps db_tests
+      - name: Upload database validation results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-validation-results
+          path: artifacts/database-schema-tests.log
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Stop Compose services
         if: always()
         run: docker compose -f compose.yaml -f compose.test.yaml down --remove-orphans
+
+  backend-postgres:
+    name: Compose · Backend PostgreSQL integration tests
+    needs: database-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Start disposable Compose PostgreSQL
+        run: docker compose -f compose.yaml -f compose.test.yaml up -d --wait db
+      - name: Run backend PostgreSQL integration tests
+        run: |
+          mkdir -p artifacts
+          docker compose -f compose.yaml -f compose.test.yaml run --rm --no-deps backend_postgres_tests
+      - name: Upload PostgreSQL integration results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-postgres-test-results
+          path: |
+            artifacts/backend-postgres-tests.log
+            backend/target/surefire-reports/**
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Stop Compose services
+        if: always()
+        run: docker compose -f compose.yaml -f compose.test.yaml down --remove-orphans
+
+  backend-required-gate:
+    name: Backend build and tests
+    if: always()
+    needs:
+      - openapi-validation
+      - frontend
+      - backend
+      - database-validation
+      - backend-postgres
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every CI stage to pass
+        env:
+          OPENAPI_RESULT: ${{ needs.openapi-validation.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          DATABASE_RESULT: ${{ needs.database-validation.result }}
+          POSTGRES_RESULT: ${{ needs.backend-postgres.result }}
+        run: |
+          printf 'OpenAPI: %s\nFrontend: %s\nBackend: %s\nDatabase: %s\nBackend PostgreSQL: %s\n' \
+            "$OPENAPI_RESULT" "$FRONTEND_RESULT" "$BACKEND_RESULT" "$DATABASE_RESULT" "$POSTGRES_RESULT"
+          test "$OPENAPI_RESULT" = success
+          test "$FRONTEND_RESULT" = success
+          test "$BACKEND_RESULT" = success
+          test "$DATABASE_RESULT" = success
+          test "$POSTGRES_RESULT" = success

@@ -203,7 +203,7 @@ Workflow: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 The `main` and `develop` branches are protected by an active GitHub ruleset.
 
-The ruleset should require the `CI tests` check:
+The existing ruleset requires `OpenAPI validation`, `Frontend build`, and `Backend build and tests`. The first two keep their required names; `Backend build and tests` is a final gate that fails unless every Compose test stage succeeds. The workflow also reports separate Compose backend, database, and PostgreSQL integration checks for diagnosis.
 
 - A Pull Request before merging.
 - At least one approving review.
