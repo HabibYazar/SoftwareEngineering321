@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Alert, Card, Icon } from '../components/ui'
+import { useReportRefresh, type RefreshReport } from '../components/refreshFeedback'
 type Status = 'checking' | 'online' | 'offline'
 const modules = [
   'Patient Management', 'Appointment Management', 'Doctor & Staff Management',
@@ -7,9 +8,10 @@ const modules = [
   'Inpatient & Bed Management', 'Authentication / Authorization / Audit',
 ]
 // Ortak Refresh düğmesi yalnızca sağlık isteğini yineler. Önceki istek iptal edilir.
-export function ArchitecturePage({ refreshVersion }: { refreshVersion: number }) {
+export function ArchitecturePage({ refreshVersion, reportRefresh }: { refreshVersion: number; reportRefresh?: RefreshReport }) {
   const [check, setCheck] = useState<{ version: number; status: Status } | null>(null)
   const status = check?.version === refreshVersion ? check.status : 'checking'
+  useReportRefresh(reportRefresh, refreshVersion, status === 'checking' ? 'loading' : status === 'online' ? 'success' : 'error')
 
   useEffect(() => {
     const controller = new AbortController()

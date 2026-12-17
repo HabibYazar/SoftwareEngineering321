@@ -23,11 +23,14 @@ export function createSearchRunner(service: PatientSearchService, publish: (stat
     publish({ status: 'loading' })
     try {
       const patients = await service.search(query, accessToken, controller.signal)
-      if (!controller.signal.aborted) publish({ status: 'success', patients })
+      if (controller.signal.aborted) return 'cancelled' as const
+      publish({ status: 'success', patients })
+      return 'success' as const
     } catch (error: unknown) {
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted) return 'cancelled' as const
       const failure = error instanceof PatientSearchError ? error : new PatientSearchError('server')
       publish({ status: 'error', message: failure.message, canRetry: failure.code === 'network' || failure.code === 'server' })
+      return 'error' as const
     } finally {
       if (active === controller) active = null
     }

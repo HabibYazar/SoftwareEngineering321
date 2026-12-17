@@ -8,12 +8,13 @@ const blank: WorkingHours = { day: 'Monday', start: '09:00', end: '17:00' }
 
 export function WorkingHoursPage({ service, demo }: { service: WorkingHoursService | null; demo: boolean }) {
   return <WorkflowPage title="Doctor working hours" description="Set the weekly hours used to offer appointment slots." demo={demo}>
-    {service ? <DoctorHours service={service} /> : <Alert>Working-hours administration is unavailable in this release. Booking uses the backend’s seeded schedules.</Alert>}
+    {service ? <DoctorHours service={service} demo={demo} /> : <Alert>Working-hours administration is unavailable in this release. Booking uses the backend’s seeded schedules.</Alert>}
   </WorkflowPage>
 }
 
-function DoctorHours({ service }: { service: WorkingHoursService }) {
+function DoctorHours({ service, demo }: { service: WorkingHoursService; demo: boolean }) {
   const [clinician, setClinician] = useState('')
+  const [saving, setSaving] = useState(false)
   const getDoctors = useCallback((signal: AbortSignal) => service.doctors(signal), [service])
   const doctors = useResource(getDoctors)
   const load = useCallback((signal: AbortSignal) => service.list(clinician, signal), [service, clinician])
@@ -21,15 +22,21 @@ function DoctorHours({ service }: { service: WorkingHoursService }) {
 
   return <Card className="sprint-stack"><h2>Weekly schedule</h2>
     <Resource resource={doctors} loading="Loading doctors…">{list => list.length
-      ? <SelectField label="Doctor" value={clinician} onChange={event => setClinician(event.target.value)}>
+      ? <SelectField label="Doctor" value={clinician} disabled={saving} onChange={event => setClinician(event.target.value)}>
         <option value="">Select a doctor</option>{list.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
       </SelectField> : <p role="status">No doctors are available.</p>}</Resource>
     <Resource resource={hours} loading="Loading working hours…">{ranges =>
-      <HoursEditor key={clinician} initial={ranges} save={next => service.save(clinician, next)} />}</Resource>
+      <HoursEditor key={clinician} initial={ranges} demo={demo} save={async (next, signal) => {
+        setSaving(true)
+        try { await service.save(clinician, next, signal) }
+        finally { setSaving(false) }
+      }} />}</Resource>
   </Card>
 }
 
-function HoursEditor({ initial, save }: { initial: WorkingHours[]; save: (ranges: WorkingHours[]) => Promise<void> }) {
+function HoursEditor({ initial, save, demo }: {
+  initial: WorkingHours[]; save: (ranges: WorkingHours[], signal: AbortSignal) => Promise<void>; demo: boolean
+}) {
   const [ranges, setRanges] = useState(initial)
   const [saved, setSaved] = useState(initial)
   const [error, setError] = useState('')
@@ -45,9 +52,9 @@ function HoursEditor({ initial, save }: { initial: WorkingHours[]; save: (ranges
     const problem = workingHoursError(ranges)
     setError(problem)
     if (problem) return
-    void action.run(() => save(ranges), () => {
+    void action.run(signal => save(ranges, signal), () => {
       setSaved(ranges)
-      return 'Demo: Working hours saved and applied to appointment availability.'
+      return (demo ? 'Demo: ' : '') + 'Working hours saved and applied to appointment availability.'
     })
   }
 
@@ -55,7 +62,7 @@ function HoursEditor({ initial, save }: { initial: WorkingHours[]; save: (ranges
     <details><summary>View saved schedule</summary>
       {saved.length > 0 ? <ul>{[...saved].sort((a, b) => workingDays.indexOf(a.day) - workingDays.indexOf(b.day) || a.start.localeCompare(b.start))
         .map(range => <li key={range.day + range.start}>{range.day} · {range.start}–{range.end}</li>)}</ul>
-        : <p>No hours saved. This doctor has no bookable demo slots.</p>}
+        : <p>No hours saved. This doctor has no bookable {demo ? 'demo slots' : 'slots'}.</p>}
     </details>
     <div className="assignment-grid">{ranges.map((range, index) => <fieldset key={index} className="sprint-stack" disabled={action.busy}>
       <legend>Time range {index + 1}</legend>
@@ -69,7 +76,6 @@ function HoursEditor({ initial, save }: { initial: WorkingHours[]; save: (ranges
       }}>Remove time range</Button>
     </fieldset>)}</div>
     {error && <Alert tone="error">{error}</Alert>}
-    {action.feedback}
     <div className="admin-actions">
       <Button variant="secondary" disabled={action.busy} onClick={() => { setRanges([...ranges, { ...blank }]); setError(''); action.clear() }}>Add time range</Button>
       <Button type="submit" disabled={action.busy || ranges === saved} loading={action.busy}>Save working hours</Button>

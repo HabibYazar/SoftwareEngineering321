@@ -1,3 +1,4 @@
+import { mockEnabled } from '../auth/service'
 import type { DepartmentService } from './departments'
 import { directoryModes } from './previewMode'
 import { StaffError, type StaffService } from './types'
@@ -18,7 +19,7 @@ const unavailable: StaffService = {
 // DEV'de iki HTTP bayrağı bağımsızdır. Üretimde demo ve geçici adaptör modülleri derlemeye girmez;
 // yalnızca kanonik GET /api/v1/staff ve GET /api/v1/departments sözleşmeleri kullanılır.
 export async function createDirectoryServices(request: typeof fetch): Promise<DirectoryServices> {
-  const modes = directoryModes(import.meta.env)
+  const modes = directoryModes({ ...import.meta.env, VITE_STAFF_MOCK: mockEnabled ? import.meta.env.VITE_STAFF_MOCK : undefined })
   if (import.meta.env.DEV) {
     let doctors = unavailable
     if (modes.staff === 'mock') {

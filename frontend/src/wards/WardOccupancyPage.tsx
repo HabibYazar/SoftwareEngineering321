@@ -1,17 +1,21 @@
 import { useCallback } from 'react'
-import { useResource } from '../components/useResource'
-import { Alert, Button, Card } from '../components/ui'
+import type { RegisterHeaderRefresh } from '../components/refresh'
+import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
+import { Alert, Card } from '../components/ui'
 import { wardCapacity, type WardService } from '../sprintWorkflows/model'
 import { Resource, WorkflowPage } from '../sprintWorkflows/ui'
 
-export function WardOccupancyPage({ service, demo }: { service: WardService | null; demo: boolean }) {
+export function WardOccupancyPage({ service, demo, registerHeader }: {
+  service: WardService | null; demo: boolean; registerHeader?: RegisterHeaderRefresh
+}) {
   const load = useCallback((signal: AbortSignal) => service!.list(signal), [service])
-  const wards = useResource(service ? load : null)
-  return <WorkflowPage title="Ward occupancy" description="Read-only bed availability by ward (local environment uses synthetic demo data)." demo={demo}>
+  const wards = useRefreshableResource(service ? load : null, 'Ward occupancy', demo)
+  return <WorkflowPage title="Ward occupancy" description="Review available and occupied beds by ward." demo={demo}>
     {!service ? <Alert>Ward occupancy is unavailable. A ward API and approved role permissions are required.</Alert>
       : <>
-        <div><Button variant="secondary" onClick={wards.retry}>Refresh occupancy</Button></div>
-        <Resource resource={wards} loading="Loading ward occupancy…">{rows => rows.length ? rows.map(ward => {
+        <RefreshControl label="Refresh occupancy" pending={wards.state.status === 'loading'} refreshing={wards.refreshing}
+          lastSuccess={wards.lastSuccess} onRefresh={wards.refresh} registerHeader={registerHeader} />
+        <Resource resource={wards.display} loading="Loading ward occupancy…">{rows => rows.length ? rows.map(ward => {
           const capacity = wardCapacity(ward)
           return <Card key={ward.id}><h2 id={ward.id}>{ward.name}</h2>
             <p>Total <strong>{capacity.total}</strong> · Occupied <strong>{capacity.occupied}</strong> · Available <strong>{capacity.available}</strong></p>

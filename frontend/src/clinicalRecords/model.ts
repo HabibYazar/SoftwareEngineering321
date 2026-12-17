@@ -47,3 +47,6 @@ export function isClinicalNoteEditable(status: AppointmentStatus, editable?: boo
   return status === 'IN_EXAMINATION' && editable !== false
     && errorCode !== 'RECORD_LOCKED' && errorCode !== 'ACCESS_DENIED' && errorCode !== '403'
 }
+export function hasSavedDiagnosis(note: Pick<ClinicalNote, 'diagnosis' | 'icd10Code' | 'updatedAt'> | null | undefined) {
+  return !!note?.updatedAt && !!(note.diagnosis?.trim() || note.icd10Code?.trim())
+}

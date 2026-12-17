@@ -92,10 +92,10 @@ export function createAppHistory(browser: BrowserHistory, confirmLeave = () => t
   }
 
   // Yeni bir bağlantı, tarayıcının doğal davranışıyla aynı şekilde ileri kayıtlarını keser.
-  function navigate(path: string) {
+  function navigate(path: string, leaveConfirmed = false) {
     if (traversing) return snapshot()
     if (!scope || ownedIndex(browser.read()) !== index) sync(role)
-    if (resolvePath(path, role) !== path || paths[index] === path || !confirmLeave()) return snapshot()
+    if (resolvePath(path, role) !== path || paths[index] === path || (!leaveConfirmed && !confirmLeave())) return snapshot()
 
     const nextIndex = index + 1
     browser.push(path, { hmsScope: scope, index: nextIndex })
@@ -105,10 +105,10 @@ export function createAppHistory(browser: BrowserHistory, confirmLeave = () => t
   }
 
   // Geçiş tamamlanana kadar ikinci bir adım kuyruğa alınmaz. Tamamlanınca popstate konumu günceller.
-  function move(direction: Direction) {
+  function move(direction: Direction, leaveConfirmed = false) {
     if (traversing) return snapshot()
     if (!scope || ownedIndex(browser.read()) !== index) return sync(role)
-    if (canMove(direction) && confirmLeave()) {
+    if (canMove(direction) && (leaveConfirmed || confirmLeave())) {
       traversing = true
       browser.go(direction)
     }

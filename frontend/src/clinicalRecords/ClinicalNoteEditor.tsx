@@ -1,16 +1,17 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useLayoutEffect, useState, type FormEvent } from 'react'
 import type { ScheduleItem } from '../appointments/model'
 import { useResource } from '../components/useResource'
 import { Alert, Button, Card } from '../components/ui'
 import { useUnsavedPatientForm } from '../patients/useUnsavedPatientForm'
 import { WorkflowError } from '../sprintWorkflows/http'
 import { Resource, SelectField, TextArea, useAction } from '../sprintWorkflows/ui'
-import { isClinicalNoteEditable, type ClinicalNote, type ClinicalRecordsService } from './model'
+import { hasSavedDiagnosis, isClinicalNoteEditable, type ClinicalNote, type ClinicalRecordsService } from './model'
 import { validateNote, type FieldErrors } from './validation'
 
 type Props = {
   row: ScheduleItem; service: ClinicalRecordsService; onDirtyChange: (dirty: boolean) => void; demo: boolean
   onSavingChange: (saving: boolean) => void; transitioning: boolean; canSave: () => boolean
+  onSavedDiagnosis?: (encounterId: string, saved: boolean) => void
 }
 const empty = { complaint: '', findings: '', diagnosis: '', icd10Code: '' }
 
@@ -25,7 +26,7 @@ export function ClinicalNoteEditor(props: Props & { encounterId: string }) {
   </Card>
 }
 
-export function NoteForm({ row, encounterId, service, onDirtyChange, onSavingChange, demo, initial, transitioning, canSave }:
+export function NoteForm({ row, encounterId, service, onDirtyChange, onSavingChange, onSavedDiagnosis, demo, initial, transitioning, canSave }:
   Props & { encounterId: string; initial: ClinicalNote | null }) {
   const [baseline, setBaseline] = useState(() => initial ? { ...initial, icd10Code: initial.icd10Code ?? '' } : empty)
   const [draft, setDraft] = useState(baseline)
@@ -39,6 +40,12 @@ export function NoteForm({ row, encounterId, service, onDirtyChange, onSavingCha
     || draft.diagnosis !== baseline.diagnosis || draft.icd10Code !== baseline.icd10Code
   const dirty = action.busy || changed
   useUnsavedPatientForm(dirty, onDirtyChange)
+  useLayoutEffect(() => () => onSavingChange(false), [onSavingChange])
+  const savedDiagnosis = hasSavedDiagnosis({ ...baseline, updatedAt: updated ?? '' })
+  useLayoutEffect(() => {
+    onSavedDiagnosis?.(encounterId, savedDiagnosis && !readOnly)
+    return () => onSavedDiagnosis?.(encounterId, false)
+  }, [encounterId, onSavedDiagnosis, readOnly, savedDiagnosis])
   const load = useCallback((signal: AbortSignal) => service.codes(signal), [service])
   const codes = useResource(readOnly ? null : load)
   const catalog = codes.state.status === 'success' ? codes.state.data : []
@@ -61,7 +68,7 @@ export function NoteForm({ row, encounterId, service, onDirtyChange, onSavingCha
     void action.run(async signal => {
       onSavingChange(true)
       try { return await service.saveNote(encounterId, row.patientId, input, signal) }
-      finally { onSavingChange(false) }
+      finally { if (!signal.aborted) onSavingChange(false) }
     }, saved => {
       const values = { ...saved, icd10Code: saved.icd10Code ?? '' }
       setBaseline(values); setDraft(values); setUpdated(saved.updatedAt); setEditable(saved.editable)
@@ -94,7 +101,6 @@ export function NoteForm({ row, encounterId, service, onDirtyChange, onSavingCha
       hint={readOnly ? undefined : 'Enter a diagnosis or select an ICD-10 code.'}
       error={fields.diagnosis || action.fieldError('diagnosis')} onChange={event => setField('diagnosis', event.target.value)} />
     {updated && <p className="muted">Last saved <time dateTime={updated}>{new Date(updated).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' })}</time> (hospital time)</p>}
-    {action.feedback}
     {(!readOnly || changed) && <div className="admin-actions">
       {!readOnly && <Button type="submit" disabled={disabled || !changed} loading={action.busy}>Save examination note</Button>}
       <Button variant="secondary" disabled={disabled || !changed} onClick={() => { setDraft(baseline); setFields({}); action.clear() }}>Discard edits</Button></div>}

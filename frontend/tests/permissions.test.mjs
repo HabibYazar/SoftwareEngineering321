@@ -14,18 +14,19 @@ const register = '/patients/register'
 const search = '/patients/search'
 const adminRoutes = ['/admin/audit-logs', '/admin/staff']
 const workflows = [doctor, register, search, ...adminRoutes, '/appointments', '/schedule/today',
-  '/admin/working-hours', '/laboratory/worklist', '/wards/occupancy']
+  '/admin/working-hours', '/laboratory/worklist', '/wards/occupancy', '/wards/admissions']
 const permissions = ['viewDoctors', 'registerPatients', 'searchPatients', 'viewAuditLogs', 'manageDemoStaff',
-  'manageAppointments', 'viewOwnSchedule', 'manageWorkingHours', 'enterLabResults', 'viewWardDemo']
+  'manageAppointments', 'viewOwnSchedule', 'manageWorkingHours', 'enterLabResults', 'viewWardDemo', 'viewAdmissions']
 const demo = role => ({ role, tokenType: 'Bearer', accessToken: 'synthetic-test-token', expiresAt: new Date(Date.now() + 60_000).toISOString() })
 
 // Beklentiler rota kataloğundan türetilmez. İstemeden genişleyen izinler bu testte görünür.
 for (const role of roles) {
   test(role + ' only sees and opens documented workflows and its own home', () => {
     const expected = {
-      Receptionist: [doctor, register, search, '/appointments'],
-      Administrator: [doctor, register, search, ...adminRoutes, '/admin/working-hours', '/wards/occupancy'],
-      Physician: [search, '/schedule/today'],
+      Receptionist: [doctor, register, search, '/appointments', '/wards/occupancy', '/wards/admissions'],
+      Administrator: [doctor, register, search, ...adminRoutes, '/appointments', '/admin/working-hours', '/wards/occupancy', '/wards/admissions'],
+      Physician: [search, '/schedule/today', '/wards/occupancy', '/wards/admissions'],
+      Nurse: ['/wards/occupancy', '/wards/admissions'],
       LabTechnician: ['/laboratory/worklist'],
     }[role] ?? []
     assert.deepEqual(listWorkflowRoutes(role).map(route => route.path), expected)
@@ -41,6 +42,8 @@ for (const role of roles) {
     assert.equal(resolvePath('/admin', role), homePath(role))
     assert.equal(resolvePath('/unknown', role), homePath(role))
     assert.equal(resolvePath('/foundation', role), '/foundation')
+    assert.equal(hasPermission(role, 'checkInPatients'), role === 'Receptionist')
+    assert.equal(hasPermission(role, 'manageAdmissions'), ['Administrator', 'Physician'].includes(role))
   })
 }
 

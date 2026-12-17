@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useFeedback } from '../components/FeedbackProvider'
 import { Alert, Button } from '../components/ui'
 import type { useResource } from '../components/useResource'
 import { WorkflowError, workflowFieldMessage, workflowMessage } from './http'
@@ -46,43 +47,46 @@ export function TextArea({ label, error, hint, ...props }: TextareaHTMLAttribute
   </div>
 }
 
-export function useAction() {
+export function useAction(messageForFailure = workflowMessage) {
+  const feedback = useFeedback()
   const request = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<{ tone: 'info' | 'error'; text: string }>()
   const [error, setError] = useState<WorkflowError>()
 
-  useEffect(() => () => { request.current?.abort() }, [])
+  useLayoutEffect(() => () => { request.current?.abort() }, [])
 
-  async function run<T>(operation: (signal: AbortSignal) => Promise<T>, success: (result: T) => string, onError?: (error: unknown) => void) {
+  async function run<T>(operation: (signal: AbortSignal) => Promise<T>, success: (result: T) => string, onError?: (error: unknown) => boolean | void) {
     // React yeniden çizilmeden gelen ikinci tıklama da aynı isteği başlatamaz.
-    if (request.current) return
+    if (request.current || !feedback.isCurrent()) return false
     const controller = new AbortController()
     request.current = controller
     setBusy(true)
     clear()
+    const announce = feedback.begin()
     try {
       const result = await operation(controller.signal)
-      if (!controller.signal.aborted) setNotice({ tone: 'info', text: success(result) })
+      if (controller.signal.aborted || !feedback.isCurrent()) return false
+      const message = success(result)
+      if (message) announce('success', message)
+      return true
     } catch (failure) {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && feedback.isCurrent()) {
         if (failure instanceof WorkflowError) setError(failure)
-        setNotice({ tone: 'error', text: workflowMessage(failure) })
-        onError?.(failure)
+        if (!onError?.(failure)) announce('error', messageForFailure(failure))
       }
+      return false
     } finally {
       request.current = null
-      if (!controller.signal.aborted) setBusy(false)
+      if (!controller.signal.aborted && feedback.isCurrent()) setBusy(false)
     }
   }
 
   function clear() {
-    setNotice(undefined)
+    feedback.clear()
     setError(undefined)
   }
 
   const fieldError = (name: string) => workflowFieldMessage(error, name)
 
-  return { busy, pending: () => request.current !== null, run, clear, fieldError, error,
-    feedback: notice && <Alert tone={notice.tone}>{notice.text}</Alert> }
+  return { busy, pending: () => request.current !== null, run, clear, fieldError, error }
 }

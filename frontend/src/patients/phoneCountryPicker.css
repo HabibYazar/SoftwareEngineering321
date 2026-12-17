@@ -63,7 +63,7 @@
   z-index: 30;
   inset-block-start: calc(100% + var(--space-1));
   inset-inline-start: 0;
-  inline-size: max(100%, min(22rem, calc(100vw - 2 * var(--space-4))));
+  inline-size: 100%;
   padding: var(--space-2);
   background: var(--surface);
   color: var(--text);

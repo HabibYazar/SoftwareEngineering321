@@ -42,6 +42,10 @@ export function hospitalDate(date = new Date()) {
   return get('year') + '-' + get('month') + '-' + get('day')
 }
 
+export function isFutureAppointmentDay(startsAt: string, today = hospitalDate()) {
+  return hospitalDate(new Date(startsAt)) > today
+}
+
 /** Bir anı hastane takvim gününe çevirip GG.AA.YYYY olarak gösterir. */
 export function formatHospitalDate(instant: string | Date) {
   return formatDateOnly(hospitalDate(typeof instant === 'string' ? new Date(instant) : instant))

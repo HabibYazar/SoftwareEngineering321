@@ -1,10 +1,10 @@
-import { createAuthorizedRequest } from '../auth/authorizedRequest'
+import { createAuthorizedRequest } from '../auth/authorizedRequest.ts'
 import type { AuthSession } from '../auth/session'
-import { roles, type Role } from '../auth/types'
-import { assertResponse, httpJson, httpResponse, jsonBody, listOf, object, pathId } from '../sprintWorkflows/http'
+import { roles, type Role } from '../auth/types.ts'
+import { assertResponse, httpJson, httpResponse, jsonBody, listOf, object, pathId } from '../sprintWorkflows/http.ts'
 
 export interface ApiAuditEntry {
-  id: number; occurredAt: string; actor: string; actorRole: string; action: string
+  id: number; occurredAt: string; actor: string | null; actorRole: string | null; action: string
   category: string; result: string; entityType: string | null; entityId: string | null; source: string
 }
 export interface ApiAuditAction { code: string; category: string; description: string }
@@ -29,13 +29,13 @@ export interface ApiStaffService {
   list(signal?: AbortSignal): Promise<ApiStaffAccount[]>
   departments(signal?: AbortSignal): Promise<ApiDepartment[]>
   matrix(signal?: AbortSignal): Promise<ApiRoleMatrix>
-  create(input: ApiNewStaff): Promise<ApiStaffAccount>
-  update(id: string, input: ApiStaffChanges): Promise<ApiStaffAccount>
-  setActive(id: string, active: boolean): Promise<ApiStaffAccount>
-  resetPassword(id: string, password: string): Promise<void>
-  assignDepartment(id: string, departmentId: string | null): Promise<ApiStaffAccount>
-  createDepartment(name: string): Promise<ApiDepartment>
-  setRolePermission(role: Role, code: string, granted: boolean): Promise<void>
+  create(input: ApiNewStaff, signal?: AbortSignal): Promise<ApiStaffAccount>
+  update(id: string, input: ApiStaffChanges, signal?: AbortSignal): Promise<ApiStaffAccount>
+  setActive(id: string, active: boolean, signal?: AbortSignal): Promise<ApiStaffAccount>
+  resetPassword(id: string, password: string, signal?: AbortSignal): Promise<void>
+  assignDepartment(id: string, departmentId: string | null, signal?: AbortSignal): Promise<ApiStaffAccount>
+  createDepartment(name: string, signal?: AbortSignal): Promise<ApiDepartment>
+  setRolePermission(role: Role, code: string, granted: boolean, signal?: AbortSignal): Promise<void>
 }
 
 const string = (value: unknown): value is string => typeof value === 'string'
@@ -53,8 +53,8 @@ const grants = (value: unknown): value is ApiRoleGrants => object(value) && role
 const auditAction = (value: unknown): value is ApiAuditAction => object(value)
   && string(value.code) && string(value.category) && string(value.description)
 const auditEntry = (value: unknown): value is ApiAuditEntry => object(value)
-  && Number.isSafeInteger(value.id) && string(value.occurredAt) && string(value.actor)
-  && string(value.actorRole) && string(value.action) && string(value.category)
+  && Number.isSafeInteger(value.id) && string(value.occurredAt) && (value.actor === null || string(value.actor))
+  && (value.actorRole === null || string(value.actorRole)) && string(value.action) && string(value.category)
   && string(value.result) && (value.entityType === null || string(value.entityType))
   && (value.entityId === null || string(value.entityId)) && string(value.source)
 
@@ -94,25 +94,25 @@ export function createHttpAdminServices(session: AuthSession): { apiAudit: ApiAu
         assertResponse(object(result))
         return { permissions: listOf(result.permissions, permission), roles: listOf(result.roles, grants) }
       },
-      create(input) { return staffResult('/staff-accounts', { method: 'POST', ...jsonBody(input) }) },
-      update(id, input) { return staffResult('/staff-accounts/' + pathId(id), { method: 'PUT', ...jsonBody(input) }) },
-      setActive(id, active) { return staffResult('/staff-accounts/' + pathId(id) + (active ? '/activate' : '/deactivate'), { method: 'POST' }) },
-      async resetPassword(id, password) {
-        await httpResponse(staff, '/staff-accounts/' + pathId(id) + '/password', { method: 'PUT', ...jsonBody({ password }) })
+      create(input, signal) { return staffResult('/staff-accounts', { signal, method: 'POST', ...jsonBody(input) }) },
+      update(id, input, signal) { return staffResult('/staff-accounts/' + pathId(id), { signal, method: 'PUT', ...jsonBody(input) }) },
+      setActive(id, active, signal) { return staffResult('/staff-accounts/' + pathId(id) + (active ? '/activate' : '/deactivate'), { signal, method: 'POST' }) },
+      async resetPassword(id, password, signal) {
+        await httpResponse(staff, '/staff-accounts/' + pathId(id) + '/password', { signal, method: 'PUT', ...jsonBody({ password }) })
       },
-      assignDepartment(id, departmentId) { return staffResult('/staff-accounts/' + pathId(id) + '/department', {
-        method: 'PUT', ...jsonBody({ departmentId: departmentId ? pathId(departmentId) : null }),
+      assignDepartment(id, departmentId, signal) { return staffResult('/staff-accounts/' + pathId(id) + '/department', {
+        signal, method: 'PUT', ...jsonBody({ departmentId: departmentId ? pathId(departmentId) : null }),
       }) },
-      async createDepartment(name) {
-        const item = await httpJson(staff, '/departments', { method: 'POST', ...jsonBody({ name }) })
+      async createDepartment(name, signal) {
+        const item = await httpJson(staff, '/departments', { signal, method: 'POST', ...jsonBody({ name }) })
         assertResponse(department(item))
         return item
       },
-      async setRolePermission(targetRole, code, granted) {
+      async setRolePermission(targetRole, code, granted, signal) {
         // Never accept arbitrary code as a path segment from the UI.
         assertResponse(/^[A-Z][A-Z0-9_]+$/.test(code) && role(targetRole))
         await httpResponse(staff, '/role-permissions/' + encodeURIComponent(targetRole) + '/' + code,
-          { method: granted ? 'PUT' : 'DELETE' })
+          { signal, method: granted ? 'PUT' : 'DELETE' })
       },
     },
   }
