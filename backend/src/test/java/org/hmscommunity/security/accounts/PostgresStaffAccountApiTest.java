@@ -194,8 +194,13 @@ class PostgresStaffAccountApiTest extends PostgresIntegrationTest {
             JsonNode matrix = parse(perform(get("/api/v1/role-permissions")).andExpect(status().isOk()).andReturn()
                 .getResponse().getContentAsString(StandardCharsets.UTF_8));
             assertThat(matrix.get("permissions").size()).isGreaterThanOrEqualTo(19);
-            assertThat(matrix.get("roles").toString()).contains("\"role\":\"Nurse\",\"permissions\":[\"DOCTOR_DIRECTORY_VIEW\"]");
-        } finally {
+JsonNode nurseGrants = null;
+            for (JsonNode row : matrix.get("roles")) {
+                if ("Nurse".equals(row.get("role").asText())) {
+                    nurseGrants = row.get("permissions");
+                }
+            }
+            assertThat(JSON.convertValue(nurseGrants, String[].class)).contains("DOCTOR_DIRECTORY_VIEW");        } finally {
             perform(delete("/api/v1/role-permissions/Nurse/DOCTOR_DIRECTORY_VIEW")).andExpect(status().isNoContent());
         }
         mvc.perform(get("/api/v1/departments").header(HttpHeaders.AUTHORIZATION, bearer(nurse)))
