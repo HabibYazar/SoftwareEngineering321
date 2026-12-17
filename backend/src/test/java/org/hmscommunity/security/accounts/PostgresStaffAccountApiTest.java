@@ -194,7 +194,7 @@ class PostgresStaffAccountApiTest extends PostgresIntegrationTest {
             JsonNode matrix = parse(perform(get("/api/v1/role-permissions")).andExpect(status().isOk()).andReturn()
                 .getResponse().getContentAsString(StandardCharsets.UTF_8));
             assertThat(matrix.get("permissions").size()).isGreaterThanOrEqualTo(19);
-                        // V17 (#166) ve V18 (#173) hemşireye WARD_OCCUPANCY_VIEW ve ADMISSION_VIEW de verir. Burada yalnızca
+            // V17 (#166) ve V18 (#173) hemşireye WARD_OCCUPANCY_VIEW ve ADMISSION_VIEW de verir. Burada yalnızca
             // verilen yetkinin yeniden dağıtım gerekmeden hemşirenin listesinde göründüğü denetlenir.
             JsonNode nurseGrants = null;
             for (JsonNode row : matrix.get("roles")) {
