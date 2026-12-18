@@ -715,6 +715,97 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /shifts:
+    get:
+      tags: [Staff]
+      operationId: listShifts
+      summary: Physician shifts and on-call duty in a period (US-25, implemented)
+      description: |
+        Requires DEPARTMENT_MANAGE (Administrator). Shifts that overlap the hospital days from..to
+        (inclusive; default today and the next 30 days; at most 366 days), ordered by start.
+        physicianId optional (all physicians when omitted).
+      parameters:
+        - { in: query, name: physicianId, required: false, schema: { type: string, format: uuid } }
+        - { in: query, name: from, required: false, schema: { type: string, format: date } }
+        - { in: query, name: to, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Shifts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PhysicianShift' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Staff]
+      operationId: createShift
+      summary: Record a shift or on-call duty (US-25, implemented)
+      description: |
+        Requires DEPARTMENT_MANAGE. One record per shift: it may cross midnight and last several
+        days (no 24-hour limit) and is never split into days. Send endsAt or durationHours (not
+        both); the duration is turned into endsAt. Ends on a quarter of an hour; endsAt must be
+        after startsAt (400 END_BEFORE_START on endsAt). Shifts of the same physician must not
+        overlap (400 SHIFT_OVERLAP); back-to-back shifts are allowed. Only Physician or Doctor
+        staff (400 SHIFT_STAFF_NOT_PHYSICIAN; unknown staff 404). Audited; appointments can be
+        booked inside a shift.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewShift' }
+      responses:
+        '201':
+          description: Created shift
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhysicianShift' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /shifts/{shiftId}:
+    parameters:
+      - { in: path, name: shiftId, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Staff]
+      operationId: updateShift
+      summary: Change a shift (US-25, implemented)
+      description: |
+        Requires DEPARTMENT_MANAGE. Same rules as creation; a stale version returns 409
+        CONCURRENT_UPDATE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShiftChanges' }
+      responses:
+        '200':
+          description: Updated shift
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhysicianShift' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Staff]
+      operationId: deleteShift
+      summary: Delete a shift (US-25, implemented)
+      description: Requires DEPARTMENT_MANAGE. Appointments already booked in the shift stay. Audited.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /admissions:
     get:
       tags: [Inpatient]
@@ -893,8 +984,9 @@ paths:
       summary: Free 15-minute slots of a clinician on a date (US-11, implemented)
       description: |
         Requires APPOINTMENT_CREATE or APPOINTMENT_RESCHEDULE. Only future slots inside the
-        clinician's working hours that have no active appointment are returned, ordered by
-        time. A day off or a fully booked day returns an empty array.
+        clinician's weekly working hours or shifts (US-25, #320; computed by
+        physician_available_periods) that have no active appointment are returned, ordered by
+        time. A shift may cross midnight. A day off or a fully booked day returns an empty array.
       parameters:
         - in: query
           name: clinicianId
@@ -1586,6 +1678,40 @@ components:
         admittedBy: { type: string, description: Display name of the staff member }
         dischargedAt: { type: string, format: date-time, description: Absent while the admission is open }
         dischargedBy: { type: string }
+    ShiftType:
+      type: string
+      enum: [ON_CALL, DAY, NIGHT]
+    NewShift:
+      type: object
+      required: [physicianId, shiftType, startsAt]
+      description: Exactly one of endsAt and durationHours
+      properties:
+        physicianId: { type: string, format: uuid, description: Staff member id of a Physician or Doctor }
+        shiftType: { $ref: '#/components/schemas/ShiftType' }
+        startsAt: { type: string, format: date-time, description: On a quarter of an hour }
+        endsAt: { type: string, format: date-time, description: After startsAt, on a quarter of an hour }
+        durationHours: { type: number, exclusiveMinimum: 0, multipleOf: 0.25, maximum: 8784 }
+        note: { type: string, maxLength: 500 }
+    ShiftChanges:
+      allOf:
+        - $ref: '#/components/schemas/NewShift'
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer, format: int64 }
+    PhysicianShift:
+      type: object
+      required: [id, physicianId, physicianName, shiftType, startsAt, endsAt, durationHours, version]
+      properties:
+        id: { type: string, format: uuid }
+        physicianId: { type: string, format: uuid }
+        physicianName: { type: string }
+        shiftType: { $ref: '#/components/schemas/ShiftType' }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        durationHours: { type: number, description: Calculated from startsAt and endsAt (read-only) }
+        note: { type: string }
+        version: { type: integer, format: int64 }
     PatientMatch:
       type: object
       required: [id, fullName, dateOfBirth]

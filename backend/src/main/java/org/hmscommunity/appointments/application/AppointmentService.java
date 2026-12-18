@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -52,14 +51,15 @@ public class AppointmentService {
         return appointments.hospitalZone();
     }
 
-    /** US-11: doktorun o günkü çalışma saatleri içindeki, dolu ve geçmiş olmayan slotları. */
+    /** US-11 / US-25 (#320): doktorun o günkü çalışma saatleri ve vardiyaları içindeki, dolu ve geçmiş olmayan slotları. */
     public List<TimeSlot> availableSlots(UUID clinicianId, LocalDate date) {
         requireBookable(clinicianId);
         ZoneId zone = appointments.hospitalZone();
         Instant now = clock.instant();
-        Set<Instant> occupied = appointments.occupiedStarts(clinicianId,
-            date.atStartOfDay(zone).toInstant(), date.plusDays(1).atStartOfDay(zone).toInstant());
-        return SlotCalendar.slots(date, zone, appointments.workingHours(clinicianId, date.getDayOfWeek())).stream()
+        Instant dayStart = date.atStartOfDay(zone).toInstant();
+        Instant dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant();
+        Set<Instant> occupied = appointments.occupiedStarts(clinicianId, dayStart, dayEnd);
+        return SlotCalendar.slots(appointments.availablePeriods(clinicianId, dayStart, dayEnd)).stream()
             .filter(slot -> slot.startsAt().isAfter(now) && !occupied.contains(slot.startsAt()))
             .toList();
     }
@@ -169,14 +169,15 @@ public class AppointmentService {
         return slot;
     }
 
-    /** US-11 ve US-13'ün ortak kuralı: doktor randevu verilebilir, slot çalışma saatlerinde ve boş olmalıdır. */
+    /**
+     * US-11 ve US-13'ün ortak kuralı: doktor randevu verilebilir, slot çalışma saatlerinin veya bir vardiyanın
+     * (#320) içinde ve boş olmalıdır.
+     */
     private void requireOpenSlot(UUID clinicianId, TimeSlot slot) {
         requireBookable(clinicianId);
-        ZoneId zone = appointments.hospitalZone();
-        ZonedDateTime local = slot.startsAt().atZone(zone);
-        if (!SlotCalendar.isWithin(slot, zone, appointments.workingHours(clinicianId, local.getDayOfWeek()))) {
+        if (!SlotCalendar.isWithin(slot, appointments.availablePeriods(clinicianId, slot.startsAt(), slot.endsAt()))) {
             throw new RequestValidationException(List.of(new FieldViolation("startsAt", "OutsideWorkingHours",
-                "must be within the clinician's working hours")));
+                "must be within the clinician's working hours or shifts")));
         }
         if (!appointments.occupiedStarts(clinicianId, slot.startsAt(), slot.endsAt()).isEmpty()) {
             throw new SlotUnavailableException();

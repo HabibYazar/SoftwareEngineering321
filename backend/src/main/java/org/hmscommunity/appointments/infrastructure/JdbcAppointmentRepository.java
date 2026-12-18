@@ -2,9 +2,7 @@ package org.hmscommunity.appointments.infrastructure;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.DayOfWeek;
 import java.time.Instant;
-import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -21,8 +19,8 @@ import org.hmscommunity.appointments.application.ScheduledAppointment;
 import org.hmscommunity.appointments.application.SlotUnavailableException;
 import org.hmscommunity.appointments.domain.Appointment;
 import org.hmscommunity.appointments.domain.AppointmentStatus;
+import org.hmscommunity.appointments.domain.AvailablePeriod;
 import org.hmscommunity.appointments.domain.TimeSlot;
-import org.hmscommunity.appointments.domain.WorkingInterval;
 import org.hmscommunity.common.HospitalTime;
 import org.hmscommunity.common.persistence.DatabaseAccess;
 import org.hmscommunity.common.persistence.PostgresErrors;
@@ -57,15 +55,10 @@ class JdbcAppointmentRepository implements AppointmentRepository {
     }
 
     @Override
-    public List<WorkingInterval> workingHours(UUID clinicianId, DayOfWeek day) {
-        return database.jdbc().sql("""
-                SELECT starts_at, ends_at FROM physician_working_hours
-                WHERE staff_member_id = ? AND day_of_week = ?
-                ORDER BY starts_at
-                """)
-            .params(clinicianId, day.getValue())
-            .query((row, rowNumber) -> new WorkingInterval(row.getObject("starts_at", LocalTime.class),
-                row.getObject("ends_at", LocalTime.class)))
+    public List<AvailablePeriod> availablePeriods(UUID clinicianId, Instant from, Instant to) {
+        return database.jdbc().sql("SELECT starts_at, ends_at FROM physician_available_periods(?, ?, ?)")
+            .params(clinicianId, utc(from), utc(to))
+            .query((row, rowNumber) -> new AvailablePeriod(instant(row, "starts_at"), instant(row, "ends_at")))
             .list();
     }
 

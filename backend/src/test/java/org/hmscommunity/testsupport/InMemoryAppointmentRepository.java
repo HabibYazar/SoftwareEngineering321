@@ -4,6 +4,8 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +20,7 @@ import org.hmscommunity.appointments.application.ScheduledAppointment;
 import org.hmscommunity.appointments.application.SlotUnavailableException;
 import org.hmscommunity.appointments.domain.Appointment;
 import org.hmscommunity.appointments.domain.AppointmentStatus;
+import org.hmscommunity.appointments.domain.AvailablePeriod;
 import org.hmscommunity.appointments.domain.TimeSlot;
 import org.hmscommunity.appointments.domain.WorkingInterval;
 import org.hmscommunity.security.AuthenticatedStaff;
@@ -39,6 +42,7 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
         new WorkingInterval(LocalTime.of(13, 0), LocalTime.of(17, 0)));
 
     private final Map<UUID, Appointment> appointments = new ConcurrentHashMap<>();
+    private final Map<UUID, List<AvailablePeriod>> shifts = new ConcurrentHashMap<>();
 
     @Override
     public ZoneId hospitalZone() {
@@ -50,9 +54,32 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
         return CLINICIAN.equals(clinicianId) || OTHER_CLINICIAN.equals(clinicianId);
     }
 
+    /** Haftalık saatler: hafta içi WEEKDAY_HOURS; vardiyalar {@link #addShift} ile eklenir (#320). */
     @Override
-    public List<WorkingInterval> workingHours(UUID clinicianId, DayOfWeek day) {
-        return isBookable(clinicianId) && day.getValue() <= 5 ? WEEKDAY_HOURS : List.of();
+    public List<AvailablePeriod> availablePeriods(UUID clinicianId, Instant from, Instant to) {
+        if (!isBookable(clinicianId)) {
+            return List.of();
+        }
+        List<AvailablePeriod> periods = new ArrayList<>();
+        for (LocalDate day = from.atZone(ZONE).toLocalDate(); !day.isAfter(to.atZone(ZONE).toLocalDate()); day = day.plusDays(1)) {
+            if (day.getDayOfWeek().getValue() <= 5) {
+                for (WorkingInterval interval : WEEKDAY_HOURS) {
+                    periods.add(new AvailablePeriod(day.atTime(interval.startsAt()).atZone(ZONE).toInstant(),
+                        day.atTime(interval.endsAt()).atZone(ZONE).toInstant()));
+                }
+            }
+        }
+        periods.addAll(shifts.getOrDefault(clinicianId, List.of()));
+        return periods.stream()
+            .map(p -> new AvailablePeriod(p.startsAt().isBefore(from) ? from : p.startsAt(), p.endsAt().isAfter(to) ? to : p.endsAt()))
+            .filter(p -> p.startsAt().isBefore(p.endsAt()))
+            .sorted(Comparator.comparing(AvailablePeriod::startsAt))
+            .toList();
+    }
+
+    /** Vardiya ekler (V20 physician_shifts). */
+    public void addShift(UUID clinicianId, Instant startsAt, Instant endsAt) {
+        shifts.computeIfAbsent(clinicianId, id -> new ArrayList<>()).add(new AvailablePeriod(startsAt, endsAt));
     }
 
     @Override

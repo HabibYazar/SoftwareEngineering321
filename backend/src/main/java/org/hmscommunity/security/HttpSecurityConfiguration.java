@@ -115,6 +115,11 @@ public class HttpSecurityConfiguration {
                     .hasAuthority(Permission.DEPARTMENT_MANAGE.authority())
                 .requestMatchers(HttpMethod.PUT, "/api/v1/staff/*/working-hours")
                     .hasAuthority(Permission.DEPARTMENT_MANAGE.authority())
+                // US-25 (#320): hekim vardiya ve nöbetleri (çalışma saatleri gibi departman yönetimi).
+                .requestMatchers(HttpMethod.GET, "/api/v1/shifts").hasAuthority(Permission.DEPARTMENT_MANAGE.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/shifts").hasAuthority(Permission.DEPARTMENT_MANAGE.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/shifts/*").hasAuthority(Permission.DEPARTMENT_MANAGE.authority())
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/shifts/*").hasAuthority(Permission.DEPARTMENT_MANAGE.authority())
                 // US-22 (#168): doluluk; kapalı servisler yalnızca servis yönetimi için (denetleyicide denetlenir).
                 .requestMatchers(HttpMethod.GET, "/api/v1/wards")
                     .hasAnyAuthority(Permission.WARD_OCCUPANCY_VIEW.authority(), Permission.WARD_MANAGE.authority())

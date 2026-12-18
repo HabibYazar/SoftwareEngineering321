@@ -57,6 +57,19 @@ class AppointmentBookingServiceTest {
             SyntheticPatients.mildDetails()), RECEPTIONIST).id();
     }
 
+    /** #320: vardiya haftalık saatlerin dışında da boş slot üretir ve o slota randevu verilir. */
+    @Test
+    void shiftsAddSlotsOutsideTheWeeklyHours() {
+        Instant evening = Instant.parse("2026-12-01T17:00:00Z");
+        assertThatThrownBy(() -> book(evening)).isInstanceOf(RequestValidationException.class);
+
+        appointments.addShift(CLINICIAN, evening, evening.plusSeconds(3600));
+
+        assertThat(service.availableSlots(CLINICIAN, TUESDAY)).extracting(TimeSlot::startsAt)
+            .contains(evening, evening.plusSeconds(2700)).doesNotContain(evening.plusSeconds(3600));
+        assertThat(book(evening).startsAt()).isEqualTo(evening);
+    }
+
     /** #305: aynı hasta aynı başlangıçta başka doktordan randevu alamaz; iptal edilen randevu saati tutmaz. */
     @Test
     void patientCannotBeBookedTwiceAtTheSameStartEvenWithAnotherClinician() {
