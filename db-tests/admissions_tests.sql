@@ -1,6 +1,7 @@
 -- =============================================================================
 -- HMS Community | acceptance tests for V18: admit and discharge patients (US-23, #173)
--- Run against a database migrated to V18 (without db/seed), as the migration owner:
+-- Updated for V19 (US-24): the nurse also admits and discharges; discharge leaves the bed CLEANING.
+-- Run against a database migrated to V19 or later (without db/seed), as the migration owner:
 --     psql -X -v ON_ERROR_STOP=1 -f db-tests/admissions_tests.sql
 -- Scenarios run as the backend role hms_app. Each scenario is undone after it runs.
 -- Everything runs in ONE transaction that is rolled back at the end (no test data kept).
@@ -69,14 +70,14 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------- A. schema and permissions
-SELECT ad_test.ok('US-23', 'ADMISSION_MANAGE (admit, discharge): Administrator and Physician only',
+SELECT ad_test.ok('US-23', 'ADMISSION_MANAGE (admit, discharge): Administrator, Nurse (V19) and Physician',
   (SELECT string_agg(r.code, ',' ORDER BY r.code) FROM role_permissions rp
      JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
-    WHERE p.code = 'ADMISSION_MANAGE') = 'Administrator,Physician');
+    WHERE p.code = 'ADMISSION_MANAGE' AND r.code <> 'Doctor') = 'Administrator,Nurse,Physician');
 SELECT ad_test.ok('US-23', 'ADMISSION_VIEW: Administrator, Nurse, Physician and Receptionist',
   (SELECT string_agg(r.code, ',' ORDER BY r.code) FROM role_permissions rp
      JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
-    WHERE p.code = 'ADMISSION_VIEW') = 'Administrator,Nurse,Physician,Receptionist');
+    WHERE p.code = 'ADMISSION_VIEW' AND r.code <> 'Doctor') = 'Administrator,Nurse,Physician,Receptionist');
 SELECT ad_test.ok('US-03', 'Audit entity type ADMISSION and error codes HB008, HB009 (409) exist',
   EXISTS (SELECT 1 FROM audit_entity_types WHERE code = 'ADMISSION' AND table_name = 'admissions')
   AND (SELECT count(*) FROM hms_error_codes
@@ -85,10 +86,9 @@ SELECT ad_test.ok('US-23', 'One active admission per bed and per patient is back
   (SELECT count(*) FROM pg_indexes
     WHERE tablename = 'admissions' AND indexdef LIKE 'CREATE UNIQUE INDEX%WHERE (discharged_at IS NULL)'
       AND indexname IN ('uq_admissions_active_bed', 'uq_admissions_active_patient')) = 2);
-SELECT ad_test.ok('NFR', 'Backend role: read, insert and update admissions; no delete; no direct bed changes',
+SELECT ad_test.ok('NFR', 'Backend role: read, insert and update admissions; no delete',
   has_table_privilege('hms_app', 'admissions', 'SELECT') AND has_table_privilege('hms_app', 'admissions', 'INSERT')
-  AND has_table_privilege('hms_app', 'admissions', 'UPDATE') AND NOT has_table_privilege('hms_app', 'admissions', 'DELETE')
-  AND NOT has_table_privilege('hms_app', 'hospital_beds', 'UPDATE'));
+  AND has_table_privilege('hms_app', 'admissions', 'UPDATE') AND NOT has_table_privilege('hms_app', 'admissions', 'DELETE'));
 
 -- ---------------------------------------------------------------------------- setup (trusted, synthetic)
 -- Ward w1 (in use): b1 free, b2 free, b3 marked occupied without an admission. Ward w2 (closed): b4 free.
@@ -159,8 +159,9 @@ SELECT ad_test.check('US-23', 'An unknown bed is refused (23503)',
   $q$INSERT INTO admissions (patient_id, bed_id) VALUES ({pat}, gen_random_uuid())$q$, '23503');
 SELECT ad_test.check('US-23', 'A missing bed is a field error (HV001)',
   $q$INSERT INTO admissions (patient_id, bed_id) VALUES ({pat}, NULL)$q$, 'HV001');
-SELECT ad_test.check('US-23', 'A nurse cannot admit (HA403)',
-  $q$INSERT INTO admissions (patient_id, bed_id) VALUES ({pat}, {b1})$q$, 'HA403', 'nurse');
+SELECT ad_test.check('US-24', 'A nurse can admit (V19)',
+  $q$INSERT INTO admissions (patient_id, bed_id) VALUES ({pat}, {b1})$q$, '00000', 'nurse',
+  $q$SELECT admitted_by = {nursestaff} FROM admissions WHERE patient_id = {pat}$q$);
 SELECT ad_test.check('US-23', 'A receptionist cannot admit (HA403)',
   $q$INSERT INTO admissions (patient_id, bed_id) VALUES ({pat}, {b1})$q$, 'HA403', 'rec');
 SELECT ad_test.check('US-23', 'A lab technician cannot admit (HA403)',
@@ -170,14 +171,19 @@ SELECT ad_test.check('FR-00.2', 'The Administrator can admit',
   $q$SELECT admitted_by = {admstaff} FROM admissions WHERE patient_id = {pat}$q$);
 
 -- ---------------------------------------------------------------------------- C. discharge (criterion 2)
-SELECT ad_test.check('US-23', 'Discharge records the date and frees the bed (any physician)',
+SELECT ad_test.check('US-23', 'Discharge records the date and frees the bed for cleaning (any physician)',
   $q$UPDATE admissions SET discharged_at = '2020-01-01' WHERE id = {ad1}$q$, '00000', 'doc2',
   $q$SELECT a.discharged_at > now() - interval '1 minute' AND a.discharged_by = {doc2staff} AND NOT b.occupied
+            AND b.status = 'CLEANING'
        FROM admissions a JOIN hospital_beds b ON b.id = a.bed_id
       WHERE a.id = {ad1}$q$);
-SELECT ad_test.check('US-23', 'After discharge the bed can take another patient',
+SELECT ad_test.check('US-24', 'A bed waiting for cleaning cannot take a patient (HB008)',
   $q$UPDATE admissions SET discharged_at = now() WHERE id = {ad1};
-     INSERT INTO admissions (patient_id, bed_id) VALUES ({pat3}, {b2})$q$, '00000', 'doc',
+     INSERT INTO admissions (patient_id, bed_id) VALUES ({pat3}, {b2})$q$, 'HB008', 'doc');
+SELECT ad_test.check('US-23', 'After discharge and cleaning the bed can take another patient',
+  $q$UPDATE admissions SET discharged_at = now() WHERE id = {ad1};
+     UPDATE hospital_beds SET status = 'AVAILABLE' WHERE id = {b2};
+     INSERT INTO admissions (patient_id, bed_id) VALUES ({pat3}, {b2})$q$, '00000', 'nurse',
   $q$SELECT (SELECT occupied FROM hospital_beds WHERE id = {b2})
             AND EXISTS (SELECT 1 FROM admissions WHERE patient_id = {pat3} AND bed_id = {b2} AND discharged_at IS NULL)$q$);
 SELECT ad_test.check('US-23', 'A discharged patient can be admitted again',
@@ -189,8 +195,9 @@ SELECT ad_test.check('US-23', 'A second discharge is refused (HB009)',
      UPDATE admissions SET discharged_at = now() WHERE id = {ad1}$q$, 'HB009');
 SELECT ad_test.check('US-23', 'An admission cannot move to another bed (HC001)',
   $q$UPDATE admissions SET bed_id = {b1} WHERE id = {ad1}$q$, 'HC001');
-SELECT ad_test.check('US-23', 'A nurse cannot discharge (HA403)',
-  $q$UPDATE admissions SET discharged_at = now() WHERE id = {ad1}$q$, 'HA403', 'nurse');
+SELECT ad_test.check('US-24', 'A nurse can discharge (V19)',
+  $q$UPDATE admissions SET discharged_at = now() WHERE id = {ad1}$q$, '00000', 'nurse',
+  $q$SELECT discharged_by = {nursestaff} FROM admissions WHERE id = {ad1}$q$);
 SELECT ad_test.check('US-23', 'A receptionist cannot discharge (HA403)',
   $q$UPDATE admissions SET discharged_at = now() WHERE id = {ad1}$q$, 'HA403', 'rec');
 SELECT ad_test.check('US-23', 'Nurse and receptionist can read admissions (view only)',
@@ -214,13 +221,13 @@ SELECT ad_test.check('US-03', 'Discharge is written to the audit log (RECORD_UPD
 -- ---------------------------------------------------------------------------- E. deletion and bed safety
 SELECT ad_test.check('NFR', 'Admissions cannot be deleted directly by the backend role (42501)',
   $q$DELETE FROM admissions WHERE id = {ad1}$q$, '42501', 'adm');
-SELECT ad_test.check('NFR', 'Full patient deletion (with reason) removes the admission and frees the bed',
+SELECT ad_test.check('NFR', 'Full patient deletion (with reason) removes the admission and frees the bed for cleaning',
   $q$SELECT hms_set_delete_reason('V18 test: full patient deletion');
      DELETE FROM patients WHERE id = {pat2}$q$, '00000', 'adm',
   $q$SELECT NOT EXISTS (SELECT 1 FROM admissions WHERE patient_id = {pat2})
-            AND NOT (SELECT occupied FROM hospital_beds WHERE id = {b2})$q$);
-SELECT ad_test.check('US-22', 'The backend role cannot change bed occupancy directly (42501)',
-  $q$UPDATE hospital_beds SET occupied = false WHERE id = {b3}$q$, '42501', 'adm');
+            AND (SELECT NOT occupied AND status = 'CLEANING' FROM hospital_beds WHERE id = {b2})$q$);
+SELECT ad_test.check('US-24', 'Occupancy cannot be changed directly, not even by the Administrator (HB010)',
+  $q$UPDATE hospital_beds SET occupied = false WHERE id = {b2}$q$, 'HB010', 'adm');
 
 -- ---------------------------------------------------------------------------- results
 \pset tuples_only off

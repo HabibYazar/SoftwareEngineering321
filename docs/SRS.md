@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) & Product Backlog
 
-> **Status: Final iteration requirements, revision 1.3 (16 December 2026; Sprint 3 revision 1.2 of 8 December 2026; Sprint 2 baseline v1.0 of 23 November 2026).** Implementation evidence and Product Owner acceptance are reported separately.
+> **Status: Final iteration requirements, revision 1.4 (18 December 2026; revision 1.3 of 16 December 2026; Sprint 3 revision 1.2 of 8 December 2026; Sprint 2 baseline v1.0 of 23 November 2026).** Implementation evidence and Product Owner acceptance are reported separately.
 
 > Any changes to this document must be traceable. Entries must have a clear reason for existing / traceable link to the required functionality.
 
@@ -14,9 +14,9 @@
 | Course | BM321 / SENG321, Team 15 |
 | Baseline | Sprint 2, version 1.0 |
 | Baseline date | 23 November 2026 |
-| Current revision | 1.3 — 16 December 2026: Final iteration backlog added (section 2.3), with US-23 moved into the Final iteration as Could (Product Owner decision of 15 December 2026, `#173`); requirements and data requirements for US-19 to US-23 added (sections 3.6 and 3.7; V15 to V18, `#146`, `#166`, `#298`); Product Owner decisions on the Sprint 3 findings in `#234` added as Final iteration changes to US-11, US-14, US-15 and US-18 (follow-up issues `#302` to `#306`) and as known limitations (section 1.5); Sprint 2 and Sprint 3 issue statuses updated; scope, stakeholders and traceability updated for the Final iteration |
-| Previous revision | 1.2 — 8 December 2026: Sprint 3 refined backlog added (section 2.2); data requirements for US-11 to US-18 added (`#183`, `#102`, `#117`, `#124`, `#131`, `#139`; V13 in `#284`); Sprint 2 issue statuses updated; scope and constraints updated for Sprint 3; list formatting of FR-02.6, FR-07.6 and FR-08.7 corrected |
-| Earlier revision | 1.1 — 2 December 2026: data requirements for US-01, US-06 and US-08 added (`#114`, `#177`, `#196`); US-03 issue status corrected; gender values recorded (Product Owner decision, `#254`) |
+| Current revision | 1.4 — 18 December 2026: Product Owner decisions of 18 December 2026 on bed management, physician shifts and a separate Doctor role. US-24 Manage Wards, Beds and Bed Status and US-25 Physician Shifts and On-Call Duty added to the Final iteration as Could items (sections 2.3, 3.7 and 3.8; V19 and V20); US-22 and US-23 changed (four bed statuses, the Nurse admits and discharges, a discharged bed waits for cleaning); Doctor role and Administrator screen access added to US-02 (V21, merged together with backend support); scope, stakeholders, constraints and traceability updated |
+| Previous revision | 1.3 — 16 December 2026: Final iteration backlog added (section 2.3), with US-23 moved into the Final iteration as Could (Product Owner decision of 15 December 2026, `#173`); requirements and data requirements for US-19 to US-23 added (sections 3.6 and 3.7; V15 to V18, `#146`, `#166`, `#298`); Product Owner decisions on the Sprint 3 findings in `#234` added as Final iteration changes to US-11, US-14, US-15 and US-18 (follow-up issues `#302` to `#306`) and as known limitations (section 1.5); Sprint 2 and Sprint 3 issue statuses updated; scope, stakeholders and traceability updated for the Final iteration |
+| Earlier revisions | 1.2 — 8 December 2026: Sprint 3 refined backlog added (section 2.2); data requirements for US-11 to US-18 added (`#183`, `#102`, `#117`, `#124`, `#131`, `#139`; V13 in `#284`); Sprint 2 issue statuses updated; scope and constraints updated for Sprint 3; list formatting of FR-02.6, FR-07.6 and FR-08.7 corrected; 1.1 — 2 December 2026: data requirements for US-01, US-06 and US-08 added (`#114`, `#177`, `#196`); US-03 issue status corrected; gender values recorded (Product Owner decision, `#254`) |
 | Requirements owner | Hüseyin Tutak — Product Owner |
 | Architecture owner | Habib Yazar — Technical Lead |
 | QA owner | Yusuf Arda Şanlı |
@@ -28,7 +28,7 @@
 
 ### 1.1 Purpose and scope
 
-This SRS establishes the functional and quality requirements for the educational HMS Community prototype. Sprint 2 covered staff authentication, authorization, audit infrastructure, patient registration, search and update, and the clinician directory. Sprint 3 (Week 8 MVP) adds appointment management, the physician daily schedule, the outpatient examination and core electronic medical records. The Final iteration (Week 10) adds laboratory requests and results, audit log viewing, staff and working-hour administration, patient check-in and bed occupancy, and, as a Could item, inpatient admission and discharge.
+This SRS establishes the functional and quality requirements for the educational HMS Community prototype. Sprint 2 covered staff authentication, authorization, audit infrastructure, patient registration, search and update, and the clinician directory. Sprint 3 (Week 8 MVP) adds appointment management, the physician daily schedule, the outpatient examination and core electronic medical records. The Final iteration (Week 10) adds laboratory requests and results, audit log viewing, staff and working-hour administration, patient check-in and bed occupancy, and, as Could items, inpatient admission and discharge, ward and bed management and physician shifts.
 
 All demonstration data must be synthetic. The application is not approved for clinical deployment.
 
@@ -46,10 +46,11 @@ The GitHub Issue states in this document were checked on 23 November 2026 and re
 ### 1.3 Stakeholders and operating context
 
 - **Receptionists:** register, search and update patients; browse doctors; book, cancel and reschedule appointments; view bed occupancy and admissions.
-- **Administrators:** hold every permission; manage staff accounts, permissions and working hours and review the audit log.
-- **Physicians:** view their daily schedule, run examinations, keep the medical records of their patients, request laboratory tests and review the results, and admit and discharge patients.
+- **Administrators:** hold every permission; manage staff accounts, permissions, working hours and shifts, wards and beds, and review the audit log.
+- **Physicians (roles Physician and Doctor):** view their daily schedule, run examinations, keep the medical records of their patients, request laboratory tests and review the results, and admit and discharge patients.
 - **Lab technicians:** see pending laboratory requests and enter results.
-- **Nurses:** view bed occupancy and admissions.
+- **Nurses:** view bed occupancy and admissions, admit and discharge patients and change bed status.
+- **Cleaning staff:** see the beds waiting for cleaning and mark them available.
 - **Other staff:** authenticate and use functions allowed by the role-permission matrix.
 - **Product Owner:** validates requirements and acceptance criteria.
 - **QA team:** verifies requirements through reproducible tests.
@@ -71,7 +72,8 @@ The GitHub Issue states in this document were checked on 23 November 2026 and re
 - Architecture is a modular monolith with one backend deployment.
 - Hospital local time is Europe/Istanbul: working hours, appointment slots and "today" in the physician schedule use it.
 - The laboratory test catalog is a fixed list of 16 tests with general adult reference ranges for demonstration (V16). Ranges by age or sex and non-numeric results are outside the current scope.
-- Inpatient care is limited to admission and discharge (US-23). Transfers between wards or beds and admission notes are outside the current scope.
+- Inpatient care is limited to admission, discharge and bed status (US-23, US-24). Transfers of admitted patients between wards or beds and admission notes are outside the current scope.
+- A physician shift is one record from its start to its end date and time; it may cross midnight and last several days (US-25). Recurring shift patterns are outside the current scope; the weekly working hours (US-10) remain the regular pattern.
 - National ID: the API accepts any 11 digits; the checksum check in the user interface is an additional client-side check. All identities are synthetic (Product Owner decision 6 in `#234`).
 - Quality targets must not be reported as achieved without measurement evidence.
 
@@ -84,9 +86,9 @@ The GitHub Issue states in this document were checked on 23 November 2026 and re
 
 Every Sprint 2 parent story is associated with its GitHub Issue, implementation files, verification tests and relevant integration evidence in the [requirements traceability matrix](sprint-2/traceability-matrix.md).
 
-Database requirements are numbered `DR-xx.y` after the story they serve and trace to that story's data sub-issue (owner `@huseyin-tutak`); US-12, US-13 and US-15 have no data sub-issue, so their requirements trace to the migration that implements them; US-20 and US-21 trace to the laboratory data sub-issue `#146`, which covers US-19 to US-21. They are implemented by the Flyway migrations (Sprint 3: V6 to V13; Final iteration: V14 to V18) and verified by `db-tests/schema_tests.sql`, `db-tests/clinical_note_rules_tests.sql` (US-17.1), `db-tests/encounter_completion_tests.sql` (US-15), `db-tests/laboratory_tests.sql` (US-19 to US-21), `db-tests/patient_slot_ward_access_tests.sql` (DR-11.7, DR-22.2) and `db-tests/admissions_tests.sql` (US-23).
+Database requirements are numbered `DR-xx.y` after the story they serve and trace to that story's data sub-issue (owner `@huseyin-tutak`); US-12, US-13 and US-15 have no data sub-issue, so their requirements trace to the migration that implements them; US-20 and US-21 trace to the laboratory data sub-issue `#146`, which covers US-19 to US-21. They are implemented by the Flyway migrations (Sprint 3: V6 to V13; Final iteration: V14 to V21) and verified by `db-tests/schema_tests.sql`, `db-tests/clinical_note_rules_tests.sql` (US-17.1), `db-tests/encounter_completion_tests.sql` (US-15), `db-tests/laboratory_tests.sql` (US-19 to US-21), `db-tests/patient_slot_ward_access_tests.sql` (DR-11.7, DR-22.2), `db-tests/admissions_tests.sql` (US-23), `db-tests/bed_management_tests.sql` (US-24), `db-tests/shift_tests.sql` (US-25) and, with V21, `db-tests/doctor_role_tests.sql` (DR-02.1).
 
-Requirements added by the Product Owner decisions on the Sprint 3 findings are listed under "Final Iteration Changes" in the story they change and trace to `#234` and to their follow-up issues (section 2.3).
+Requirements added by the Product Owner decisions on the Sprint 3 findings are listed under "Final Iteration Changes" in the story they change and trace to `#234` and to their follow-up issues (section 2.3). Requirements added by the Product Owner decisions of 18 December 2026 trace to `#313`, `#318`, `#323` and `#324` (section 2.3).
 
 ## 2. Refined Product Backlog
 
@@ -128,7 +130,7 @@ The Sprint 3 scope contains nine parent user stories totaling **35 Story Points*
 
 ### 2.3 Final Iteration (Week 10)
 
-The Final iteration contains nine parent user stories totaling **43 Story Points**: 12 Must-priority points, 11 Should-priority points and 20 Could-priority points. [Product Backlog V3](sprint-1/backlog.md) planned eight stories (35 points) and listed US-23 as Won't (this term); the Product Owner moved US-23 into the Final iteration as a Could item on 15 December 2026 (`#173`). Must items are delivered first; Should and Could items depend on the remaining capacity. Technical sub-issues do not add separate Story Points.
+The Final iteration contains eleven parent user stories totaling **53 Story Points**: 12 Must-priority points, 11 Should-priority points and 30 Could-priority points. [Product Backlog V3](sprint-1/backlog.md) planned eight stories (35 points) and listed US-23 as Won't (this term); the Product Owner moved US-23 into the Final iteration as a Could item on 15 December 2026 (`#173`) and added US-24 and US-25 as Could items on 18 December 2026. Must items are delivered first; Should and Could items depend on the remaining capacity. Technical sub-issues do not add separate Story Points.
 
 | Story | Parent Issue | Epic | Priority | SP | Issue status | Implementation evidence |
 |---|---|---|---|---:|---|---|
@@ -140,9 +142,11 @@ The Final iteration contains nine parent user stories totaling **43 Story Points
 | US-10 Define Doctor Working Hours | [#192](https://github.com/HabibYazar/SoftwareEngineering321/issues/192) | EP-03 | Could | 5 | Open | Data `#194` closed; administrator write access and the overlap rule in V14 (`#292`); backend `#195`, frontend `#198` and QA `#199` open |
 | US-16 Patient Check-in | [#111](https://github.com/HabibYazar/SoftwareEngineering321/issues/111) | EP-04 | Could | 2 | Open | Backend `#112`, frontend `#113` and QA `#115` open |
 | US-22 View Bed Occupancy | [#164](https://github.com/HabibYazar/SoftwareEngineering321/issues/164) | EP-07 | Could | 5 | Open | Wards and beds in V15 (`#292`); role access in V17 (`#307`); data `#166` closed; backend `#168`, frontend `#170` and QA `#171` open |
-| US-23 Admit and Discharge Patient | [#173](https://github.com/HabibYazar/SoftwareEngineering321/issues/173) | EP-07 | Could | 8 | Open | Data model V18 (`#307`); data `#298`, backend `#299`, frontend `#300` and QA `#301` open |
+| US-23 Admit and Discharge Patient | [#173](https://github.com/HabibYazar/SoftwareEngineering321/issues/173) | EP-07 | Could | 8 | Open | Data model V18 (`#307`); data `#298`, backend `#299`, frontend `#300` and QA `#301` open; Nurse access and bed cleaning in V19 |
+| US-24 Manage Wards, Beds and Bed Status | `#313` | EP-07 | Could | 5 | Open | Data model V19 with `db-tests/bed_management_tests.sql`; data `#314`, backend `#315`, frontend `#316` and QA `#317` open |
+| US-25 Physician Shifts and On-Call Duty | `#318` | EP-03 | Could | 5 | Open | Data model V20 with `db-tests/shift_tests.sql`; data `#319`, backend `#320`, frontend `#321` and QA `#322` open |
 
-**Follow-ups from Sprint 3 acceptance (`#234`):** The Product Owner decisions of 15 December 2026 change accepted Sprint 3 stories. Each follow-up has its own Final issue; the estimates (8 points: 4 Must, 4 Should) are used for sprint planning and are not counted again as Story Points of the parent stories. The planned Final load is therefore 51 points.
+**Follow-ups from Sprint 3 acceptance (`#234`):** The Product Owner decisions of 15 December 2026 change accepted Sprint 3 stories. Each follow-up has its own Final issue; the estimates (8 points: 4 Must, 4 Should) are used for sprint planning and are not counted again as Story Points of the parent stories. The planned Final load was therefore 51 points; with US-24, US-25 and the changes of 18 December 2026 below it is 65 points.
 
 | Follow-up | Issue | Parent stories | Areas | Priority | Estimate | Requirements |
 |---|---|---|---|---|---:|---|
@@ -152,7 +156,16 @@ The Final iteration contains nine parent user stories totaling **43 Story Points
 | No start on a future day; history shows the appointment time (decision 3) | [#304](https://github.com/HabibYazar/SoftwareEngineering321/issues/304) | US-15, US-18 | Backend, frontend | Should | 2 | FR-15.10, FR-18.10 |
 | Appointment screens for the Administrator (QA note on `#190`) | [#306](https://github.com/HabibYazar/SoftwareEngineering321/issues/306) | US-11, US-12, US-13 | Frontend | Should | 1 | FR-11.9 |
 
+**Changes of 18 December 2026 (Product Owner decisions):** The team asked for complete bed control for the Administrator, multi-day physician shifts, a visible Doctor role and Administrator access to every screen. US-24 and US-25 above cover beds and shifts. The other changes are estimated like the `#234` follow-ups (4 points: 2 Must, 2 Should).
+
+| Change | Issue | Parent stories | Areas | Priority | Estimate | Requirements |
+|---|---|---|---|---|---:|---|
+| Doctor as a separate role with the same permissions as Physician | `#323` | US-02, US-05 | Data, backend, frontend | Must | 2 | FR-02.1, DR-02.1 |
+| Every screen and action for the Administrator, including clinical records, prescriptions and laboratory results | `#324` | US-02 | Frontend | Should | 2 | FR-02.10 |
+
 **Status on 16 December 2026:** The data models for the laboratory stories (V16, `#297`), the patient slot rule and ward access (V17, `#307`) and admissions (V18, `#307`) are merged into `develop` with their database acceptance tests. The data part of `#305` is therefore in place. No Final story has been implemented end to end yet.
+
+**Status on 18 December 2026:** V19 (US-24) and V20 (US-25) are proposed with their database acceptance tests. V21 (Doctor role) is ready but is merged only together with backend support, because the backend maps every role row of the database to its own role list.
 
 ---
 
@@ -223,7 +236,7 @@ The Final iteration contains nine parent user stories totaling **43 Story Points
 
 **Functional Requirements:**
 
-- **FR-02.1 (Supported Roles):** The frontend shall recognize seven roles: Administrator, Receptionist, Physician, Nurse, Patient Care Assistant, Lab Technician and Cleaning Staff.
+- **FR-02.1 (Supported Roles):** The frontend shall recognize eight roles: Administrator, Receptionist, Physician, Doctor, Nurse, Patient Care Assistant, Lab Technician and Cleaning Staff. Doctor was added by Product Owner decision of 18 December 2026 (DR-02.1).
 - **FR-02.2 (Permission Matrix):** The frontend shall determine access permissions using the Product Owner-approved role-permission matrix. Any unspecified permission shall be denied by default.
 - **FR-02.3 (Menu Visibility):** The frontend shall hide navigation items and workflow actions that are not authorized for the signed-in user's role.
 - **FR-02.4 (Protected Routes):** The frontend shall prevent unauthorized access through direct URLs, browser history navigation and page refresh.
@@ -235,9 +248,14 @@ The Final iteration contains nine parent user stories totaling **43 Story Points
 
 **Requirement Change Reference:** V12 permission migration, PR #278 and frontend PR #282.
 
-**Verification Method:** Test all seven roles, menu visibility, direct URL access, refresh, browser navigation, session expiration and HTTP 401/403 responses.
+**Verification Method:** Test every role, menu visibility, direct URL access, refresh, browser navigation, session expiration and HTTP 401/403 responses.
 
-**Integration status:** The backend enforces database-backed permissions using Spring Security. Role-aware frontend routing is implemented. Full seven-role negative authorization testing and Product Owner acceptance remain separate checkpoints.
+**Integration status:** The backend enforces database-backed permissions using Spring Security. Role-aware frontend routing is implemented. Full role-by-role negative authorization testing and Product Owner acceptance remain separate checkpoints.
+
+##### Final Iteration Changes (Product Owner decisions of 18 December 2026)
+
+- **FR-02.10 (Administrator Access):** The Administrator holds every permission, so the frontend shall offer the Administrator every screen and action, including clinical records, prescriptions and medication history, laboratory results, admissions, bed management and shifts (`#324`).
+* **DR-02.1 (Doctor Role):** A Doctor role (code `Doctor`, Turkish name "Doktor") shall exist next to Physician. Both roles belong to the physician category: they can be assigned to departments, appear in the doctor directory, be booked, run examinations and hold shifts. The Doctor role starts with exactly the permissions of Physician; the Administrator can change the permissions of the two roles separately (US-05). Implemented by V21, which is merged only together with backend and OpenAPI support for the new role (`#323`).
 
 ---
 
@@ -377,7 +395,7 @@ The Final iteration contains nine parent user stories totaling **43 Story Points
 * **DR-11.2 (No Double Booking):** A physician shall not have two non-cancelled appointments with the same start time. Booking or moving an appointment into a taken slot shall be rejected (409 `SLOT_UNAVAILABLE`), also when two requests arrive at the same time.
 * **DR-11.3 (Bookable Physician):** Only a physician assigned to an active department whose account is not deactivated can be booked (`HB002`).
 * **DR-11.4 (Future Time):** An appointment shall start in the future (`HB003`).
-* **DR-11.5 (Working Hours):** The whole slot shall fall within one of the physician's working-hour periods for that weekday in hospital time (`HB004`). Working hours are stored per ISO weekday in quarter-hour steps; in Sprint 3 they come from seed data, and managing them is US-10 (Final). From V14 the Administrator (`DEPARTMENT_MANAGE`) can change them, and a physician's periods on the same weekday cannot overlap (`HB006`).
+* **DR-11.5 (Working Hours):** The whole slot shall fall within one of the physician's working-hour periods for that weekday in hospital time (`HB004`). Working hours are stored per ISO weekday in quarter-hour steps; in Sprint 3 they come from seed data, and managing them is US-10 (Final). From V14 the Administrator (`DEPARTMENT_MANAGE`) can change them, and a physician's periods on the same weekday cannot overlap (`HB006`). From V20 a slot is also bookable when it lies completely inside one of the physician's shifts (DR-25.3).
 * **DR-11.6 (Creation):** A new appointment shall have the status `SCHEDULED`. Only roles holding `APPOINTMENT_CREATE` (Receptionist and Administrator) may create one (`HA403`). Creation shall be audited (US-03).
 
 ##### Final Iteration Changes (`#234` — Product Owner decisions of 15 December 2026)
@@ -640,18 +658,18 @@ The Final iteration contains nine parent user stories totaling **43 Story Points
 
 ##### Frontend Requirements (`#170` — Owner: `@ardaservetusta-lang`)
 
-- **FR-22.1 (Beds by Ward):** The frontend shall list beds by ward with their status (Available or Occupied).
-- **FR-22.2 (Ward Counts):** The frontend shall show the number of available and occupied beds for each ward.
-- **FR-22.3 (Read-Only View):** The occupancy screen shall be read-only. Bed status changes only through admission and discharge (US-23).
+- **FR-22.1 (Beds by Ward):** The frontend shall list beds by ward with their status: Available, Occupied, Cleaning or Out of Service (from V19, DR-24.2). The reason of an out-of-service bed shall be shown.
+- **FR-22.2 (Ward Counts):** The frontend shall show the number of beds in each status for each ward.
+- **FR-22.3 (Status Actions):** The occupancy screen shall offer bed status actions only to roles allowed to change bed status (US-24); for other roles it is read-only. A bed becomes or stops being occupied only through admission and discharge (US-23).
 - **FR-22.4 (Access Restrictions):** The frontend shall show the screen only to roles holding `WARD_OCCUPANCY_VIEW`.
 - **FR-22.5 (Feedback):** The frontend shall display loading, empty and error states and shall not rely on color alone to show bed status.
 
 **Verification Method:** Test beds listed by ward, available and occupied counts, a ward without beds, access for Administrator, Physician, Nurse and Receptionist, and rejection of other roles.
 
 ##### Dependent Data Requirements (`#166` — Owner: `@huseyin-tutak`)
-* **DR-22.1 (Wards and Beds):** A ward shall have a unique name of 1 to 120 characters and an in-use flag. A bed shall belong to one ward, have a label of 1 to 40 characters that is unique within its ward, and an occupied flag (V15).
+* **DR-22.1 (Wards and Beds):** A ward shall have a unique name of 1 to 120 characters and an in-use flag. A bed shall belong to one ward, have a label of 1 to 40 characters that is unique within its ward, and an occupied flag (V15). From V19 a bed also has a status (DR-24.2).
 * **DR-22.2 (Access):** Viewing wards and bed occupancy requires `WARD_OCCUPANCY_VIEW`, held by Administrator, Physician, Nurse and Receptionist (Product Owner decision of 15 December 2026, V17). Other roles shall be rejected (403).
-* **DR-22.3 (Occupancy Source):** The application shall not change the occupied flag directly. From V18 it follows the open admissions (DR-23.4).
+* **DR-22.3 (Occupancy Source):** The application shall not change the occupied flag directly (`HB010` from V19). From V18 it follows the open admissions (DR-23.4); from V19 it always equals the status Occupied (DR-24.2).
 * **DR-22.4 (Demonstration Data):** Wards and beds for demonstrations come from synthetic local seed data; migrations contain no ward or bed rows.
 
 #### US-23: Admit and Discharge Patient (`#173`)
@@ -660,22 +678,70 @@ Moved from Won't (this term) into the Final iteration as a Could item by Product
 
 ##### Frontend Requirements (`#300` — Owner: `@ardaservetusta-lang`)
 
-- **FR-23.1 (Admission):** The frontend shall let a Physician or Administrator admit a registered patient to an available bed.
-- **FR-23.2 (Available Beds):** The frontend shall offer only beds that are not occupied, in wards that are in use.
-- **FR-23.3 (Discharge):** The frontend shall let a Physician or Administrator discharge an admitted patient after confirmation and shall show the discharge date.
-- **FR-23.4 (Read-Only Access):** The frontend shall show admissions to Nurse and Receptionist without admit or discharge actions.
-- **FR-23.5 (Occupancy Refresh):** After an admission or discharge, the frontend shall show the new bed status (US-22).
+- **FR-23.1 (Admission):** The frontend shall let a Physician, Nurse or Administrator admit a registered patient to an available bed (Nurse: Product Owner decision of 18 December 2026).
+- **FR-23.2 (Available Beds):** The frontend shall offer only beds with the status Available, in wards that are in use.
+- **FR-23.3 (Discharge):** The frontend shall let a Physician, Nurse or Administrator discharge an admitted patient after confirmation and shall show the discharge date.
+- **FR-23.4 (Read-Only Access):** The frontend shall show admissions to the Receptionist without admit or discharge actions.
+- **FR-23.5 (Occupancy Refresh):** After an admission or discharge, the frontend shall show the new bed status (US-22); after a discharge the bed shows Cleaning.
 - **FR-23.6 (Error Handling):** The frontend shall show appropriate messages when the bed has just been taken, the patient is already admitted or the admission has already been closed, without reporting false success.
 
-**Verification Method:** Test admission to an available bed, occupied beds and beds in wards not in use, a patient who is already admitted, discharge and the freed bed, repeated discharge, audit entries, and access for each role.
+**Verification Method:** Test admission to an available bed, occupied beds and beds in wards not in use, a patient who is already admitted, discharge and the bed left for cleaning, repeated discharge, audit entries, and access for each role.
 
 ##### Dependent Data Requirements (`#298`, V18 — Owner: `@huseyin-tutak`)
 * **DR-23.1 (Admission Record):** An admission shall link one registered patient to one bed (both required, `HV001`) and record the admission time and the admitting staff member. A discharge records the discharge time and the discharging staff member; the discharge time cannot be before the admission time. Times and staff members are taken from the signed-in account, not from client values.
-* **DR-23.2 (Available Bed):** A patient can be admitted only to a bed that is not occupied and whose ward is in use (409 `BED_NOT_AVAILABLE`, `HB008`). A bed shall have at most one open admission, also when two requests arrive at the same time.
+* **DR-23.2 (Available Bed):** A patient can be admitted only to a bed whose status is Available (from V19; not occupied in V18) and whose ward is in use (409 `BED_NOT_AVAILABLE`, `HB008`). A bed shall have at most one open admission, also when two requests arrive at the same time.
 * **DR-23.3 (One Open Admission):** A patient shall have at most one open admission (409 `ADMISSION_STATE_CONFLICT`, `HB009`). A discharged admission cannot change or be discharged again (`HB009`). The patient, bed and admission time of an admission cannot change (`HC001`).
-* **DR-23.4 (Bed Occupancy):** Admission shall mark the bed occupied and discharge shall mark it available in the same transaction, so US-22 shows the current state. Deleting a patient with an open admission frees the bed.
-* **DR-23.5 (Permissions):** Admitting and discharging require `ADMISSION_MANAGE` (Physician and Administrator). Viewing admissions requires `ADMISSION_VIEW` (Physician, Nurse, Receptionist and Administrator). Other roles shall be rejected (`HA403`). Product Owner decision of 15 December 2026.
+* **DR-23.4 (Bed Occupancy):** Admission shall mark the bed Occupied and discharge shall free it in the same transaction, so US-22 shows the current state. From V19 a freed bed gets the status Cleaning and can take the next patient after it is marked Available (DR-24.4). Deleting a patient with an open admission also leaves the bed for cleaning.
+* **DR-23.5 (Permissions):** Admitting and discharging require `ADMISSION_MANAGE` (Physician, Nurse and Administrator; Nurse from V19, Product Owner decision of 18 December 2026). Viewing admissions requires `ADMISSION_VIEW` (Physician, Nurse, Receptionist and Administrator). Other roles shall be rejected (`HA403`). Product Owner decision of 15 December 2026.
 * **DR-23.6 (Deletion and Audit):** Admissions are deleted only together with their patient, by an administrator, with a recorded reason (US-03). Admission and discharge shall be audited with the changed field names and the patient identifier only (DR-17.1.6).
+
+
+#### US-24: Manage Wards, Beds and Bed Status (`#313`)
+
+Added to the Final iteration as a Could item by Product Owner decision of 18 December 2026. Depends on US-22 and changes US-23.
+
+**User Story:** As an administrator or nurse, I want to manage wards, beds and bed status so that the occupancy screen shows which beds can take a patient.
+
+##### Frontend Requirements (`#316` — Owner: `@ardaservetusta-lang`)
+
+- **FR-24.1 (Ward and Bed Administration):** The frontend shall let the Administrator add, rename, close and reopen wards, and add, rename, move and remove beds.
+- **FR-24.2 (Bed Status):** The frontend shall let the Administrator and the Nurse set a bed to Available, Cleaning or Out of Service. Out of Service requires a reason.
+- **FR-24.3 (Cleaning Worklist):** The frontend shall show Cleaning Staff the beds waiting for cleaning and let them mark a cleaned bed Available.
+- **FR-24.4 (Feedback):** The frontend shall show clear messages when a bed with a patient cannot be changed, moved or removed, when a ward with patients cannot be closed and when the reason is missing.
+
+**Verification Method:** Test each action for Administrator, Nurse, Cleaning Staff and a role without access; the reason rule; beds with and without a patient; the full cycle of admission, discharge, cleaning and next admission; and the audit entries.
+
+##### Dependent Data Requirements (`#314`, V19 — Owner: `@huseyin-tutak`)
+* **DR-24.1 (Wards and Beds):** Adding, renaming and closing wards and adding, renaming, moving and removing beds require `WARD_MANAGE` (Administrator). A new bed starts Available or Out of Service. A bed with an admitted patient cannot move to another ward or be removed, and a ward with an admitted patient cannot be closed (409 `BED_STATUS_CONFLICT`, `HB010`).
+* **DR-24.2 (Bed Status):** A bed has one of four statuses: Available, Occupied, Cleaning or Out of Service. Occupied is set only by admission and ended only by discharge (DR-23.4); no role can set or end it by hand (`HB010`). The time and the staff member of the last status change are recorded.
+* **DR-24.3 (Out-of-Service Reason):** Out of Service requires a reason of up to 500 characters (`HV001`). When the bed leaves Out of Service the reason is cleared; the audit log keeps it.
+* **DR-24.4 (Status Permissions):** Changing bed status requires `BED_STATUS_MANAGE` (Administrator and Nurse). Marking a bed in Cleaning as Available is also allowed with `BED_CLEANING_COMPLETE` (Administrator and Cleaning Staff); Cleaning Staff can make no other change (`HA403`).
+* **DR-24.5 (Earlier Data):** A bed marked occupied without an open admission (data from before V18) can be corrected by the Administrator or the Nurse.
+* **DR-24.6 (Audit):** Changes to wards and beds shall be audited (US-03), with the status before and after and the reason.
+
+### 3.8 Epic EP-03: Physician Shifts — Final
+
+#### US-25: Physician Shifts and On-Call Duty (`#318`)
+
+Added to the Final iteration as a Could item by Product Owner decision of 18 December 2026. Complements US-10.
+
+**User Story:** As an administrator, I want to record physician shifts and on-call duties as continuous periods so that duty over several days needs no entry per day and appointments follow it.
+
+##### Frontend Requirements (`#321` — Owner: `@ardaservetusta-lang`)
+
+- **FR-25.1 (Shift Entry):** The frontend shall let the Administrator enter a shift with the physician, the shift type (On-call, Day or Night), the start date and time, and either the end date and time or a duration in hours. No entry per weekday is needed.
+- **FR-25.2 (Shift List):** The frontend shall list a physician's shifts with start, end and duration, including shifts that cross midnight or last several days.
+- **FR-25.3 (Feedback):** The frontend shall show clear messages when the end is not after the start and when the shift overlaps another shift of the same physician.
+- **FR-25.4 (Free Slots):** Appointment booking shall offer free slots within the weekly working hours and within shifts.
+
+**Verification Method:** Test a night shift across midnight, a 48-hour and a 72-hour duty as one record, an end before the start, overlapping and back-to-back shifts, bookings inside and outside a shift, access for each role and the audit entries.
+
+##### Dependent Data Requirements (`#319`, V20 — Owner: `@huseyin-tutak`)
+* **DR-25.1 (Shift Record):** A shift is one record with the physician, the type (`ON_CALL`, `DAY` or `NIGHT`), the start and end date and time in quarter-hour steps and an optional note of up to 500 characters. It may cross midnight and last several days, with no upper limit. The database computes the duration in hours.
+* **DR-25.2 (Validation):** The end shall be after the start (`HV001`, `END_BEFORE_START`). Shifts of the same physician shall not overlap, also when two requests arrive at the same time (400 `SHIFT_OVERLAP`, `HB011`); back-to-back shifts are allowed. Only physician staff can have shifts (`HB012`).
+* **DR-25.3 (Appointments and Availability):** An appointment slot is bookable when it lies completely inside the weekly working hours (DR-11.5) or completely inside one shift; otherwise `HB004`. The database function `physician_available_periods(physician, from, to)` returns the merged available periods of a time window for the free-slot list.
+* **DR-25.4 (Permissions and Audit):** Managing shifts requires `DEPARTMENT_MANAGE` (Administrator), like working hours. Changes shall be audited (US-03).
+* **DR-25.5 (Weekly Pattern):** The weekly working hours (US-10) remain the regular pattern. Shifts are managed separately and do not change them.
 
 
 ## 4. Non-Functional Requirements (NFRs) & Quality Measures
