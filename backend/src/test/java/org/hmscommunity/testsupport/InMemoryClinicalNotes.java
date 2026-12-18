@@ -33,6 +33,11 @@ public class InMemoryClinicalNotes implements ClinicalNoteRepository, Icd10Catal
         return saved;
     }
 
+    /** #302: tanısı boş olmayan kayıtlı not var mı. */
+    public boolean hasSavedDiagnosis(UUID encounterId) {
+        return find(encounterId).map(note -> note.diagnosis() != null && !note.diagnosis().isBlank()).orElse(false);
+    }
+
     @Override
     public List<Icd10Code> active() {
         return CODES;
