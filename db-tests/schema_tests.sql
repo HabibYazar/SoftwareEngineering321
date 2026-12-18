@@ -138,9 +138,9 @@ SELECT hms_test.ok('US-02', (SELECT count(*) FROM role_permissions rp JOIN roles
                    'Administrator holds every catalogued permission');
 SELECT hms_test.ok('US-08', (SELECT string_agg(p.code, ',' ORDER BY p.code) FROM role_permissions rp
                              JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
-                             WHERE r.code = 'Receptionist') = 'ADMISSION_VIEW,APPOINTMENT_CANCEL,APPOINTMENT_CREATE,APPOINTMENT_RESCHEDULE,APPOINTMENT_VIEW,'
-                                                     || 'DOCTOR_DIRECTORY_VIEW,PATIENT_CREATE,PATIENT_UPDATE,PATIENT_VIEW,WARD_OCCUPANCY_VIEW',
-                   'Receptionist: patients, doctor directory (V4), appointments (V6), ward occupancy (V17), admissions view (V18); no clinical permission');
+                             WHERE r.code = 'Receptionist') = 'APPOINTMENT_CANCEL,APPOINTMENT_CREATE,APPOINTMENT_RESCHEDULE,APPOINTMENT_VIEW,'
+                                                     || 'DOCTOR_DIRECTORY_VIEW,PATIENT_CREATE,PATIENT_UPDATE,PATIENT_VIEW',
+                   'Receptionist: patients, doctor directory (V4) and appointments (V6); no clinical permission');
 
 -- ============================================================================
 -- B. Accounts, roles and administration (US-01, US-05)

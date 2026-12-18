@@ -194,15 +194,7 @@ class PostgresStaffAccountApiTest extends PostgresIntegrationTest {
             JsonNode matrix = parse(perform(get("/api/v1/role-permissions")).andExpect(status().isOk()).andReturn()
                 .getResponse().getContentAsString(StandardCharsets.UTF_8));
             assertThat(matrix.get("permissions").size()).isGreaterThanOrEqualTo(19);
-            // V17 (#166) ve V18 (#173) hemşireye WARD_OCCUPANCY_VIEW ve ADMISSION_VIEW de verir. Burada yalnızca
-            // verilen yetkinin yeniden dağıtım gerekmeden hemşirenin listesinde göründüğü denetlenir.
-            JsonNode nurseGrants = null;
-            for (JsonNode row : matrix.get("roles")) {
-                if ("Nurse".equals(row.get("role").asText())) {
-                    nurseGrants = row.get("permissions");
-                }
-            }
-            assertThat(JSON.convertValue(nurseGrants, String[].class)).contains("DOCTOR_DIRECTORY_VIEW");
+            assertThat(matrix.get("roles").toString()).contains("\"role\":\"Nurse\",\"permissions\":[\"DOCTOR_DIRECTORY_VIEW\"]");
         } finally {
             perform(delete("/api/v1/role-permissions/Nurse/DOCTOR_DIRECTORY_VIEW")).andExpect(status().isNoContent());
         }

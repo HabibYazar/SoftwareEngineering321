@@ -29,17 +29,15 @@ import org.hmscommunity.security.authorization.Permission;
  */
 public class InMemoryStaffSessionStore implements StaffSessionStore {
 
-    /** V1/V3/V4/V6/V7/V8 ve V17 (yatak doluluk ekranı, #166) migration'larındaki başlangıç rol–izin matrisi. */
+    /** V1/V3/V4/V6/V7/V8 migration'larındaki başlangıç rol–izin matrisi. */
     public static final Map<StaffRole, Set<Permission>> INITIAL_DATABASE_MATRIX = Map.of(
         StaffRole.ADMINISTRATOR, EnumSet.allOf(Permission.class),
         StaffRole.RECEPTIONIST, EnumSet.of(Permission.PATIENT_CREATE, Permission.PATIENT_VIEW,
             Permission.PATIENT_UPDATE, Permission.DOCTOR_DIRECTORY_VIEW, Permission.APPOINTMENT_CREATE,
-            Permission.APPOINTMENT_VIEW, Permission.APPOINTMENT_CANCEL, Permission.APPOINTMENT_RESCHEDULE,
-            Permission.WARD_OCCUPANCY_VIEW),
+            Permission.APPOINTMENT_VIEW, Permission.APPOINTMENT_CANCEL, Permission.APPOINTMENT_RESCHEDULE),
         StaffRole.PHYSICIAN, EnumSet.of(Permission.PATIENT_VIEW, Permission.APPOINTMENT_VIEW_OWN,
             Permission.ENCOUNTER_MANAGE, Permission.CLINICAL_RECORD_VIEW, Permission.CLINICAL_RECORD_EDIT,
-            Permission.CLINICAL_NOTE_EDIT, Permission.WARD_OCCUPANCY_VIEW),
-        StaffRole.NURSE, EnumSet.of(Permission.WARD_OCCUPANCY_VIEW));
+            Permission.CLINICAL_NOTE_EDIT));
 
     /** {@code auth_login_failure} çağrısı: eşleşen hesap ve neden. */
     public record FailedLogin(StaffAccount matchedAccount, LoginFailureReason reason) {

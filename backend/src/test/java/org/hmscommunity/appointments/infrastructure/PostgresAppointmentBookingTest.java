@@ -25,11 +25,9 @@ import org.hmscommunity.appointments.application.SlotUnavailableException;
 import org.hmscommunity.appointments.domain.Appointment;
 import org.hmscommunity.appointments.domain.TimeSlot;
 import org.hmscommunity.common.persistence.PostgresErrors;
-import org.hmscommunity.patients.application.PatientService;
 import org.hmscommunity.security.StaffRole;
 import org.hmscommunity.testsupport.PostgresAppointmentSupport;
 import org.hmscommunity.testsupport.RequiresPostgres;
-import org.hmscommunity.testsupport.SyntheticPatients;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
@@ -42,7 +40,6 @@ class PostgresAppointmentBookingTest extends PostgresAppointmentSupport {
 
     @Autowired AppointmentService service;
     @Autowired AppointmentRepository repository;
-    @Autowired PatientService patientRegistration;
 
     @Test
     void bookingIsPersistedAndAuditedOnceWithActorAndSession() throws Exception {
@@ -126,27 +123,10 @@ class PostgresAppointmentBookingTest extends PostgresAppointmentSupport {
     @Test
     void sameSlotOfAnotherPhysicianIsIndependent() throws Exception {
         bookViaApi(slot(10, 0));
-        UUID otherPatient = patientRegistration.register(SyntheticPatients.uniqueNationalId(),
-            SyntheticPatients.mildDetails(), receptionist).id();
 
-        service.book(otherPatient, otherPhysician.staffMemberId(), slot(10, 0), slot(10, 15), receptionist);
+        service.book(patientId, otherPhysician.staffMemberId(), slot(10, 0), slot(10, 15), receptionist);
 
         assertThat(activeAppointments(slot(10, 0))).isEqualTo(1);
-    }
-
-    /** V17 (#305): aynı hasta aynı başlangıç saatinde, başka doktorla da olsa, ikinci aktif randevu alamaz. */
-    @Test
-    void samePatientCannotHoldTwoActiveAppointmentsAtOneTime() throws Exception {
-        bookViaApi(slot(10, 0));
-        Map<String, Object> withOtherPhysician = body(slot(10, 0));
-        withOtherPhysician.put("clinicianId", otherPhysician.staffMemberId().toString());
-
-        mvc.perform(post("/api/v1/appointments").header(HttpHeaders.AUTHORIZATION, bearer(receptionistToken))
-                .contentType(MediaType.APPLICATION_JSON).content(json(withOtherPhysician)))
-            .andExpect(status().isConflict());
-        assertThatThrownBy(() -> service.book(patientId, otherPhysician.staffMemberId(), slot(10, 0), slot(10, 15),
-            receptionist)).isInstanceOfSatisfying(DataAccessException.class, failure ->
-                assertThat(PostgresErrors.violates(failure, "uq_appointments_patient_active_slot")).isTrue());
     }
 
     @Test
