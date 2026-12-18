@@ -61,15 +61,16 @@ test('only patient viewing roles can open a profile URL and only management role
   }
 })
 
-test('Physician sidebar and dashboard expose patient search and daily schedule as their only workflows', async () => {
+test('Physician sidebar and dashboard expose the schedule, patient search and approved ward workflows', async () => {
   const { Sidebar } = await vite.ssrLoadModule('/src/components/Sidebar.tsx')
   const { WorkspacePage } = await vite.ssrLoadModule('/src/pages/WorkspacePage.tsx')
   const role = 'Physician'
   const sidebar = renderToStaticMarkup(createElement(Sidebar, { role, route: patientViewPath(patient.id), busy: false, onSignOut() {} }))
   const dashboard = renderToStaticMarkup(createElement(WorkspacePage, { role }))
   const hrefs = markup => Array.from(markup.matchAll(/href="#([^"]+)"/g), match => match[1])
-  assert.deepEqual(hrefs(sidebar), ['/home/Physician', '/home/Physician', patientSearchPath, '/schedule/today', '/foundation'])
-  assert.deepEqual(hrefs(dashboard), [patientSearchPath, '/schedule/today'])
+  const workflows = [patientSearchPath, '/schedule/today', '/wards/occupancy', '/wards/admissions']
+  assert.deepEqual(hrefs(sidebar), ['/home/Physician', '/home/Physician', ...workflows, '/foundation'])
+  assert.deepEqual(hrefs(dashboard), workflows)
   assert.match(sidebar, /href="#\/patients\/search" aria-current="location"/)
 })
 
@@ -137,13 +138,14 @@ test('profile application service protects writes by current role and preserves 
 })
 
 test('development profile wiring permits a Physician to read the shared demo store and rejects writes', async t => {
-  const key = 'VITE_PATIENT_PROFILE_MOCK'
-  const original = process.env[key]
-  t.after(() => {
-    if (original === undefined) delete process.env[key]
-    else process.env[key] = original
-  })
-  process.env[key] = 'true'
+  for (const key of ['VITE_PATIENT_PROFILE_MOCK', 'VITE_AUTH_MOCK']) {
+    const original = process.env[key]
+    t.after(() => {
+      if (original === undefined) delete process.env[key]
+      else process.env[key] = original
+    })
+    process.env[key] = 'true'
+  }
   const demoVite = await createServer(viteConfig)
   t.after(() => demoVite.close())
   const { createPatientProfileService, patientProfileMockEnabled } = await demoVite.ssrLoadModule('/src/patients/profile/service.ts')

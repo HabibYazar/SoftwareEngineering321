@@ -44,3 +44,8 @@ export function filterDemoStaff(staff: DemoStaff[], search: string, role: Role |
   return staff.filter(person => (!role || role === person.role)
     && (person.displayName.toLowerCase().includes(term) || person.username.toLowerCase().includes(term)))
 }
+export function isOwnStaffAccount(username: string | null, accountUsername: string) {
+  return username !== null && username.trim().toLowerCase() === accountUsername.toLowerCase()
+}
+
+export class DemoStaffError extends Error {}

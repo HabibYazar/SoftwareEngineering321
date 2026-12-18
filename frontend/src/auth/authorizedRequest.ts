@@ -13,6 +13,7 @@ export function createAuthorizedRequest(session: AuthSession, permission: Permis
       return new Response(null, { status: 401 })
     }
     if (!hasPermission(active.role, permission)) return new Response(null, { status: 403 })
+    if (session.synthetic) return new Response(null, { status: 403 })
 
     const headers = new Headers(init?.headers)
     const authorization = 'Bearer ' + active.accessToken

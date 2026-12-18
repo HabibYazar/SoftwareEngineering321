@@ -1,9 +1,12 @@
-import { chronological, hospitalDate, type ScheduleItem, type Slot } from '../appointments/model.ts'
+import { chronological, hospitalDate, isFutureAppointmentDay, type ScheduleItem, type Slot } from '../appointments/model.ts'
+import { createDemoAdmissions } from '../admissions/demoAdmissions.ts'
+import { hasPermission, type Permission } from '../auth/permissions.ts'
 import type { Role } from '../auth/types.ts'
-import { compareMedications, compareReports, emptyHistory, type ClinicalNote, type History, type Medication, type Report } from '../clinicalRecords/model.ts'
+import { compareMedications, compareReports, emptyHistory, hasSavedDiagnosis, type ClinicalNote, type History, type Medication, type Report } from '../clinicalRecords/model.ts'
 import { validateHistory, validateMedication, validateNote, validateReport } from '../clinicalRecords/validation.ts'
 import { WorkflowError } from './http.ts'
-import { sortedHistory, workingDays, workingHoursError, type LabOrder, type LabTest, type SprintServices, type Ward, type WorkingHours } from './model.ts'
+import { classifyLabValue, sortedHistory, workingDays, workingHoursError, type LabOrder, type SprintServices, type WorkingHours } from './model.ts'
+import { demoLabCatalog } from '../laboratory/demoLabCatalog.ts'
 import { syntheticReportFile } from './syntheticReport.ts'
 
 const patients = [{ id: 'demo-patient-1', name: 'Demo Avery Stone', nationalId: '90000000001' },
@@ -13,14 +16,6 @@ const doctors = [{ id: 'demo-physician-1', displayName: 'Dr. Demo Rowan', depart
   { id: 'demo-physician-2', displayName: 'Dr. Demo Devon', department: 'Pediatrics' }]
 const own = doctors[0]
 const diagnoses = [{ code: 'R69', title: 'Unknown and unspecified causes of morbidity' }, { code: 'R51', title: 'Headache' }]
-const tests: LabTest[] = [
-  { code: 'DEMO-HGB', name: 'Demo hemoglobin', unit: 'g/dL', min: 12, max: 16 },
-  { code: 'DEMO-GLU', name: 'Demo glucose', unit: 'mg/dL', min: 70, max: 99 },
-]
-const wards: Ward[] = [
-  { id: 'demo-ward-1', name: 'Demo North Ward', beds: [{ id: 'n1', label: 'N-01', occupied: true }, { id: 'n2', label: 'N-02', occupied: false }] },
-  { id: 'demo-ward-2', name: 'Demo South Ward', beds: [{ id: 's1', label: 'S-01', occupied: false }] },
-]
 
 function requireRecord<T>(record: T | undefined, message: string): T {
   if (record === undefined) throw new WorkflowError(message, 'not-found')
@@ -52,8 +47,8 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
   const hours = new Map<string, WorkingHours[]>(doctors.map(doctor => [doctor.id, workingDays.map(day => ({ day, start: '09:00', end: '17:00' }))]))
   const today = () => hospitalDate(now())
   const yesterday = hospitalDate(new Date(now().getTime() - 86400000))
-  const seed = (id: string, doctor: typeof own, date: string, minute: number, status: ScheduleItem['status'], encounterId?: string) => {
-    const patient = patients[0]
+  const seed = (id: string, doctor: typeof own, date: string, minute: number, status: ScheduleItem['status'],
+    encounterId?: string, patient = patients[0]) => {
     appointments.set(id, { id, clinicianId: doctor.id, clinicianName: doctor.displayName, patientId: patient.id,
       patientName: patient.name, startsAt: at(date, minute), endsAt: at(date, minute + 15), status, encounterId })
   }
@@ -61,6 +56,7 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
   seed('demo-appointment-2', doctors[1], today(), 10 * 60, 'SCHEDULED')
   seed('demo-appointment-3', own, yesterday, 11 * 60, 'COMPLETED', 'demo-encounter-1')
   seed('demo-appointment-4', own, yesterday, 10 * 60, 'COMPLETED', 'demo-encounter-2')
+  seed('demo-appointment-5', own, yesterday, 15 * 60, 'IN_EXAMINATION', 'demo-encounter-3', patients[1])
   notes.set('demo-encounter-1', { encounterId: 'demo-encounter-1', patientId: patients[0].id, complaint: 'Synthetic complaint',
     findings: 'Synthetic findings', diagnosis: 'Synthetic diagnosis', editable: false, updatedAt: at(yesterday, 11 * 60 + 15) })
   histories.set(patients[0].id, { ...emptyHistory(patients[0].id),
@@ -71,12 +67,17 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
     signal?.throwIfAborted()
     if (currentRole() !== role) throw new WorkflowError('You do not have permission for this demo operation.', '403')
   }
+  function requirePermission(permission: Permission, signal?: AbortSignal) {
+    signal?.throwIfAborted()
+    if (!hasPermission(currentRole(), permission)) throw new WorkflowError('You do not have permission for this demo operation.', '403')
+  }
   function allowClinicalRead(signal?: AbortSignal) {
     signal?.throwIfAborted()
     if (currentRole() !== 'Administrator') allow('Physician', signal)
   }
   const get = (id: string) => requireRecord(appointments.get(id), 'Appointment not found.')
   const patientList = () => [...patients, ...registeredPatients()]
+  const admissions = createDemoAdmissions(currentRole, now, patientList, patients[0].id)
   const patient = (id: string) => requireRecord(patientList().find(item => item.id === id), 'Patient not found.')
   const doctor = (id: string) => requireRecord(doctors.find(item => item.id === id), 'Doctor not found.')
   const overlap = (slot: Slot, row: Slot) => Date.parse(slot.startsAt) < Date.parse(row.endsAt) && Date.parse(row.startsAt) < Date.parse(slot.endsAt)
@@ -102,6 +103,13 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
     }
   }
 
+  function verifyPatientSlot(patientId: string, slot: Slot, currentId?: string) {
+    if ([...appointments.values()].some(row => row.id !== currentId && row.patientId === patientId
+      && row.status !== 'CANCELLED' && Date.parse(row.startsAt) === Date.parse(slot.startsAt))) {
+      throw new WorkflowError('The patient already has an appointment at this time.', 'PATIENT_ALREADY_BOOKED')
+    }
+  }
+
   function transition(row: ScheduleItem, to: ScheduleItem['status'], allowed: ScheduleItem['status'][]) {
     if (!allowed.includes(row.status)) throw new WorkflowError('This appointment is no longer eligible.', 'APPOINTMENT_STATE_CONFLICT')
     const next = { ...row, status: to }
@@ -122,22 +130,22 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
     demoPdf: syntheticReportFile,
     appointments: {
       async patients(query, signal) {
-        allow('Receptionist', signal)
+        requirePermission('manageAppointments', signal)
         return patientList().filter(item => query.mode === 'name' ? item.name.toLowerCase().includes(query.value.toLowerCase())
           : item.nationalId === query.value).map(({ id, name }) => ({ id, name }))
       },
-      async departments(signal) { allow('Receptionist', signal); return structuredClone(departments) },
+      async departments(signal) { requirePermission('manageAppointments', signal); return structuredClone(departments) },
       async clinicians(department, signal) {
-        allow('Receptionist', signal); return structuredClone(doctors.filter(item => item.department === department))
+        requirePermission('manageAppointments', signal); return structuredClone(doctors.filter(item => item.department === department))
       },
-      async available(id, date, signal) { allow('Receptionist', signal); return available(id, date) },
+      async available(id, date, signal) { requirePermission('manageAppointments', signal); return available(id, date) },
       async schedule({ clinicianId, date }, signal) {
         if (currentRole() === 'Physician') {
           allow('Physician', signal)
           if (clinicianId) throw new WorkflowError('You can only see your own schedule.', '403')
           clinicianId = own.id
         } else {
-          allow('Receptionist', signal)
+          requirePermission('manageAppointments', signal)
           doctor(clinicianId ?? '')
         }
         return [...appointments.values()].filter(row => row.clinicianId === clinicianId
@@ -145,21 +153,23 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
           .map(row => ({ ...row, patientName: patient(row.patientId).name }))
       },
       async book(patientId, clinicianId, slot, signal) {
-        allow('Receptionist', signal)
+        requirePermission('manageAppointments', signal)
         const selected = patient(patientId)
         const clinician = doctor(clinicianId)
         verifySlot(clinicianId, slot)
+        verifyPatientSlot(patientId, slot)
         const row: ScheduleItem = { ...slot, id: 'demo-' + crypto.randomUUID(), patientId, clinicianId,
           patientName: selected.name, clinicianName: clinician.displayName, status: 'SCHEDULED' }
         appointments.set(row.id, row)
         return structuredClone(row)
       },
-      async cancel(id, signal) { allow('Receptionist', signal); return transition(get(id), 'CANCELLED', ['SCHEDULED']) },
+      async cancel(id, signal) { requirePermission('manageAppointments', signal); return transition(get(id), 'CANCELLED', ['SCHEDULED']) },
       async move(id, slot, signal) {
-        allow('Receptionist', signal)
+        requirePermission('manageAppointments', signal)
         const row = get(id)
         if (row.status !== 'SCHEDULED') throw new WorkflowError('Only scheduled appointments can be rescheduled.')
         verifySlot(row.clinicianId, slot)
+        verifyPatientSlot(row.patientId, slot, id)
         const next = { ...row, ...slot }
         appointments.set(id, next)
         return structuredClone(next)
@@ -167,7 +177,7 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
     },
     examinations: {
       async checkIn(id) {
-        allow('Receptionist')
+        requirePermission('checkInPatients')
         const row = get(id)
         if (row.startsAt.slice(0, 10) !== today()) throw new WorkflowError('Only today’s appointments can be checked in.')
         transition(row, 'WAITING', ['SCHEDULED'])
@@ -175,16 +185,19 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
       async start(id) {
         allow('Physician')
         const row = get(id)
-        if (row.clinicianId !== own.id || row.startsAt.slice(0, 10) !== today()) throw new WorkflowError('Choose your own appointment for today.')
+        if (row.clinicianId !== own.id) throw new WorkflowError('Choose your own appointment.')
+        if (isFutureAppointmentDay(row.startsAt, today())) throw new WorkflowError('This appointment can be started on its scheduled day or later.')
         return transition(row, 'IN_EXAMINATION', ['SCHEDULED', 'WAITING'])
       },
       async complete(id) {
         allow('Physician')
         const row = get(id)
         if (row.clinicianId !== own.id) throw new WorkflowError('Choose your own appointment.')
+        if (row.status !== 'IN_EXAMINATION') throw new WorkflowError('This appointment is no longer eligible.', 'APPOINTMENT_STATE_CONFLICT')
+        const note = row.encounterId && notes.get(row.encounterId)
+        if (!note || !hasSavedDiagnosis(note)) throw new WorkflowError('Save a note with a diagnosis before completing the examination.', 'DIAGNOSIS_REQUIRED')
         const result = transition(row, 'COMPLETED', ['IN_EXAMINATION'])
-        const note = notes.get(result.encounterId!)
-        if (note) notes.set(note.encounterId, { ...note, editable: false })
+        notes.set(note.encounterId, { ...note, editable: false })
         return result
       },
       async previous(patientId, signal) {
@@ -192,7 +205,7 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
         return structuredClone(sortedHistory([...appointments.values()].filter(row => row.patientId === patientId
           && row.status === 'COMPLETED' && row.encounterId).map(row => {
           const note = notes.get(row.encounterId!) ?? null
-          return { id: row.encounterId!, date: row.startsAt, clinicianName: row.clinicianName,
+          return { id: row.encounterId!, date: row.startsAt, visitDate: row.startsAt, clinicianName: row.clinicianName,
             status: 'COMPLETED' as const, diagnosis: note?.diagnosis, icd10Code: note?.icd10Code, hasClinicalNote: !!note, note }
         })))
       },
@@ -273,15 +286,15 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
     hours: {
       async doctors(signal) { allow('Administrator', signal); return doctors.map(({ id, displayName: name }) => ({ id, name })) },
       async list(id, signal) { allow('Administrator', signal); doctor(id); return structuredClone(hours.get(id)!) },
-      async save(id, ranges) {
-        allow('Administrator'); doctor(id)
+      async save(id, ranges, signal) {
+        allow('Administrator', signal); doctor(id)
         const error = workingHoursError(ranges)
         if (error) throw new WorkflowError(error)
         hours.set(id, structuredClone(ranges))
       },
     },
     laboratory: {
-      async catalog(signal) { allow('Physician', signal); return structuredClone(tests) },
+      async catalog(signal) { allow('Physician', signal); return structuredClone(demoLabCatalog) },
       async byEncounter(id, patientId, signal) {
         allow('Physician', signal); encounter(id, patientId)
         return structuredClone([...orders.values()].filter(item => item.encounterId === id && item.patientId === patientId))
@@ -290,22 +303,28 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
         allow('Physician')
         const row = encounter(id, patientId)
         if (row.status !== 'IN_EXAMINATION') throw new WorkflowError('Start the examination before requesting tests.')
-        const test = requireRecord(tests.find(item => item.code === code), 'Choose a test from the catalog.')
+        const test = requireRecord(demoLabCatalog.find(item => item.code === code), 'Choose a test from the catalog.')
         if ([...orders.values()].some(order => order.encounterId === id && order.test.code === code && order.status === 'REQUESTED')) {
-          throw new WorkflowError('This test is already pending for this examination.')
+          throw new WorkflowError('This test is already pending for this examination.', 'LAB_REQUEST_STATE_CONFLICT')
         }
         const orderId = 'demo-' + crypto.randomUUID()
-        orders.set(orderId, { id: orderId, encounterId: id, patientId, patientName: patient(row.patientId).name, test, status: 'REQUESTED' })
+        orders.set(orderId, { id: orderId, encounterId: id, patientId, patientName: patient(row.patientId).name, test,
+          status: 'REQUESTED', requestedAt: now().toISOString() })
       },
-      async worklist(signal) { allow('LabTechnician', signal); return structuredClone([...orders.values()]) },
+      async worklist(signal) {
+        allow('LabTechnician', signal)
+        return structuredClone([...orders.values()].sort((a, b) => a.requestedAt.localeCompare(b.requestedAt)))
+      },
       async result(id, value, note) {
         allow('LabTechnician')
         const order = requireRecord(orders.get(id), 'Laboratory request not found.')
         if (!Number.isFinite(value) || value < 0 || note.length > 500) throw new WorkflowError('Enter a nonnegative result and a note of up to 500 characters.')
-        if (order.status !== 'REQUESTED') throw new WorkflowError('This request already has a result.')
-        orders.set(id, { ...order, value, note: note.trim(), status: 'COMPLETED' })
+        if (order.status !== 'REQUESTED') throw new WorkflowError('This request already has a result.', 'LAB_REQUEST_STATE_CONFLICT')
+        orders.set(id, { ...order, value, note: note.trim(), status: 'COMPLETED',
+          flag: classifyLabValue(order.test, value), resultAt: now().toISOString() })
       },
     },
-    wards: { async list(signal) { allow('Administrator', signal); return structuredClone(wards) } },
+    wards: { async list(signal) { requirePermission('viewWardDemo', signal); return admissions.occupancy() } },
+    admissions: admissions.service,
   }
 }

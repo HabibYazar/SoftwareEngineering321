@@ -1,51 +1,42 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { roleLabels } from '../../auth/routing'
 import { roles, type Role } from '../../auth/types'
 import { useResource } from '../../components/useResource'
+import { useFeedback } from '../../components/FeedbackProvider'
+import { useReportRefresh, type RefreshReport } from '../../components/refreshFeedback'
 import { Alert, Button, Card, TextField } from '../../components/ui'
-import { filterDemoStaff, type DemoStaff, type StaffManagementService } from './model'
+import { useAction } from '../../sprintWorkflows/ui'
+import { DemoStaffError, filterDemoStaff, isOwnStaffAccount, type DemoStaff, type StaffManagementService } from './model'
 import { StaffForm } from './StaffForm'
 import { StaffSettings } from './StaffSettings'
 
-type Feedback = { message: string; tone: 'info' | 'error' }
-
 // Bu sayfanın servis seçimi gerçek hesap yönetimi için ağ isteği oluşturamaz.
-export function StaffManagementPage({ service, refreshVersion }: {
-  service: StaffManagementService | null; refreshVersion: number
+export function StaffManagementPage({ service, username, refreshVersion, reportRefresh }: {
+  service: StaffManagementService | null; username: string | null; refreshVersion: number; reportRefresh?: RefreshReport
 }) {
   const load = useCallback((signal: AbortSignal) => service!.list(signal), [service])
-  const { state, retry } = useResource(service ? load : null, refreshVersion)
+  const { state, retry, lastSuccess } = useResource(service ? load : null, refreshVersion)
+  useReportRefresh(reportRefresh, refreshVersion, state.status, true)
   const [query, setQuery] = useState('')
   const [role, setRole] = useState<Role | ''>('')
   const [form, setForm] = useState<DemoStaff | null | undefined>(undefined)
-  const [feedback, setFeedback] = useState<Feedback>()
-  const [busy, setBusy] = useState(false)
-  const inFlight = useRef(false)
-  const data = state.status === 'success' ? state.data : null
+  const { confirm } = useFeedback()
+  const action = useAction(error => error instanceof DemoStaffError ? error.message : 'Unable to complete this demo operation.')
+  const busy = action.busy || !username
+  const data = lastSuccess?.data ?? null
   const people = data ? filterDemoStaff(data.staff, query, role) : []
 
   // Başarısız yazmada form açık kalır. Başarılı yazma yalnızca sentetik listeyi yeniden yükler.
-  async function operate(action: () => Promise<void>, success: string, closeForm = false) {
-    if (inFlight.current) return false
-    inFlight.current = true
-    setBusy(true)
-    try {
-      await action()
+  function operate(operation: () => Promise<void>, success: string, closeForm = false) {
+    return action.run(operation, () => {
       if (closeForm) setForm(undefined)
-      setFeedback({ tone: 'info', message: success })
       retry()
-      return true
-    } catch (error) {
-      setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Unable to complete this demo operation.' })
-      return false
-    } finally {
-      inFlight.current = false
-      setBusy(false)
-    }
+      return success
+    })
   }
 
   function openForm(record: DemoStaff | null) {
-    setFeedback(undefined)
+    action.clear()
     setForm(record)
   }
 
@@ -56,10 +47,11 @@ export function StaffManagementPage({ service, refreshVersion }: {
     </div>
     {!service ? <Alert>Staff management is unavailable. This release has no approved staff management API.</Alert> : <>
       <Alert tone="warning">DEMO MODE — All staff, permission and assignment changes are simulated.</Alert>
-      {feedback && <Alert tone={feedback.tone}>{feedback.message}</Alert>}
+      {!username && <Alert>Sign in as a demo Administrator to manage staff.</Alert>}
       {form !== undefined && <StaffForm key={form?.id ?? 'new'} record={form} busy={busy}
+        roleLocked={!!form && isOwnStaffAccount(username, form.username)}
         save={input => void operate(() => service.save(input, form?.id), 'Demo staff account saved.', true)}
-        cancel={() => { setForm(undefined); setFeedback(undefined) }} />}
+        cancel={() => { setForm(undefined); action.clear() }} />}
       <Card>
         <div className="admin-heading-row">
           <h2 id="staff-table-heading">Demo staff accounts</h2>
@@ -80,40 +72,51 @@ export function StaffManagementPage({ service, refreshVersion }: {
         {state.status === 'error' && <div className="admin-feedback">
           <Alert tone="error">Unable to load demo staff.</Alert><Button onClick={retry}>Try again</Button>
         </div>}
-        {state.status === 'success' && (people.length ? <div className="table-scroll" role="region" aria-labelledby="staff-table-heading" tabIndex={0}>
+        {data && (people.length ? <div className="table-scroll" role="region" aria-labelledby="staff-table-heading" tabIndex={0}>
           <table className="data-table staff-table">
             <thead><tr><th scope="col">Staff member</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Demo actions</th></tr></thead>
-            <tbody>{people.map(person => <tr key={person.id}>
+            <tbody>{people.map(person => {
+              const own = isOwnStaffAccount(username, person.username)
+              return <tr key={person.id}>
               <th scope="row"><strong>{person.displayName}</strong><small className="muted">{person.username}</small></th>
               <td><span className="role-chip">{roleLabels[person.role]}</span></td>
               <td><span className="status-chip" data-status={person.active ? 'Active' : 'Inactive'}>{person.active ? 'Active' : 'Inactive'}</span></td>
               <td><div className="admin-actions">
                 <Button variant="secondary" disabled={busy} onClick={() => openForm(person)}>Edit</Button>
-                <Button variant={person.active ? 'danger' : 'secondary'} disabled={busy} onClick={() => {
-                  if (person.active && !window.confirm('DEMO: Deactivate this staff account?')) return
-                  void operate(() => service.setActive(person.id, !person.active), person.active
-                    ? 'Demo account deactivated.' : 'Demo account activated.')
-                }}>{person.active ? 'Deactivate' : 'Activate'}</Button>
+                {own ? <span className="muted staff-account-note">Your account stays active.</span>
+                  : <Button variant={person.active ? 'danger' : 'secondary'} disabled={busy} onClick={() => {
+                    const change = () => void operate(() => service.setActive(person.id, !person.active), person.active
+                      ? 'Demo account deactivated.' : 'Demo account activated.')
+                    if (person.active) confirm({ title: 'Deactivate demo account?', description: person.username + ' will be marked inactive in this demo.',
+                      action: 'Deactivate', danger: true }, change)
+                    else change()
+                  }}>{person.active ? 'Deactivate' : 'Activate'}</Button>}
                 <Button variant="tertiary" disabled={busy || !person.active} onClick={() => {
-                  if (window.confirm('DEMO: Request a simulated password reset?')) {
+                  confirm({ title: 'Simulate a password reset?', description: 'This demo action does not change a password, generate credentials, or send email.',
+                    action: 'Simulate reset' }, () => {
                     void operate(() => service.requestPasswordReset(person.id),
-                      'Demo password reset requested. No password or notification was generated.')
-                  }
+                      'Demo password reset simulated. No password was changed or generated, and no email was sent.')
+                  })
                 }}>Request reset</Button>
               </div></td>
-            </tr>)}</tbody>
+            </tr>
+            })}</tbody>
           </table>
         </div> : <p className="muted" role="status">No demo staff match these filters.</p>)}
       </Card>
       {data && <StaffSettings data={data} busy={busy}
         addDepartment={name => operate(() => service.addDepartment(name), 'Demo department added.')}
         setPermission={(target, permission, enabled) => {
-          if (!enabled && !window.confirm('DEMO: Remove this permission from the preview role?')) return
-          void operate(() => service.setPermission(target, permission, enabled), 'Demo permission preview updated.')
+          const change = () => void operate(() => service.setPermission(target, permission, enabled), 'Demo permission preview updated.')
+          if (enabled) change()
+          else confirm({ title: 'Remove demo permission?', description: 'This changes the preview role only.',
+            action: 'Remove permission', danger: true }, change)
         }}
         setAssignment={(id, departmentId, assigned) => {
-          if (!assigned && !window.confirm('DEMO: Remove this department assignment?')) return
-          void operate(() => service.setAssignment(id, departmentId, assigned), 'Demo doctor assignment updated.')
+          const change = () => void operate(() => service.setAssignment(id, departmentId, assigned), 'Demo doctor assignment updated.')
+          if (assigned) change()
+          else confirm({ title: 'Remove demo department assignment?', description: 'This removes the assignment from the synthetic staff record.',
+            action: 'Remove assignment', danger: true }, change)
         }} />}
     </>}
   </section>

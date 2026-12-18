@@ -2,6 +2,7 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { hospitalDate } from '../appointments/model'
 import { DateField } from '../components/DateField'
 import { formatDateOnly, isDateOnly } from '../components/dateOnly'
+import { useFeedback } from '../components/FeedbackProvider'
 import { useResource } from '../components/useResource'
 import { Button, Card, TextField } from '../components/ui'
 import { Resource, TextArea, useAction } from '../sprintWorkflows/ui'
@@ -12,11 +13,9 @@ export function MedicationPanel({ service, patientId, demo }: { service: Clinica
   const load = useCallback((signal: AbortSignal) => service.medications(patientId, signal), [service, patientId])
   const list = useResource(load)
   const [editing, setEditing] = useState<Medication | null | undefined>()
-  const [notice, setNotice] = useState('')
-  return <Card className="sprint-stack"><div className="admin-heading-row"><h2 id="medications-heading">Medications</h2>
+  return <Card className="sprint-stack medication-panel"><div className="admin-heading-row"><h2 id="medications-heading">Medications</h2>
     <Button variant="secondary" disabled={list.state.status !== 'success' || editing !== undefined}
-      onClick={() => { setEditing(null); setNotice('') }}>Add medication</Button></div>
-    {notice && <p role="status">{notice}</p>}
+      onClick={() => setEditing(null)}>Add medication</Button></div>
     <Resource resource={list} loading="Loading medications…">{rows => rows.length ? <>
       {(['CURRENT', 'PAST'] as const).map(status => {
         const group = rows.filter(item => item.status === status)
@@ -29,26 +28,27 @@ export function MedicationPanel({ service, patientId, demo }: { service: Clinica
               <td>{item.dosage || '—'}</td><td><time dateTime={item.startDate}>{formatDateOnly(item.startDate)}</time></td>
               <td>{item.endDate ? <time dateTime={item.endDate}>{formatDateOnly(item.endDate)}</time> : 'Ongoing'}</td>
               <td><Button variant="secondary" disabled={editing !== undefined} aria-label={'Edit ' + item.name}
-                onClick={() => { setEditing(item); setNotice('') }}>Edit</Button></td></tr>)}</tbody></table></div>
+                onClick={() => setEditing(item)}>Edit</Button></td></tr>)}</tbody></table></div>
             : <p className="muted">No {status.toLowerCase()} medications recorded.</p>}
         </div>
       })}
     </> : <p role="status">No medications recorded.</p>}</Resource>
-    {editing !== undefined && <MedicationForm key={editing?.id ?? 'new'} initial={editing} save={(input, signal) =>
+    {editing !== undefined && <MedicationForm key={editing?.id ?? 'new'} initial={editing} demo={demo} save={(input, signal) =>
       service.saveMedication(patientId, input, editing ?? undefined, signal)} close={() => setEditing(undefined)}
-      saved={() => { setEditing(undefined); list.retry(); setNotice((demo ? 'Demo: ' : '') + 'Medication saved.') }}
+      saved={() => { setEditing(undefined); list.retry() }}
       reload={() => { setEditing(undefined); list.retry() }} />}
   </Card>
 }
 
-function MedicationForm({ initial, save, close, saved, reload }: {
+function MedicationForm({ initial, save, close, saved, reload, demo }: {
   initial: Medication | null; save: (input: MedicationInput, signal: AbortSignal) => Promise<Medication>
-  close: () => void; saved: () => void; reload: () => void
+  close: () => void; saved: () => void; reload: () => void; demo: boolean
 }) {
   const today = hospitalDate()
   const [draft, setDraft] = useState<MedicationInput>(initial ?? { name: '', startDate: hospitalDate() })
   const [fields, setFields] = useState<FieldErrors>({})
   const action = useAction()
+  const { confirm } = useFeedback()
   function change(key: keyof MedicationInput, value: string) {
     setDraft({ ...draft, [key]: value }); setFields({}); action.clear()
   }
@@ -60,7 +60,7 @@ function MedicationForm({ initial, save, close, saved, reload }: {
     if (event.currentTarget.querySelector<HTMLInputElement>('[name="endDate"]')?.validity.badInput) errors.endDate = 'Enter a valid date.'
     setFields(errors)
     if (Object.values(errors).some(Boolean)) return
-    void action.run(signal => save(input, signal), () => { saved(); return 'Medication saved.' })
+    void action.run(signal => save(input, signal), () => { saved(); return (demo ? 'Demo: ' : '') + 'Medication saved.' })
   }
 
   return <form className="admin-filters" onSubmit={submit} noValidate>
@@ -78,9 +78,9 @@ function MedicationForm({ initial, save, close, saved, reload }: {
     <div className="admin-actions"><Button type="submit" disabled={action.busy} loading={action.busy}>Save medication</Button>
       <Button variant="secondary" disabled={action.busy} onClick={close}>Discard medication edits</Button>
       {action.error?.code === 'CONCURRENT_UPDATE' && <Button variant="secondary" onClick={() => {
-        if (window.confirm('Reload the medication list and discard these edits?')) reload()
+        confirm({ title: 'Reload medications?', description: 'Your unsaved medication edits will be discarded.',
+          action: 'Reload medications', danger: true }, reload)
       }}>Reload medications</Button>}
     </div>
-    {action.feedback}
   </form>
 }

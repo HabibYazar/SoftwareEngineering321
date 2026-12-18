@@ -2,6 +2,7 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { roleLabels } from '../../auth/routing'
 import { DateField } from '../../components/DateField'
 import { calendarDateValue, isDateOnly } from '../../components/dateOnly'
+import { useReportRefresh, type RefreshReport } from '../../components/refreshFeedback'
 import { useResource } from '../../components/useResource'
 import { Alert, Button, Card, TextField } from '../../components/ui'
 import { auditActions, emptyAuditFilter, filterAuditEvents, type AuditFilter, type AuditService } from './model'
@@ -11,15 +12,18 @@ const timestamp = new Intl.DateTimeFormat('en-GB', {
 })
 
 // Tarih ve filtre taslağı, yalnızca kullanıcı Search düğmesini kullandığında tabloyu değiştirir.
-export function AuditLogsPage({ service, refreshVersion }: { service: AuditService | null; refreshVersion: number }) {
+export function AuditLogsPage({ service, refreshVersion, reportRefresh }: {
+  service: AuditService | null; refreshVersion: number; reportRefresh?: RefreshReport
+}) {
   const [draft, setDraft] = useState(emptyAuditFilter)
   const [filter, setFilter] = useState(emptyAuditFilter)
   const [newestFirst, setNewestFirst] = useState(true)
   const [dateError, setDateError] = useState<{ field: 'from' | 'to'; message: string }>()
   const today = calendarDateValue(new Date())
   const load = useCallback((signal: AbortSignal) => service!.list(signal), [service])
-  const { state, retry } = useResource(service ? load : null, refreshVersion)
-  const events = state.status === 'success' ? filterAuditEvents(state.data, filter, newestFirst) : []
+  const { state, retry, lastSuccess } = useResource(service ? load : null, refreshVersion)
+  useReportRefresh(reportRefresh, refreshVersion, state.status, true)
+  const events = lastSuccess ? filterAuditEvents(lastSuccess.data, filter, newestFirst) : []
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -84,7 +88,7 @@ export function AuditLogsPage({ service, refreshVersion }: { service: AuditServi
           <Alert tone="error">Unable to load synthetic audit events.</Alert>
           <Button onClick={retry}>Try again</Button>
         </div>}
-        {state.status === 'success' && (events.length ? <>
+        {lastSuccess && (events.length ? <>
           <p className="muted" role="status">{events.length} {events.length === 1 ? 'event' : 'events'}</p>
           <div className="table-scroll" role="region" aria-labelledby="audit-table-heading" tabIndex={0}>
             <table className="data-table audit-table">

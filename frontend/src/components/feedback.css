@@ -1,0 +1,43 @@
+.app-confirmation {
+  box-sizing: border-box;
+  inline-size: min(28rem, calc(100% - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  padding: var(--space-5);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  box-shadow: var(--shadow-raised);
+}
+.app-confirmation::backdrop { background: rgb(5 13 28 / 65%); }
+.app-confirmation h2 { margin-block: 0 var(--space-3); }
+.app-confirmation p { margin-block: 0 var(--space-5); overflow-wrap: break-word; }
+.app-confirmation-actions { display: flex; justify-content: end; flex-wrap: wrap; gap: var(--space-2); }
+.app-notifications {
+  position: fixed;
+  z-index: 50;
+  inset: auto var(--space-4) var(--space-4) auto;
+  inline-size: min(25rem, calc(100% - 2 * var(--space-4)));
+  pointer-events: none;
+}
+.app-notice {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-inline-start: 4px solid var(--notice-color);
+  border-radius: var(--control-radius);
+  box-shadow: var(--shadow-raised);
+  pointer-events: auto;
+}
+.app-notice > div { min-inline-size: 0; }
+.app-notice strong { color: var(--notice-color); }
+.app-notice p { margin: var(--space-1) 0 0; overflow-wrap: break-word; }
+.app-notice--success { --notice-color: var(--success); }
+.app-notice--warning { --notice-color: var(--warning); }
+.app-notice--error { --notice-color: var(--error); }
+.refresh-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }

@@ -6,48 +6,64 @@ export function hasSessionExpired(session: LoginResponse, now = Date.now()): boo
   return !Number.isFinite(expiresAt) || expiresAt <= now
 }
 
+type SignedInSession = LoginResponse & { username?: string }
+
 interface SessionSnapshot {
-  session: LoginResponse | null
+  session: SignedInSession | null
   notice: string
 }
 
-// Yalnızca gerçek HTTP oturumları için çağıran tarafından sağlanan sessionStorage kullanılır.
-// Token yerel diskte uzun süreli tutulmaz; sekme oturumu bitince tarayıcı tarafından temizlenir.
-type SessionStorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
-const storedSessionKey = 'hms.community.session.v1'
+// Sekme saklaması yalnızca kimlik doğrulama alanlarını içerir; parola veya ekran verisi yazılmaz.
+export type SessionStorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-function restoreSession(storage: SessionStorageAccess | null): LoginResponse | null {
-  if (!storage) return null
-  try {
-    const raw = storage.getItem(storedSessionKey)
-    if (!raw) return null
-    const value: unknown = JSON.parse(raw)
-    if (isLoginResponse(value) && !hasSessionExpired(value)) return value
-    storage.removeItem(storedSessionKey)
-  } catch {
-    // Gizli mod, engellenen depolama veya bozuk JSON giriş ekranını kilitlememeli.
-    try { storage.removeItem(storedSessionKey) } catch { /* storage unavailable */ }
-  }
-  return null
+function sessionFields(session: SignedInSession): SignedInSession {
+  const { accessToken, tokenType, role, expiresAt, username } = session
+  const response = { accessToken, tokenType, role, expiresAt }
+  return typeof username === 'string' && /^[a-z0-9._-]{3,50}$/.test(username) ? { ...response, username } : response
 }
 
 // İstek katmanı ile React aynı bellek içi oturumu okur; opsiyonel sekme saklaması F5 sonrası geri yükler.
-export function createAuthSession(storage: SessionStorageAccess | null = null) {
-  let snapshot: SessionSnapshot = { session: restoreSession(storage), notice: '' }
+export function createAuthSession(storage: SessionStorageAccess | null = null, synthetic = false,
+  isDemoSession?: (session: SignedInSession) => boolean) {
+  const storedSessionKey = synthetic ? 'hms.community.demo-session.v1' : 'hms.community.session.v1'
+
+  function canPersist(session: SignedInSession) {
+    return !hasSessionExpired(session)
+      && (synthetic ? isDemoSession?.(session) === true : !session.accessToken.startsWith('demo-'))
+  }
+
+  function clearStoredSession() {
+    if (!storage) return
+    try { storage.removeItem(storedSessionKey) } catch {
+      try { storage.setItem(storedSessionKey, '') } catch { /* Storage unavailable. */ }
+    }
+  }
+
+  function restoreSession(): SignedInSession | null {
+    if (!storage) return null
+    try {
+      const raw = storage.getItem(storedSessionKey)
+      if (!raw) return null
+      const value: unknown = JSON.parse(raw)
+      if (isLoginResponse(value) && canPersist(value)) return sessionFields(value)
+    } catch { /* Storage unavailable or invalid JSON. */ }
+    clearStoredSession()
+    return null
+  }
+
+  let snapshot: SessionSnapshot = { session: restoreSession(), notice: '' }
   const listeners = new Set<() => void>()
 
-  function update(session: LoginResponse | null, notice = '') {
+  function update(session: SignedInSession | null, notice = '') {
     snapshot = { session, notice }
-    if (storage) {
-      try {
-        if (session && !hasSessionExpired(session)) storage.setItem(storedSessionKey, JSON.stringify(session))
-        else storage.removeItem(storedSessionKey)
-      } catch { /* Storage unavailable; in-memory login still works. */ }
-    }
+    if (storage && session && canPersist(session)) {
+      try { storage.setItem(storedSessionKey, JSON.stringify(sessionFields(session))) } catch { clearStoredSession() }
+    } else clearStoredSession()
     listeners.forEach(listener => listener())
   }
 
   return {
+    synthetic,
     getSnapshot: () => snapshot,
     getAccessToken: () => snapshot.session?.accessToken ?? null,
     subscribe(listener: () => void) {

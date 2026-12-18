@@ -1,4 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import { useFeedback } from '../components/FeedbackProvider'
 import { useResource } from '../components/useResource'
 import { Alert, Button, Card, TextField } from '../components/ui'
 import { Resource, SelectField, TextArea, useAction } from '../sprintWorkflows/ui'
@@ -25,6 +26,7 @@ function HistoryEditor({ initial, service, demo, reload }: { initial: History; s
   const [editing, setEditing] = useState(false)
   const [fields, setFields] = useState<FieldErrors>({})
   const action = useAction()
+  const { confirm } = useFeedback()
 
   function edit() {
     setAllergies(record.allergies)
@@ -58,7 +60,6 @@ function HistoryEditor({ initial, service, demo, reload }: { initial: History; s
     {record.hasAllergies ? <Alert tone="warning"><strong>{record.hasDrugAllergies ? 'Drug allergy warning' : 'Allergy warning'}</strong>
       <ul>{record.allergies.map(item => <li key={item.type + item.substance}>{labels[item.type]} · {item.substance}{item.notes && ' · ' + item.notes}</li>)}</ul>
     </Alert> : <Alert>{record.lastUpdatedAt ? 'No allergies were recorded.' : 'Allergy status is unknown. Medical history has not been recorded.'}</Alert>}
-    {action.feedback}
     {!editing ? <>
       <div className="assignment-grid">{keys.map(key => <div key={key}><h3>{categories[key]}</h3>
         {record[key].length ? <ul>{record[key].map(item => <li key={item}>{item}</li>)}</ul> : <p className="muted">No entries recorded.</p>}
@@ -89,7 +90,8 @@ function HistoryEditor({ initial, service, demo, reload }: { initial: History; s
         <Button type="submit" disabled={action.busy} loading={action.busy}>Save medical history</Button>
         <Button variant="secondary" disabled={action.busy} onClick={() => { setEditing(false); action.clear() }}>Discard history edits</Button>
         {action.error?.code === 'CONCURRENT_UPDATE' && <Button variant="secondary" onClick={() => {
-          if (window.confirm('Reload the latest history and discard these edits?')) reload()
+          confirm({ title: 'Reload medical history?', description: 'Your unsaved history edits will be discarded.',
+            action: 'Reload history', danger: true }, reload)
         }}>Reload latest history</Button>}
       </div>
     </form>}

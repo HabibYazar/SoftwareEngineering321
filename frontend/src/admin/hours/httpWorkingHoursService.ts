@@ -28,9 +28,9 @@ export function createHttpWorkingHoursService(directory: typeof fetch, manage: t
     async list(clinicianId, signal) {
       return ranges(await httpJson(manage, '/staff/' + pathId(clinicianId) + '/working-hours', { signal }))
     },
-    async save(clinicianId, next) {
+    async save(clinicianId, next, signal) {
       const body = { ranges: next.map(range => ({ dayOfWeek: workingDays.indexOf(range.day) + 1, start: range.start, end: range.end })) }
-      ranges(await httpJson(manage, '/staff/' + pathId(clinicianId) + '/working-hours', { method: 'PUT', ...jsonBody(body) }))
+      ranges(await httpJson(manage, '/staff/' + pathId(clinicianId) + '/working-hours', { signal, method: 'PUT', ...jsonBody(body) }))
     },
   }
 }

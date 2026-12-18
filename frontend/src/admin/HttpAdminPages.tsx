@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { roleLabels } from '../auth/routing'
 import { roles, type Role } from '../auth/types'
 import { Alert, Button, Card, TextField } from '../components/ui'
-import { workflowMessage } from '../sprintWorkflows/http'
+import { useFeedback } from '../components/FeedbackProvider'
+import { useReportRefresh, type RefreshReport } from '../components/refreshFeedback'
+import { useResource } from '../components/useResource'
+import { WorkflowError, workflowFieldMessage, workflowMessage } from '../sprintWorkflows/http'
+import { useAction } from '../sprintWorkflows/ui'
+import { isOwnStaffAccount } from './staff/model'
 import type {
   ApiAuditAction, ApiAuditPage, ApiAuditQuery, ApiAuditService, ApiDepartment, ApiNewStaff,
   ApiRoleMatrix, ApiStaffAccount, ApiStaffService,
@@ -10,44 +15,40 @@ import type {
 
 const emptyAudit: ApiAuditQuery = { username: '', action: '', from: '', to: '', limit: 100, offset: 0 }
 
-type LoadState<T> = { loading: boolean; data: T | null; error: string }
-
-export function HttpAuditLogsPage({ service, refreshVersion }: { service: ApiAuditService; refreshVersion: number }) {
+export function HttpAuditLogsPage({ service, refreshVersion, reportRefresh }: {
+  service: ApiAuditService; refreshVersion: number; reportRefresh?: RefreshReport
+}) {
   const [draft, setDraft] = useState<ApiAuditQuery>(emptyAudit)
   const [query, setQuery] = useState<ApiAuditQuery>(emptyAudit)
-  const [reload, setReload] = useState(0)
-  const [state, setState] = useState<LoadState<ApiAuditPage>>({ loading: true, data: null, error: '' })
+  const load = useCallback((signal: AbortSignal) => service.search(query, signal), [service, query])
+  const { state, retry, lastSuccess } = useResource<ApiAuditPage>(load, refreshVersion)
+  const page = lastSuccess?.data
+  useReportRefresh(reportRefresh, refreshVersion, state.status)
   const [actions, setActions] = useState<ApiAuditAction[]>([])
+  const [dateError, setDateError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
-    void service.actions(controller.signal).then(setActions).catch(() => {
+    void service.actions(controller.signal).then(list => {
+      if (!controller.signal.aborted) setActions(list)
+    }).catch(() => {
       // The audit table still works even when the action catalogue is temporarily unavailable.
     })
     return () => controller.abort()
   }, [service])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    setState({ loading: true, data: null, error: '' })
-    void service.search(query, controller.signal)
-      .then(data => { if (!controller.signal.aborted) setState({ loading: false, data, error: '' }) })
-      .catch(error => { if (!controller.signal.aborted) setState({ loading: false, data: null, error: workflowMessage(error) }) })
-    return () => controller.abort()
-  }, [service, query, reload, refreshVersion])
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (draft.from && draft.to && draft.from > draft.to) {
-      setState({ loading: false, data: null, error: 'The end date must be on or after the start date.' })
+      setDateError('The end date must be on or after the start date.')
       return
     }
+    setDateError('')
     setQuery({ ...draft, offset: 0 })
-    setReload(value => value + 1)
   }
 
   return <section className="intro admin-page" aria-labelledby="page-title">
-    <div className="page-heading"><h1 id="page-title">Audit logs</h1><p className="muted">Live events from the hospital demo database (UTC).</p></div>
+    <div className="page-heading"><h1 id="page-title">Audit logs</h1><p className="muted">Review recorded events in UTC.</p></div>
     <Card><form className="admin-filters" onSubmit={submit}>
       <TextField label="Username" value={draft.username ?? ''} onChange={event => setDraft({ ...draft, username: event.target.value })} />
       <div className="field"><label htmlFor="live-audit-action">Action</label><select id="live-audit-action" className="text-field"
@@ -57,26 +58,31 @@ export function HttpAuditLogsPage({ service, refreshVersion }: { service: ApiAud
       <TextField label="From (UTC)" type="date" value={draft.from ?? ''} onChange={event => setDraft({ ...draft, from: event.target.value })} />
       <TextField label="To (UTC)" type="date" value={draft.to ?? ''} onChange={event => setDraft({ ...draft, to: event.target.value })} />
       <div className="admin-actions"><Button type="submit">Search</Button><Button variant="secondary" onClick={() => {
-        setDraft(emptyAudit); setQuery({ ...emptyAudit }); setReload(value => value + 1)
+        setDateError(''); setDraft(emptyAudit); setQuery({ ...emptyAudit })
       }}>Clear</Button></div>
     </form></Card>
     <Card>
-      {state.loading && <p role="status">Loading audit events…</p>}
-      {state.error && <><Alert tone="error">{state.error}</Alert><Button onClick={() => setReload(value => value + 1)}>Retry</Button></>}
-      {state.data && <>
-        <p className="muted">{state.data.total} matching events. Showing {state.data.items.length} records.</p>
+      {dateError && <Alert tone="error">{dateError}</Alert>}
+      {!dateError && state.status === 'loading' && <p className="resource-loading" role="status">Loading audit events…</p>}
+      {!dateError && state.status === 'error' && <><Alert tone="error">{workflowMessage(state.error)}</Alert><Button onClick={retry}>Retry</Button></>}
+      {!dateError && page && <>
+        <p className="muted">{page.total} matching events. Showing {page.items.length} records.</p>
         <div className="table-scroll" role="region" aria-label="Audit events" tabIndex={0}>
-          <table className="data-table"><thead><tr><th>UTC timestamp</th><th>Actor</th><th>Role</th><th>Action</th><th>Result</th><th>Target type</th></tr></thead>
-            <tbody>{state.data.items.map(event => <tr key={event.id}>
+          <table className="data-table audit-table"><thead><tr><th>UTC timestamp</th><th>Actor</th><th>Role</th><th>Action</th><th>Result</th><th>Target type</th></tr></thead>
+            <tbody>{page.items.map(event => <tr key={event.id}>
               <td><time dateTime={event.occurredAt}>{new Date(event.occurredAt).toLocaleString('tr-TR', { timeZone: 'UTC' })}</time></td>
-              <td>{event.actor}</td><td>{event.actorRole}</td><td>{event.action}</td><td>{event.result}</td><td>{event.entityType ?? '—'}</td>
+              <td>{event.actor ?? '—'}</td><td>{event.actorRole ?? '—'}</td><td>{event.action}</td><td>{event.result}</td><td>{event.entityType ?? '—'}</td>
             </tr>)}</tbody>
           </table>
         </div>
-        {!state.data.items.length && <p role="status">No audit events found.</p>}
+        {!page.items.length && <p role="status">No audit events found.</p>}
         <div className="admin-actions">
-          <Button variant="secondary" disabled={!query.offset} onClick={() => setQuery(q => ({ ...q, offset: Math.max(0, (q.offset ?? 0) - 100) }))}>Previous</Button>
-          <Button variant="secondary" disabled={state.data.items.length < 100} onClick={() => setQuery(q => ({ ...q, offset: (q.offset ?? 0) + 100 }))}>Next</Button>
+          <Button variant="secondary" disabled={state.status === 'loading' || !page.offset} onClick={() => {
+            setQuery({ ...query, offset: Math.max(0, page.offset - page.limit) })
+          }}>Previous</Button>
+          <Button variant="secondary" disabled={state.status === 'loading' || page.offset + page.limit >= page.total} onClick={() => {
+            setQuery({ ...query, offset: page.offset + page.limit })
+          }}>Next</Button>
         </div>
       </>}
     </Card>
@@ -87,37 +93,28 @@ type Snapshot = { accounts: ApiStaffAccount[]; departments: ApiDepartment[]; mat
 type StaffDraft = ApiNewStaff & { id?: string; version?: number }
 const initialDraft: StaffDraft = { username: '', firstName: '', lastName: '', title: '', role: 'Receptionist', password: '' }
 
-export function HttpStaffManagementPage({ service, refreshVersion }: { service: ApiStaffService; refreshVersion: number }) {
-  const [state, setState] = useState<LoadState<Snapshot>>({ loading: true, data: null, error: '' })
-  const [reload, setReload] = useState(0)
+export function HttpStaffManagementPage({ service, username, refreshVersion, reportRefresh }: {
+  service: ApiStaffService; username: string | null; refreshVersion: number; reportRefresh?: RefreshReport
+}) {
   const [draft, setDraft] = useState<StaffDraft | null>(null)
   const [resetAccount, setResetAccount] = useState<ApiStaffAccount | null>(null)
   const [resetPassword, setResetPassword] = useState('')
   const [newDepartment, setNewDepartment] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [feedback, setFeedback] = useState('')
+  const [departmentError, setDepartmentError] = useState('')
+  const { confirm } = useFeedback()
+  const action = useAction()
   const [filter, setFilter] = useState('')
 
-  const refresh = useCallback(() => setReload(n => n + 1), [])
-  useEffect(() => {
-    const controller = new AbortController()
-    setState({ loading: true, data: null, error: '' })
-    void Promise.all([service.list(controller.signal), service.departments(controller.signal), service.matrix(controller.signal)])
-      .then(([accounts, departments, matrix]) => {
-        if (!controller.signal.aborted) setState({ loading: false, data: { accounts, departments, matrix }, error: '' })
-      })
-      .catch(error => {
-        if (!controller.signal.aborted) setState({ loading: false, data: null, error: workflowMessage(error) })
-      })
-    return () => controller.abort()
-  }, [service, reload, refreshVersion])
+  const load = useCallback(async (signal: AbortSignal): Promise<Snapshot> => {
+    const [accounts, departments, matrix] = await Promise.all([service.list(signal), service.departments(signal), service.matrix(signal)])
+    return { accounts, departments, matrix }
+  }, [service])
+  const { state, retry: refresh, lastSuccess } = useResource(load, refreshVersion)
+  useReportRefresh(reportRefresh, refreshVersion, state.status)
+  const busy = action.busy || state.status === 'loading'
 
-  async function operate(action: () => Promise<unknown>, success: string) {
-    if (busy) return
-    setBusy(true); setFeedback('')
-    try { await action(); setFeedback(success); refresh() }
-    catch (error) { setFeedback(workflowMessage(error)) }
-    finally { setBusy(false) }
+  function operate(operation: (signal: AbortSignal) => Promise<unknown>, success: string, onFailure?: (error: unknown) => boolean) {
+    return action.run(operation, () => { refresh(); return success }, onFailure)
   }
 
   function edit(account: ApiStaffAccount) {
@@ -126,30 +123,33 @@ export function HttpStaffManagementPage({ service, refreshVersion }: { service: 
   }
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!draft) return
+    if (!draft || action.pending()) return
     const input = { ...draft, firstName: draft.firstName.trim(), lastName: draft.lastName.trim(), title: draft.title.trim() }
     if (draft.id) {
       const { id, version } = draft
       if (version === undefined) return
-      void operate(() => service.update(id, { firstName: input.firstName, lastName: input.lastName, title: input.title,
-        role: input.role, version }), 'Staff account updated.')
+      void operate(signal => service.update(id, { firstName: input.firstName, lastName: input.lastName, title: input.title,
+        role: input.role, version }, signal), 'Staff account updated.')
     } else {
-      void operate(() => service.create({ username: input.username.trim().toLowerCase(), firstName: input.firstName,
-        lastName: input.lastName, title: input.title, role: input.role, password: input.password }), 'Staff account created.')
+      void operate(signal => service.create({ username: input.username.trim().toLowerCase(), firstName: input.firstName,
+        lastName: input.lastName, title: input.title, role: input.role, password: input.password }, signal), 'Staff account created.')
     }
     // Passwords must not be retained in component state after submission.
     setDraft(null)
   }
 
-  const data = state.data
+  const data = lastSuccess?.data
+  const canChangeAccountAccess = (accountUsername: string) =>
+    username !== null && !isOwnStaffAccount(username, accountUsername)
+  const lockRole = !!draft?.id && !canChangeAccountAccess(draft.username)
   const accounts = data?.accounts.filter(account => (account.displayName + ' ' + account.username).toLocaleLowerCase('tr-TR')
     .includes(filter.toLocaleLowerCase('tr-TR'))) ?? []
   return <section className="intro admin-page" aria-labelledby="page-title">
     <div className="page-heading"><h1 id="page-title">Staff management</h1>
-      <p className="muted">Live staff accounts, departments and role permissions. Changes are permanent in this local demo database.</p></div>
-    {feedback && <Alert>{feedback}</Alert>}
-    {state.loading && <p role="status">Loading staff accounts…</p>}
-    {state.error && <><Alert tone="error">{state.error}</Alert><Button onClick={refresh}>Retry</Button></>}
+      <p className="muted">Manage staff accounts, departments and role permissions.</p></div>
+    {!username && <Alert>Sign in again to enable role changes and deactivation.</Alert>}
+    {state.status === 'loading' && <p className="resource-loading" role="status">Loading staff accounts…</p>}
+    {state.status === 'error' && <><Alert tone="error">{workflowMessage(state.error)}</Alert><Button onClick={refresh}>Retry</Button></>}
     {data && <>
       <Card>
         <div className="admin-heading-row"><h2>Staff accounts</h2><Button disabled={busy} onClick={() => setDraft({ ...initialDraft })}>Add staff</Button></div>
@@ -158,22 +158,25 @@ export function HttpStaffManagementPage({ service, refreshVersion }: { service: 
           <table className="data-table live-staff-table"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Department</th><th>Actions</th></tr></thead>
             <tbody>{accounts.map(account => <tr key={account.id}>
               <td>{account.displayName}</td><td>{account.username}</td><td>{roleLabels[account.role]}</td>
-              <td><span className="status-chip" data-status={account.status === 'ACTIVE' ? 'Active' : 'Inactive'}>{account.status === 'ACTIVE' ? 'Active' : account.status}</span></td>
+              <td><span className="status-chip" data-status={account.status === 'ACTIVE' ? 'Active' : 'Inactive'}>
+                {account.status === 'ACTIVE' ? 'Active' : account.status === 'DEACTIVATED' ? 'Deactivated' : 'Unknown'}
+              </span></td>
               <td>{account.role === 'Physician' ? <select className="text-field" aria-label={'Department for ' + account.username}
                 value={account.departmentId ?? ''} disabled={busy} onChange={event => {
                   const id = event.target.value || null
-                  if (!window.confirm('Update this doctor’s department?')) return
-                  void operate(() => service.assignDepartment(account.id, id), 'Department assignment saved.')
+                  confirm({ title: 'Update department assignment?', description: 'Apply this department assignment to ' + account.username + '.',
+                    action: 'Update assignment' }, () => void operate(signal => service.assignDepartment(account.id, id, signal), 'Department assignment saved.'))
                 }}><option value="">Unassigned</option>{data.departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select> : '—'}</td>
               <td><div className="admin-actions live-staff-actions">
                 <Button variant="secondary" disabled={busy} onClick={() => edit(account)}>Edit</Button>
-                <Button variant={account.status === 'ACTIVE' ? 'danger' : 'secondary'} disabled={busy}
+                {(account.status === 'DEACTIVATED' || (account.status === 'ACTIVE' && canChangeAccountAccess(account.username)))
+                && <Button variant={account.status === 'ACTIVE' ? 'danger' : 'secondary'} disabled={busy}
                   onClick={() => {
                     const active = account.status !== 'ACTIVE'
-                    if (window.confirm((active ? 'Activate ' : 'Deactivate ') + account.username + '?')) {
-                      void operate(() => service.setActive(account.id, active), 'Account status updated.')
-                    }
-                  }}>{account.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</Button>
+                    const label = active ? 'Activate' : 'Deactivate'
+                    confirm({ title: label + ' staff account?', description: label + ' ' + account.username + '.',
+                      action: label, danger: !active }, () => void operate(signal => service.setActive(account.id, active, signal), 'Account status updated.'))
+                  }}>{account.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</Button>}
                 <Button variant="tertiary" disabled={busy} onClick={() => { setResetAccount(account); setResetPassword('') }}>Reset password</Button>
               </div></td>
             </tr>)}</tbody>
@@ -193,9 +196,11 @@ export function HttpStaffManagementPage({ service, refreshVersion }: { service: 
           <TextField label="Title" maxLength={50} disabled={busy} value={draft.title}
             onChange={event => setDraft({ ...draft, title: event.target.value })} />
           <div className="field"><label htmlFor="real-staff-role">Role</label><select id="real-staff-role" className="text-field" value={draft.role}
-            disabled={busy} onChange={event => setDraft({ ...draft, role: event.target.value as Role })}>
+            disabled={busy || lockRole} aria-describedby={lockRole ? 'real-staff-role-hint' : undefined}
+            onChange={event => setDraft({ ...draft, role: event.target.value as Role })}>
             {roles.map(role => <option key={role} value={role}>{roleLabels[role]}</option>)}
-          </select></div>
+          </select>{lockRole && <p className="field-hint" id="real-staff-role-hint">{username
+            ? 'Your Administrator role is locked while signed in.' : 'Sign in again to enable role changes.'}</p>}</div>
           {!draft.id && <TextField label="Temporary password (12–72 bytes)" type="password" autoComplete="new-password"
             required minLength={12} maxLength={72} disabled={busy} value={draft.password}
             onChange={event => setDraft({ ...draft, password: event.target.value })} />}
@@ -208,10 +213,13 @@ export function HttpStaffManagementPage({ service, refreshVersion }: { service: 
         <p className="muted">This replaces the password and invalidates existing sessions. Never use real patient credentials.</p>
         <form className="admin-filters" onSubmit={event => {
           event.preventDefault()
-          if (!window.confirm('Replace this account password?')) return
-          const accountId = resetAccount.id, password = resetPassword
-          setResetAccount(null); setResetPassword('')
-          void operate(() => service.resetPassword(accountId, password), 'Password updated.')
+          if (action.pending()) return
+          confirm({ title: 'Replace this account password?', description: 'Confirm the temporary password and end existing sessions for ' + resetAccount.username + '.',
+            action: 'Replace password', danger: true }, () => {
+            const accountId = resetAccount.id, password = resetPassword
+            setResetAccount(null); setResetPassword('')
+            void operate(signal => service.resetPassword(accountId, password, signal), 'Password updated.')
+          })
         }}>
           <TextField label="New temporary password" type="password" autoComplete="new-password" required minLength={12} maxLength={72}
             disabled={busy} value={resetPassword} onChange={event => setResetPassword(event.target.value)} />
@@ -223,12 +231,20 @@ export function HttpStaffManagementPage({ service, refreshVersion }: { service: 
         <h2>Departments</h2>
         <form className="admin-filters live-department-form" onSubmit={event => {
           event.preventDefault()
-          const name = newDepartment.trim()
-          if (!name) return
-          setNewDepartment('')
-          void operate(() => service.createDepartment(name), 'Department created.')
-        }}><TextField label="New department" value={newDepartment} maxLength={100} required disabled={busy}
-            onChange={event => setNewDepartment(event.target.value)} />
+          const name = newDepartment.trim().replace(/\s+/g, ' ')
+          if (!name) { setDepartmentError('Enter a department name.'); return }
+          if (data.departments.some(item => item.name.toLowerCase() === name.toLowerCase())) {
+            setDepartmentError('A department with this name already exists.')
+            return
+          }
+          void operate(signal => service.createDepartment(name, signal), 'Department created.', error => {
+            const message = error instanceof WorkflowError && workflowFieldMessage(error, 'name')
+            if (!message) return false
+            setDepartmentError(message)
+            return true
+          }).then(saved => { if (saved) setNewDepartment('') })
+        }}><TextField label="New department" value={newDepartment} maxLength={100} required disabled={busy} error={departmentError}
+            onChange={event => { setNewDepartment(event.target.value); setDepartmentError('') }} />
           <Button type="submit" disabled={busy}>Add department</Button></form>
         <ul className="department-names live-department-list">{data.departments.map(item => <li key={item.id}>{item.name}</li>)}</ul>
       </Card>
@@ -249,9 +265,10 @@ export function HttpStaffManagementPage({ service, refreshVersion }: { service: 
                   checked={grant.role === 'Administrator' || grant.permissions.includes(permission.code)}
                   onChange={event => {
                     const enabled = event.target.checked
-                    if (window.confirm((enabled ? 'Grant ' : 'Revoke ') + permission.code + ' for ' + grant.role + '?')) {
-                      void operate(() => service.setRolePermission(grant.role, permission.code, enabled), 'Role permissions updated.')
-                    }
+                    const label = enabled ? 'Grant' : 'Revoke'
+                    confirm({ title: label + ' role permission?', description: label + ' ' + permission.code + ' for ' + roleLabels[grant.role] + '.',
+                      action: label + ' permission', danger: !enabled },
+                    () => void operate(signal => service.setRolePermission(grant.role, permission.code, enabled, signal), 'Role permissions updated.'))
                   }} />
               </td>)}</tr>)}</tbody>
           </table>

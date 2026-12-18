@@ -22,7 +22,7 @@ export function StaffSettings({ data, busy, setPermission, addDepartment, setAss
   return <>
     <Card>
       <h2 id="demo-permission-heading">Demo role-permission matrix</h2>
-      <p className="muted">Changes here affect this preview only.</p>
+      <p className="muted">Changes here affect this preview only. Administrator permissions are locked.</p>
       {/* Tek kontrol kümesi masaüstünde tablo, mobilde rol kartları olarak sunulur. */}
       <div className="permission-region" role="region" aria-labelledby="demo-permission-heading" tabIndex={0}>
         <table className="data-table permission-table" role="table">
@@ -31,7 +31,7 @@ export function StaffSettings({ data, busy, setPermission, addDepartment, setAss
             <th scope="row" role="rowheader">{roleLabels[role]}</th>
             {permissions.map(([permission, label]) => <td key={permission} role="cell">
               <label className="permission-control">
-                <input type="checkbox" aria-label={roleLabels[role] + ': ' + label} disabled={busy}
+                <input type="checkbox" aria-label={roleLabels[role] + ': ' + label} disabled={busy || role === 'Administrator'}
                   checked={data.rolePermissions[role].includes(permission)}
                   onChange={event => setPermission(role, permission, event.target.checked)} />
                 <span aria-hidden="true">{label}</span>

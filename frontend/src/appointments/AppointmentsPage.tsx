@@ -1,5 +1,6 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { DateField } from '../components/DateField'
+import { useFeedback } from '../components/FeedbackProvider'
 import { isDateOnly } from '../components/dateOnly'
 import { useResource } from '../components/useResource'
 import { Alert, Button, Card, TextField } from '../components/ui'
@@ -9,8 +10,8 @@ import { WorkflowError } from '../sprintWorkflows/http'
 import { Resource, SelectField, useAction, WorkflowPage } from '../sprintWorkflows/ui'
 import { formatHospitalDate, hospitalDate, slotTime, statusLabel, type AppointmentService, type AppointmentStatus, type PatientChoice, type ScheduleItem, type Slot } from './model'
 
-function PatientPicker({ service, disabled, selected, onSelect }: {
-  service: AppointmentService; disabled: boolean; selected: PatientChoice | null; onSelect: (patient: PatientChoice | null) => void
+export function PatientPicker({ service, disabled, selected, onSelect }: {
+  service: Pick<AppointmentService, 'patients'>; disabled: boolean; selected: PatientChoice | null; onSelect: (patient: PatientChoice | null) => void
 }) {
   const [mode, setMode] = useState<SearchMode>('name')
   const [text, setText] = useState('')
@@ -64,11 +65,11 @@ function SlotPicker({ service, clinicianId, date, selected, disabled, onChange, 
     : <p role="status">No available slots for this date.</p>}</Resource></div>
 }
 
-export function AppointmentsPage({ service, examinations, demo }: {
-  service: AppointmentService | null; examinations: ExaminationService | null; demo: boolean
+export function AppointmentsPage({ service, examinations, demo, canCheckIn }: {
+  service: AppointmentService | null; examinations: ExaminationService | null; demo: boolean; canCheckIn: boolean
 }) {
-  return <WorkflowPage title="Appointments" description="Book, cancel, reschedule or check in a patient." demo={demo}>
-    {service ? <AppointmentWorkflow service={service} examinations={examinations} demo={demo} />
+  return <WorkflowPage title="Appointments" description={canCheckIn ? 'Book, cancel, reschedule or check in a patient.' : 'Book, cancel or reschedule appointments.'} demo={demo}>
+    {service ? <AppointmentWorkflow service={service} examinations={canCheckIn ? examinations : null} demo={demo} canCheckIn={canCheckIn} />
       : <Alert>Appointments are unavailable with this development sign-in. Enable the sprint demo to use synthetic records.</Alert>}
   </WorkflowPage>
 }
@@ -83,8 +84,8 @@ export function AppointmentRowActions({ status, busy, onCancel, onReschedule, on
   </> : <span className="muted">—</span>}</div>
 }
 
-function AppointmentWorkflow({ service, examinations, demo }: {
-  service: AppointmentService; examinations: ExaminationService | null; demo: boolean
+function AppointmentWorkflow({ service, examinations, demo, canCheckIn }: {
+  service: AppointmentService; examinations: ExaminationService | null; demo: boolean; canCheckIn: boolean
 }) {
   const today = hospitalDate()
   const [department, setDepartment] = useState('')
@@ -97,6 +98,7 @@ function AppointmentWorkflow({ service, examinations, demo }: {
   const [targetSlot, setTargetSlot] = useState<Slot | null>(null)
   const [revision, setRevision] = useState(0)
   const action = useAction()
+  const { confirm } = useFeedback()
   const loadDepartments = useCallback((signal: AbortSignal) => service.departments(signal), [service])
   const departments = useResource(loadDepartments)
   const loadDoctors = useCallback((signal: AbortSignal) => service.clinicians(department, signal), [service, department])
@@ -112,7 +114,7 @@ function AppointmentWorkflow({ service, examinations, demo }: {
   }
 
   function refreshOnConflict(error: unknown) {
-    if (error instanceof WorkflowError && ['409', 'SLOT_UNAVAILABLE', 'APPOINTMENT_STATE_CONFLICT'].includes(error.code)) refresh()
+    if (error instanceof WorkflowError && ['409', 'CONFLICT', 'SLOT_UNAVAILABLE', 'APPOINTMENT_STATE_CONFLICT', 'PATIENT_ALREADY_BOOKED'].includes(error.code)) refresh()
   }
 
   function resetSelection() {
@@ -147,7 +149,6 @@ function AppointmentWorkflow({ service, examinations, demo }: {
           onValueChange={value => { setDate(value); resetSelection() }} />
       </div>
     </Card>
-    {action.feedback}
     <Card>
       <h2>Book an appointment</h2>
       <PatientPicker service={service} disabled={action.busy} selected={patient} onSelect={setPatient} />
@@ -159,7 +160,7 @@ function AppointmentWorkflow({ service, examinations, demo }: {
     </Card>
     <Card>
       <h2 id="appointments-table">Appointments for selected doctor</h2>
-      {!examinations && <p className="muted">Check-in is unavailable in this release.</p>}
+      {canCheckIn && !examinations && <p className="muted">Check-in is unavailable in this release.</p>}
       {!clinician || !isDateOnly(date) ? <p className="muted">Select a doctor and date to view appointments.</p>
         : <Resource resource={schedule} loading="Loading appointments…">{rows => rows.length
           ? <div className="table-scroll" role="region" aria-labelledby="appointments-table" tabIndex={0}>
@@ -169,10 +170,10 @@ function AppointmentWorkflow({ service, examinations, demo }: {
               <td><time dateTime={row.startsAt}>{slotTime(row)}</time></td><td className="nowrap">{statusLabel[row.status]}</td>
               <td><AppointmentRowActions status={row.status} busy={action.busy}
                 onCancel={() => {
-                  if (!window.confirm('Cancel the appointment for ' + row.patientName + ' at ' + slotTime(row) + '?')) return
-                  void action.run(signal => service.cancel(row.id, signal), () => {
+                  confirm({ title: 'Cancel appointment?', description: 'Cancel the appointment for ' + row.patientName + ' at ' + slotTime(row) + '.',
+                    action: 'Cancel appointment', danger: true }, () => void action.run(signal => service.cancel(row.id, signal), () => {
                     setMove(null); refresh(); return prefix + 'Appointment cancelled for ' + row.patientName + '.'
-                  }, refreshOnConflict)
+                  }, refreshOnConflict))
                 }}
                 onReschedule={() => {
                   setMove(row); setTargetDate(date >= today ? date : today); setTargetSlot(null); action.clear()

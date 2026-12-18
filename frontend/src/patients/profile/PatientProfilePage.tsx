@@ -84,7 +84,8 @@ export function PatientProfilePage({ patientId, sprint, ...props }: ProfileMode 
           : <ReadOnlyPatientDetails patient={record.patient} historyAction={historyAction} />)}
     </Card>
     {patientId && !error && record.status === 'ready' && historyOpen && historyService && sprint?.clinical
-      && <PatientExaminationHistory service={historyService} clinical={sprint.clinical} patientId={patientId} />}
+      && <PatientExaminationHistory service={historyService} clinical={sprint.clinical} patientId={patientId}
+        laboratory={hasPermission(role, 'viewLabResults') ? sprint.laboratory : null} demo={sprint.mode === 'demo'} />}
   </section>
 }
 

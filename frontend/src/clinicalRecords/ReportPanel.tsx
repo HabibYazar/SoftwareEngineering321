@@ -57,7 +57,7 @@ export function ReportPanel({ service, patientId, demo, demoPdf }: {
       anchor.click()
       anchor.remove()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-      return 'PDF download started.'
+      return (demo ? 'Demo: ' : '') + 'PDF download started.'
     })
   }
 
@@ -78,7 +78,6 @@ export function ReportPanel({ service, patientId, demo, demoPdf }: {
       <div className="admin-actions">{report.attachment && <Button variant="secondary" disabled={download.busy}
         onClick={() => downloadPdf(report)}>Download PDF</Button>}
       <Button variant="tertiary" onClick={() => { setSelected(null); download.clear() }}>Close report</Button></div>
-      {download.feedback}
     </div>}</Resource>
     <h3>Create a report</h3>
     <form className="sprint-stack" onSubmit={submit} noValidate>
@@ -106,7 +105,6 @@ export function ReportPanel({ service, patientId, demo, demoPdf }: {
           <Button variant="tertiary" disabled={action.busy} onClick={clearFile}>Remove attachment</Button></>}
         <Button type="submit" disabled={action.busy} loading={action.busy}>Save report</Button>
       </div>
-      {action.feedback}
     </form>
   </Card>
 }
