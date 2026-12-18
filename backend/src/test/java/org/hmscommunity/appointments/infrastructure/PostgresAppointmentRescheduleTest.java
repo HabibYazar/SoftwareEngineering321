@@ -73,6 +73,21 @@ class PostgresAppointmentRescheduleTest extends PostgresAppointmentSupport {
         bookViaApi(slot(10, 0));
     }
 
+    /** #305: taşıma, hastanın başka doktordaki aktif randevusunun saatine 409 PATIENT_ALREADY_BOOKED ile reddedilir. */
+    @Test
+    void movingOntoAnotherAppointmentOfThePatientIsRejectedAndTheOriginalStays() throws Exception {
+        UUID id = bookViaApi(slot(10, 0));
+        service.book(patientId, otherPhysician.staffMemberId(), slot(11, 0), slot(11, 15), receptionist);
+
+        reschedule(id, slot(11, 0), receptionistToken).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("PATIENT_ALREADY_BOOKED"));
+        assertThat(startOf(id)).isEqualTo(slot(10, 0));
+        // Ön kontrol atlansa bile indeks aynı kodla reddeder.
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> repository.move(id, new TimeSlot(slot(11, 0), slot(11, 15)),
+            receptionist)).isInstanceOf(org.hmscommunity.appointments.application.PatientAlreadyBookedException.class);
+        assertThat(startOf(id)).isEqualTo(slot(10, 0));
+    }
+
     @Test
     void takenSlotLeavesTheOriginalIntact() throws Exception {
         UUID id = bookViaApi(slot(10, 0));

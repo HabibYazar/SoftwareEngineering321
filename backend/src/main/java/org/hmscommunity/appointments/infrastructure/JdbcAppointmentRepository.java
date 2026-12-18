@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.hmscommunity.appointments.application.AppointmentNotFoundException;
 import org.hmscommunity.appointments.application.AppointmentRepository;
+import org.hmscommunity.appointments.application.PatientAlreadyBookedException;
 import org.hmscommunity.appointments.application.ClinicianNotFoundException;
 import org.hmscommunity.appointments.application.ScheduledAppointment;
 import org.hmscommunity.appointments.application.SlotUnavailableException;
@@ -150,9 +151,24 @@ class JdbcAppointmentRepository implements AppointmentRepository {
             .orElseThrow(AppointmentNotFoundException::new);
     }
 
+    @Override
+    public boolean patientHasActiveAppointment(UUID patientId, Instant startsAt, UUID exceptAppointmentId) {
+        return database.jdbc().sql("""
+                SELECT EXISTS (SELECT 1 FROM appointments
+                               WHERE patient_id = ? AND starts_at = ? AND status <> 'CANCELLED'
+                                 AND id IS DISTINCT FROM ?)
+                """)
+            .params(patientId, utc(startsAt), exceptAppointmentId)
+            .query(Boolean.class).single();
+    }
+
     private static RuntimeException translate(DataAccessException failure) {
         if (PostgresErrors.violates(failure, "uq_appointments_active_slot")) {
             return new SlotUnavailableException();
+        }
+        // V17 (#305): eşzamanlı iki istekte ön kontrolü geçen ikinci randevu.
+        if (PostgresErrors.violates(failure, "uq_appointments_patient_active_slot")) {
+            return new PatientAlreadyBookedException();
         }
         if (PostgresErrors.hasSqlState(failure, PostgresErrors.PHYSICIAN_NOT_BOOKABLE)) {
             return new ClinicianNotFoundException();

@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import org.hmscommunity.appointments.application.AppointmentRepository;
+import org.hmscommunity.appointments.application.PatientAlreadyBookedException;
 import org.hmscommunity.appointments.application.ScheduledAppointment;
 import org.hmscommunity.appointments.application.SlotUnavailableException;
 import org.hmscommunity.appointments.domain.Appointment;
@@ -31,6 +32,8 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
     public static final ZoneId ZONE = ZoneId.of("Europe/Istanbul");
     /** Hafta içi 09:00-12:00 ve 13:00-17:00 çalışan sentetik doktor. */
     public static final UUID CLINICIAN = UUID.fromString("5e0d0000-0000-4000-8000-0000000000c1");
+    /** Aynı saatlerde çalışan ikinci sentetik doktor (#305: hasta başka doktorla da çift randevu alamaz). */
+    public static final UUID OTHER_CLINICIAN = UUID.fromString("5e0d0000-0000-4000-8000-0000000000c2");
     public static final List<WorkingInterval> WEEKDAY_HOURS = List.of(
         new WorkingInterval(LocalTime.of(9, 0), LocalTime.of(12, 0)),
         new WorkingInterval(LocalTime.of(13, 0), LocalTime.of(17, 0)));
@@ -44,7 +47,7 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
 
     @Override
     public boolean isBookable(UUID clinicianId) {
-        return CLINICIAN.equals(clinicianId);
+        return CLINICIAN.equals(clinicianId) || OTHER_CLINICIAN.equals(clinicianId);
     }
 
     @Override
@@ -116,12 +119,22 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
         appointments.clear();
     }
 
+    @Override
+    public boolean patientHasActiveAppointment(UUID patientId, Instant startsAt, UUID exceptAppointmentId) {
+        return appointments.values().stream().anyMatch(a -> !a.id().equals(exceptAppointmentId)
+            && a.patientId().equals(patientId) && a.startsAt().equals(startsAt) && a.status() != AppointmentStatus.CANCELLED);
+    }
+
+    /** Veritabanındaki iki kısmi UNIQUE indeksi (doktor + saat, hasta + saat; iptaller hariç) taklit eder. */
     private void requireFree(Appointment candidate) {
         boolean taken = appointments.values().stream().anyMatch(a -> !a.id().equals(candidate.id())
             && a.clinicianId().equals(candidate.clinicianId()) && a.startsAt().equals(candidate.startsAt())
             && a.status() != AppointmentStatus.CANCELLED);
         if (taken) {
             throw new SlotUnavailableException();
+        }
+        if (patientHasActiveAppointment(candidate.patientId(), candidate.startsAt(), candidate.id())) {
+            throw new PatientAlreadyBookedException();
         }
     }
 }

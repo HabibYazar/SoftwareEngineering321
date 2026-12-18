@@ -57,6 +57,24 @@ class AppointmentBookingServiceTest {
             SyntheticPatients.mildDetails()), RECEPTIONIST).id();
     }
 
+    /** #305: aynı hasta aynı başlangıçta başka doktordan randevu alamaz; iptal edilen randevu saati tutmaz. */
+    @Test
+    void patientCannotBeBookedTwiceAtTheSameStartEvenWithAnotherClinician() {
+        Appointment first = book(TEN);
+
+        assertThatThrownBy(() -> service.book(patientId, InMemoryAppointmentRepository.OTHER_CLINICIAN, TEN,
+                TEN.plusSeconds(900), RECEPTIONIST))
+            .isInstanceOfSatisfying(PatientAlreadyBookedException.class, ex -> {
+                assertThat(ex.code()).isEqualTo("PATIENT_ALREADY_BOOKED");
+                assertThat(ex.status().value()).isEqualTo(409);
+            });
+        assertThat(appointments.count()).isEqualTo(1);
+
+        service.cancel(first.id(), RECEPTIONIST);
+        assertThat(service.book(patientId, InMemoryAppointmentRepository.OTHER_CLINICIAN, TEN, TEN.plusSeconds(900),
+            RECEPTIONIST).clinicianId()).isEqualTo(InMemoryAppointmentRepository.OTHER_CLINICIAN);
+    }
+
     private Appointment book(Instant start) {
         return service.book(patientId, CLINICIAN, start, start.plus(TimeSlot.LENGTH), RECEPTIONIST);
     }

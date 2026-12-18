@@ -66,7 +66,8 @@ public class AppointmentService {
 
     /**
      * US-11 (#185): randevu oluşturma. Kurallar önce burada (anlaşılır hata için) uygulanır; eşzamanlı iki
-     * istekte ikincisini veritabanındaki kısmi UNIQUE indeks reddeder (409 SLOT_UNAVAILABLE).
+     * istekte ikincisini veritabanındaki kısmi UNIQUE indeksler reddeder: doktorun slotu doluysa
+     * 409 SLOT_UNAVAILABLE, hastanın aynı saatte başka aktif randevusu varsa 409 PATIENT_ALREADY_BOOKED (#305).
      */
     public Appointment book(UUID patientId, UUID clinicianId, Instant startsAt, Instant endsAt,
             AuthenticatedStaff actor) {
@@ -75,6 +76,7 @@ public class AppointmentService {
             throw new PatientNotFoundException();
         }
         requireOpenSlot(clinicianId, slot);
+        requirePatientFree(patientId, slot, null);
         return appointments.insert(Appointment.schedule(UUID.randomUUID(), patientId, clinicianId, slot), actor);
     }
 
@@ -98,6 +100,7 @@ public class AppointmentService {
             return current;
         }
         requireOpenSlot(current.clinicianId(), slot);
+        requirePatientFree(current.patientId(), slot, appointmentId);
         return appointments.move(appointmentId, slot, actor);
     }
 
@@ -177,6 +180,13 @@ public class AppointmentService {
         }
         if (!appointments.occupiedStarts(clinicianId, slot.startsAt(), slot.endsAt()).isEmpty()) {
             throw new SlotUnavailableException();
+        }
+    }
+
+    /** #305: hasta aynı başlangıç saatinde, başka doktorla da olsa, ikinci aktif randevu alamaz. */
+    private void requirePatientFree(UUID patientId, TimeSlot slot, UUID exceptAppointmentId) {
+        if (appointments.patientHasActiveAppointment(patientId, slot.startsAt(), exceptAppointmentId)) {
+            throw new PatientAlreadyBookedException();
         }
     }
 

@@ -31,6 +31,13 @@ public interface AppointmentRepository {
     /** [from, to) aralığında iptal edilmemiş randevuların başlangıçları. */
     Set<Instant> occupiedStarts(UUID clinicianId, Instant from, Instant to);
 
+    /**
+     * #305: hastanın bu başlangıç saatinde iptal edilmemiş başka bir randevusu var mı (doktor fark etmez)?
+     *
+     * @param exceptAppointmentId taşınan randevunun kendisi; yeni randevuda {@code null}
+     */
+    boolean patientHasActiveAppointment(UUID patientId, Instant startsAt, UUID exceptAppointmentId);
+
     /** Yeni randevuyu ekler; slot bu arada dolmuşsa {@link SlotUnavailableException} fırlatır. */
     Appointment insert(Appointment appointment, AuthenticatedStaff actor);
 
