@@ -15,9 +15,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * US-05 (#170): yöneticinin departman eklemesi ({@code POST /api/v1/departments}). Erişim
+ * US-05 (#167, #170): yöneticinin departman eklemesi ({@code POST /api/v1/departments}). Erişim
  * {@code DEPARTMENT_MANAGE} iznine bağlıdır. Ad 1–100 karakterdir ve büyük/küçük harf duyarsız benzersizdir
  * (V1 {@code uq_departments_name}); ekleme veritabanı tetikleyicisiyle loglanır.
+ *
+ * <p>Karşılaştırma Türkçe ICU harmanlamasıyla yapılır: veritabanının varsayılan {@code lower()} işlevi yerel
+ * ayara bağlıdır ve {@code İ/I} harflerini eşlemeyebilir; böylece "SENTETİK BÖLÜM" ile "Sentetik Bölüm" aynı sayılır.
  */
 @RestController
 class DepartmentAdministrationController {
@@ -40,7 +43,10 @@ class DepartmentAdministrationController {
             throw new RequestValidationException(List.of(new FieldViolation("name", name.isEmpty() ? "NotBlank" : "Size",
                 name.isEmpty() ? "must not be blank" : "size must be between 1 and " + MAX_NAME_LENGTH)));
         }
-        boolean exists = database.jdbc().sql("SELECT EXISTS (SELECT 1 FROM departments WHERE lower(name) = lower(?))")
+        boolean exists = database.jdbc().sql("""
+                SELECT EXISTS (SELECT 1 FROM departments
+                               WHERE lower(name COLLATE "tr-TR-x-icu") = lower(CAST(? AS text) COLLATE "tr-TR-x-icu"))
+                """)
             .param(name).query(Boolean.class).single();
         if (exists) {
             throw new RequestValidationException(List.of(new FieldViolation("name", "Unique", "is already in use")));

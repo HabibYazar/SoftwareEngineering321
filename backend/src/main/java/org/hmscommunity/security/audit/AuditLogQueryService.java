@@ -2,11 +2,12 @@ package org.hmscommunity.security.audit;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import org.hmscommunity.common.HospitalTime;
 import org.hmscommunity.common.web.FieldViolation;
 import org.hmscommunity.common.web.RequestValidationException;
 import org.hmscommunity.security.AuthenticatedStaff;
@@ -19,8 +20,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * US-04 (#154): yöneticinin denetim kayıtlarını kullanıcıya, eylem türüne ve tarih aralığına göre araması.
  *
- * <p>Tarihler UTC günleridir: {@code from} günün başından, {@code to} o günün sonuna kadar (dahil) arar.
- * Bilinmeyen bir kullanıcı adı hata değil, boş sonuçtur.
+ * <p>Tarihler hastane saat dilimindeki (Europe/Istanbul) günlerdir: {@code from} o günün başından, {@code to} o günün
+ * sonuna kadar (dahil) arar. Yönetici ekranındaki tarih seçicisi yerel günü gönderir; UTC günü kullanılsaydı
+ * 00:00-03:00 arasındaki olaylar yanlış güne düşerdi. Bilinmeyen bir kullanıcı adı hata değil, boş sonuçtur.
+ * Kullanıcı adları yalnızca ASCII küçük harftir; Türkçe klavyeyle yazılan "İ/ı" harfleri "i" sayılır.
  */
 @Service
 public class AuditLogQueryService {
@@ -32,9 +35,11 @@ public class AuditLogQueryService {
     static final int MAX_USERNAME_LENGTH = 50;
 
     private final AuditLogReader reader;
+    private final HospitalTime hospitalTime;
 
-    public AuditLogQueryService(AuditLogReader reader) {
+    public AuditLogQueryService(AuditLogReader reader, HospitalTime hospitalTime) {
         this.reader = reader;
+        this.hospitalTime = hospitalTime;
     }
 
     public List<AuditActionInfo> actions() {
@@ -45,7 +50,7 @@ public class AuditLogQueryService {
     public AuditLogPage search(String username, String action, LocalDate from, LocalDate to, Integer limit,
             Integer offset, AuthenticatedStaff actor) {
         List<FieldViolation> violations = new ArrayList<>();
-        String user = username == null || username.isBlank() ? null : username.strip();
+        String user = username == null || username.isBlank() ? null : asciiUsername(username.strip());
         if (user != null && user.length() > MAX_USERNAME_LENGTH) {
             violations.add(new FieldViolation("username", "Size", "size must be between 1 and " + MAX_USERNAME_LENGTH));
         }
@@ -80,7 +85,12 @@ public class AuditLogQueryService {
             to == null ? null : startOf(to.plusDays(1)), pageSize, skip), actor);
     }
 
-    private static OffsetDateTime startOf(LocalDate day) {
-        return day == null ? null : day.atStartOfDay().atOffset(ZoneOffset.UTC);
+    private OffsetDateTime startOf(LocalDate day) {
+        return day == null ? null : day.atStartOfDay(hospitalTime.zone()).toOffsetDateTime();
+    }
+
+    /** Türkçe yerel ayarla büyütülmüş ASCII kullanıcı adını ("TEST.RECEPTİONİST") geri çevirir. */
+    static String asciiUsername(String value) {
+        return value.replace('İ', 'i').replace('ı', 'i').toLowerCase(Locale.ROOT);
     }
 }

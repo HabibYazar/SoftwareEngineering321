@@ -16,7 +16,10 @@ info:
     503 (code INTEGRATION_PENDING) instead of fabricating data.
     All other operations remain planned. Synthetic test data only; not for clinical use.
     Staff roles: Administrator, Receptionist, Physician, Nurse,
-    Patient Care Assistant, Lab Technician, Cleaning Staff.
+    Patient Care Assistant, Lab Technician, Cleaning Staff and Doctor (V21, #323).
+    Doctor starts with the permissions of Physician and counts as a physician everywhere
+    (department, doctor directory, booking, examinations, admissions and shifts); the
+    Administrator changes the two roles' permissions separately.
     Authorization (US-02) is deny-by-default: missing/invalid/revoked token -> 401,
     authenticated role without permission -> 403 (code ACCESS_DENIED). Permissions
     are read from the database role-permission matrix on every request (Administrator
@@ -41,6 +44,8 @@ tags:
   - name: Outpatient
   - name: Records
   - name: Laboratory
+  - name: Administration
+  - name: Inpatient
 paths:
   /health:
     get:
@@ -243,6 +248,279 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Department' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Departments, Administration]
+      operationId: createDepartment
+      summary: Add a department (US-05, implemented)
+      description: |
+        Requires DEPARTMENT_MANAGE (Administrator). The name is trimmed, inner spaces are
+        collapsed and it must be unique ignoring case with Turkish letters (İ/i, I/ı);
+        a duplicate returns 400 with field name, code Unique. Audited by the database.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewDepartment' }
+      responses:
+        '201':
+          description: Created department
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Department' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff-accounts:
+    get:
+      tags: [Administration]
+      operationId: listStaffAccounts
+      summary: List staff accounts (US-05, implemented)
+      description: Requires STAFF_ACCOUNT_MANAGE (Administrator). Password hashes are never returned.
+      responses:
+        '200':
+          description: Every staff account, ordered by last name, first name and username
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StaffAccount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Administration]
+      operationId: createStaffAccount
+      summary: Create a staff member and account (US-05, implemented)
+      description: |
+        Requires STAFF_ACCOUNT_MANAGE. The password is temporary (must be changed) and is stored
+        only as a BCrypt hash. Duplicate usernames return 400 (field username, code Unique).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewStaffAccount' }
+      responses:
+        '201':
+          description: Created account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAccount' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff-accounts/{accountId}:
+    put:
+      tags: [Administration]
+      operationId: updateStaffAccount
+      summary: Edit a staff member and change the role (US-05, implemented)
+      description: |
+        Requires STAFF_ACCOUNT_MANAGE. A role change ends the account's sessions. Administrators
+        cannot change their own role (409 SELF_ROLE_CHANGE); the last active administrator keeps
+        the role (409 LAST_ADMINISTRATOR). A stale version returns 409 CONCURRENT_UPDATE.
+        Leaving the physician category (Physician, Doctor) removes the department assignment.
+      parameters:
+        - $ref: '#/components/parameters/accountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffAccountChanges' }
+      responses:
+        '200':
+          description: Updated account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAccount' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff-accounts/{accountId}/deactivate:
+    post:
+      tags: [Administration]
+      operationId: deactivateStaffAccount
+      summary: Deactivate an account (US-05, implemented)
+      description: |
+        Requires STAFF_ACCOUNT_MANAGE. Ends the account's sessions; a deactivated user cannot sign
+        in. Own account: 409 SELF_DEACTIVATION. Last active administrator: 409 LAST_ADMINISTRATOR.
+      parameters:
+        - $ref: '#/components/parameters/accountId'
+      responses:
+        '200':
+          description: Deactivated account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAccount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff-accounts/{accountId}/activate:
+    post:
+      tags: [Administration]
+      operationId: activateStaffAccount
+      summary: Reactivate an account (US-05, implemented)
+      parameters:
+        - $ref: '#/components/parameters/accountId'
+      responses:
+        '200':
+          description: Active account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAccount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff-accounts/{accountId}/password:
+    put:
+      tags: [Administration]
+      operationId: resetStaffPassword
+      summary: Reset a password (US-05, implemented)
+      description: |
+        Requires STAFF_ACCOUNT_MANAGE. Sets a temporary password (12 characters to 72 bytes) that
+        must be changed; the account's other sessions end. The password is never returned or logged.
+      parameters:
+        - $ref: '#/components/parameters/accountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordReset' }
+      responses:
+        '204': { description: Password replaced }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff-accounts/{accountId}/department:
+    put:
+      tags: [Administration, Departments]
+      operationId: assignStaffDepartment
+      summary: Assign a physician or doctor to a department (US-05, implemented)
+      description: |
+        Requires DEPARTMENT_MANAGE. Only Physician or Doctor staff (409 DOCTOR_ASSIGNMENT_CONFLICT)
+        and only an active department (400). departmentId null removes the assignment.
+      parameters:
+        - $ref: '#/components/parameters/accountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DepartmentAssignment' }
+      responses:
+        '200':
+          description: Updated account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAccount' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /role-permissions:
+    get:
+      tags: [Administration]
+      operationId: getRolePermissionMatrix
+      summary: Role-permission matrix (US-05, implemented)
+      description: |
+        Requires ROLE_PERMISSION_MANAGE (Administrator). The permission catalogue and each role's
+        grants from the database; changes take effect on the next request without a redeployment.
+      responses:
+        '200':
+          description: Permission catalogue and grants per role
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RolePermissionMatrix' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /role-permissions/{role}/{permission}:
+    parameters:
+      - in: path
+        name: role
+        required: true
+        schema: { $ref: '#/components/schemas/StaffRole' }
+      - in: path
+        name: permission
+        required: true
+        schema: { type: string, pattern: '^[A-Z][A-Z0-9_]*$' }
+    put:
+      tags: [Administration]
+      operationId: grantRolePermission
+      summary: Grant a permission to a role (US-05, implemented)
+      description: Requires ROLE_PERMISSION_MANAGE. Idempotent; audited by the database.
+      responses:
+        '204': { description: Granted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Administration]
+      operationId: revokeRolePermission
+      summary: Revoke a permission from a role (US-05, implemented)
+      description: |
+        Requires ROLE_PERMISSION_MANAGE. Administrator always keeps every permission
+        (409 ADMINISTRATOR_PERMISSIONS_LOCKED).
+      responses:
+        '204': { description: Revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /audit-events:
+    get:
+      tags: [Administration]
+      operationId: searchAuditEvents
+      summary: Search the audit log (US-04, implemented)
+      description: |
+        Requires AUDIT_LOG_VIEW (Administrator only). Newest first. from and to are days in the
+        hospital time zone (Europe/Istanbul), both inclusive. username is matched ignoring case
+        (Turkish İ/ı count as i); an unknown username returns an empty page. Each search is
+        itself audited (AUDIT_LOG_VIEWED). Event details (before/after values) are not listed.
+      parameters:
+        - { in: query, name: username, required: false, schema: { type: string, maxLength: 50 } }
+        - { in: query, name: action, required: false, description: A code from GET /audit-actions, schema: { type: string } }
+        - { in: query, name: from, required: false, schema: { type: string, format: date } }
+        - { in: query, name: to, required: false, description: Not before from, schema: { type: string, format: date } }
+        - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { in: query, name: offset, required: false, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200':
+          description: One page of matching events and the total count
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditEventPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /audit-actions:
+    get:
+      tags: [Administration]
+      operationId: listAuditActions
+      summary: Audit action catalogue for the action filter (US-04, implemented)
+      description: Requires AUDIT_LOG_VIEW.
+      responses:
+        '200':
+          description: Action codes ordered by id
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AuditAction' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
@@ -884,6 +1162,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    accountId:
+      name: accountId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
   schemas:
     WardOccupancy:
       type: object
@@ -922,7 +1205,7 @@ components:
         expiresAt: { type: string, format: date-time, description: Absolute expiry of the token }
         role:
           type: string
-          enum: [Administrator, Receptionist, Physician, Nurse, PatientCareAssistant, LabTechnician, CleaningStaff]
+          enum: [Administrator, Receptionist, Physician, Nurse, PatientCareAssistant, LabTechnician, CleaningStaff, Doctor]
     RelativeInformation:
       type: object
       required: [fullName, relationship, phone]
@@ -1227,6 +1510,114 @@ components:
             recordedAt: { type: string, format: date-time }
             referenceRange: { type: string, description: Human-readable reference range for the chosen test }
             outOfRange: { type: boolean, description: Flag values outside the test reference range }
+    StaffRole:
+      type: string
+      enum: [Administrator, Receptionist, Physician, Nurse, PatientCareAssistant, LabTechnician, CleaningStaff, Doctor]
+    NewDepartment:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+    StaffAccount:
+      type: object
+      required: [id, staffMemberId, username, firstName, lastName, displayName, role, status, version]
+      properties:
+        id: { type: string, format: uuid, description: Account id }
+        staffMemberId: { type: string, format: uuid, description: Staff member id (clinicianId in the directory) }
+        username: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        title: { type: string }
+        displayName: { type: string }
+        role: { $ref: '#/components/schemas/StaffRole' }
+        status: { type: string, enum: [ACTIVE, DEACTIVATED] }
+        departmentId: { type: string, format: uuid }
+        version: { type: integer, format: int64 }
+    NewStaffAccount:
+      type: object
+      required: [username, firstName, lastName, role, password]
+      properties:
+        username: { type: string, pattern: '^[a-z0-9._-]{3,50}$' }
+        firstName: { type: string, minLength: 1, maxLength: 100 }
+        lastName: { type: string, minLength: 1, maxLength: 100 }
+        title: { type: string, maxLength: 50 }
+        role: { $ref: '#/components/schemas/StaffRole' }
+        password: { type: string, format: password, minLength: 12, description: At most 72 bytes; temporary }
+    StaffAccountChanges:
+      type: object
+      required: [firstName, lastName, role, version]
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 100 }
+        lastName: { type: string, minLength: 1, maxLength: 100 }
+        title: { type: string, maxLength: 50 }
+        role: { $ref: '#/components/schemas/StaffRole' }
+        version: { type: integer, format: int64 }
+    PasswordReset:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, format: password, minLength: 12 }
+    DepartmentAssignment:
+      type: object
+      properties:
+        departmentId: { type: [string, 'null'], format: uuid }
+    PermissionInfo:
+      type: object
+      required: [code, module, story, description]
+      properties:
+        code: { type: string }
+        module: { type: string }
+        story: { type: string }
+        description: { type: string }
+    RoleGrants:
+      type: object
+      required: [role, permissions]
+      properties:
+        role: { $ref: '#/components/schemas/StaffRole' }
+        permissions:
+          type: array
+          items: { type: string }
+    RolePermissionMatrix:
+      type: object
+      required: [permissions, roles]
+      properties:
+        permissions:
+          type: array
+          items: { $ref: '#/components/schemas/PermissionInfo' }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/RoleGrants' }
+    AuditAction:
+      type: object
+      required: [code, category, description]
+      properties:
+        code: { type: string }
+        category: { type: string }
+        description: { type: string }
+    AuditEvent:
+      type: object
+      required: [id, occurredAt, action, result]
+      properties:
+        id: { type: integer, format: int64 }
+        occurredAt: { type: string, format: date-time }
+        actor: { type: string, description: Username; absent for system events }
+        actorRole: { type: string }
+        action: { type: string }
+        category: { type: string }
+        result: { type: string, enum: [SUCCESS, FAILURE, DENIED] }
+        entityType: { type: string }
+        entityId: { type: string, format: uuid }
+        source: { type: string }
+    AuditEventPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AuditEvent' }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
     Problem:
       type: object
       required: [title, status, code]
