@@ -23,7 +23,9 @@ public class AuditService {
         RECORD,
         SEARCH_RESULT,
         /** US-14: doktorun günlük programında hasta adının görünmesi. */
-        SCHEDULE
+        SCHEDULE,
+        /** US-23 (#299): açık yatış listesinde hasta adının görünmesi. */
+        ADMISSIONS
     }
 
     /** EMR'nin hangi bölümünün görüntülendiği. */

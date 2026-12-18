@@ -115,9 +115,29 @@ public class HttpSecurityConfiguration {
                     .hasAuthority(Permission.DEPARTMENT_MANAGE.authority())
                 .requestMatchers(HttpMethod.PUT, "/api/v1/staff/*/working-hours")
                     .hasAuthority(Permission.DEPARTMENT_MANAGE.authority())
-                // Optional US-22: only explicitly authorized staff may read a synthetic ward census.
+                // US-22 (#168): doluluk; kapalı servisler yalnızca servis yönetimi için (denetleyicide denetlenir).
                 .requestMatchers(HttpMethod.GET, "/api/v1/wards")
-                    .hasAuthority(Permission.WARD_OCCUPANCY_VIEW.authority())
+                    .hasAnyAuthority(Permission.WARD_OCCUPANCY_VIEW.authority(), Permission.WARD_MANAGE.authority())
+                // US-24 (#315): servis ve yatak yönetimi, yatak durumu ve temizlik listesi.
+                .requestMatchers(HttpMethod.POST, "/api/v1/wards", "/api/v1/wards/*/beds")
+                    .hasAuthority(Permission.WARD_MANAGE.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/wards/*")
+                    .hasAuthority(Permission.WARD_MANAGE.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/beds/*/status")
+                    .hasAnyAuthority(Permission.BED_STATUS_MANAGE.authority(), Permission.BED_CLEANING_COMPLETE.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/beds/*")
+                    .hasAuthority(Permission.WARD_MANAGE.authority())
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/beds/*")
+                    .hasAuthority(Permission.WARD_MANAGE.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/beds/cleaning")
+                    .hasAuthority(Permission.BED_CLEANING_COMPLETE.authority())
+                // US-23 (#299): yatış ve taburcu; hasta araması yatış formu içindir.
+                .requestMatchers(HttpMethod.GET, "/api/v1/admissions")
+                    .hasAuthority(Permission.ADMISSION_VIEW.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/admissions/patient-lookup")
+                    .hasAuthority(Permission.ADMISSION_MANAGE.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/admissions", "/api/v1/admissions/*/discharge")
+                    .hasAuthority(Permission.ADMISSION_MANAGE.authority())
                 // Açıkça tanımlanmamış her yol reddedilir (varsayılan olarak kapalı):
                 // anonim istek 401, kimliği doğrulanmış istek 403 alır.
                 .anyRequest().denyAll())

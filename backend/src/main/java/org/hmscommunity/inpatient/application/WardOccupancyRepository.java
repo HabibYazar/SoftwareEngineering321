@@ -1,15 +1,25 @@
 package org.hmscommunity.inpatient.application;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.hmscommunity.inpatient.domain.BedStatus;
 
-/** Read-only ward/bed census. No patient identifiers or admissions are exposed. */
+/** US-22 (#168): servis ve yatak doluluğu. Hasta kimliği veya yatış bilgisi içermez. */
 public interface WardOccupancyRepository {
-    List<Ward> list();
 
-    record Ward(UUID id, String name, List<Bed> beds) {
+    /** Servisler ada, yataklar etikete göre sıralı. {@code includeClosed} kapalı servisleri de ekler (yönetim). */
+    List<Ward> list(boolean includeClosed);
+
+    record Ward(UUID id, String name, boolean active, List<Bed> beds) {
     }
 
-    record Bed(UUID id, String label, boolean occupied) {
+    /** @param statusReason yalnızca durumu gerekçeli olan yatakta (ör. kullanım dışı) dolu */
+    record Bed(UUID id, String label, BedStatus status, String statusReason, Instant statusChangedAt, long version) {
+
+        /** V15 uyumluluğu: yalnızca {@code OCCUPIED} için true. */
+        public boolean occupied() {
+            return status == BedStatus.OCCUPIED;
+        }
     }
 }

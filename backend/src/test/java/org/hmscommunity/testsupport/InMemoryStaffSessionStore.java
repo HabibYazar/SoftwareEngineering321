@@ -32,18 +32,24 @@ public class InMemoryStaffSessionStore implements StaffSessionStore {
     /** Hekimin başlangıç izinleri; V21 (#323) Doktor rolüne aynılarını verir. */
     private static final Set<Permission> PHYSICIAN_PERMISSIONS = EnumSet.of(Permission.PATIENT_VIEW,
         Permission.APPOINTMENT_VIEW_OWN, Permission.ENCOUNTER_MANAGE, Permission.CLINICAL_RECORD_VIEW,
-        Permission.CLINICAL_RECORD_EDIT, Permission.CLINICAL_NOTE_EDIT, Permission.WARD_OCCUPANCY_VIEW);
+        Permission.CLINICAL_RECORD_EDIT, Permission.CLINICAL_NOTE_EDIT, Permission.WARD_OCCUPANCY_VIEW,
+        Permission.ADMISSION_VIEW, Permission.ADMISSION_MANAGE);
 
-    /** V1/V3/V4/V6/V7/V8, V17 (yatak doluluk ekranı, #166) ve V21 (Doktor, #323) sonrasındaki başlangıç rol–izin matrisi. */
+    /**
+     * V1/V3/V4/V6/V7/V8, V17 (yatak doluluk ekranı, #166), V18/V19 (yatış ve yatak yönetimi) ve V21 (Doktor, #323)
+     * sonrasındaki başlangıç rol–izin matrisi. Laboratuvar izinleri (V16) henüz backend enum'unda değildir.
+     */
     public static final Map<StaffRole, Set<Permission>> INITIAL_DATABASE_MATRIX = Map.of(
         StaffRole.ADMINISTRATOR, EnumSet.allOf(Permission.class),
         StaffRole.RECEPTIONIST, EnumSet.of(Permission.PATIENT_CREATE, Permission.PATIENT_VIEW,
             Permission.PATIENT_UPDATE, Permission.DOCTOR_DIRECTORY_VIEW, Permission.APPOINTMENT_CREATE,
             Permission.APPOINTMENT_VIEW, Permission.APPOINTMENT_CANCEL, Permission.APPOINTMENT_RESCHEDULE,
-            Permission.WARD_OCCUPANCY_VIEW),
+            Permission.WARD_OCCUPANCY_VIEW, Permission.ADMISSION_VIEW),
         StaffRole.PHYSICIAN, PHYSICIAN_PERMISSIONS,
         StaffRole.DOCTOR, PHYSICIAN_PERMISSIONS,
-        StaffRole.NURSE, EnumSet.of(Permission.WARD_OCCUPANCY_VIEW));
+        StaffRole.NURSE, EnumSet.of(Permission.WARD_OCCUPANCY_VIEW, Permission.ADMISSION_VIEW,
+            Permission.ADMISSION_MANAGE, Permission.BED_STATUS_MANAGE),
+        StaffRole.CLEANING_STAFF, EnumSet.of(Permission.BED_CLEANING_COMPLETE));
 
     /** {@code auth_login_failure} çağrısı: eşleşen hesap ve neden. */
     public record FailedLogin(StaffAccount matchedAccount, LoginFailureReason reason) {

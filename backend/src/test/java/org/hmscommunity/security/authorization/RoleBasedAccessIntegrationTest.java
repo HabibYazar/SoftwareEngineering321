@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -94,14 +95,44 @@ class RoleBasedAccessIntegrationTest {
             () -> put("/api/v1/encounters/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/clinical-note")
                 .contentType(MediaType.APPLICATION_JSON).content("{}")),
         LIST_ICD10_CODES(Permission.CLINICAL_RECORD_VIEW, () -> get("/api/v1/icd10-codes")),
-        LIST_WARDS(Permission.WARD_OCCUPANCY_VIEW, () -> get("/api/v1/wards"));
+        LIST_WARDS(Permission.WARD_OCCUPANCY_VIEW, () -> get("/api/v1/wards")),
+        LIST_ALL_WARDS(Permission.WARD_MANAGE, () -> get("/api/v1/wards").param("includeClosed", "true")),
+        CREATE_WARD(Permission.WARD_MANAGE,
+            () -> post("/api/v1/wards").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        UPDATE_WARD(Permission.WARD_MANAGE,
+            () -> put("/api/v1/wards/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        CREATE_BED(Permission.WARD_MANAGE,
+            () -> post("/api/v1/wards/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/beds").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        UPDATE_BED(Permission.WARD_MANAGE,
+            () -> put("/api/v1/beds/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        DELETE_BED(Permission.WARD_MANAGE,
+            () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/beds/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")),
+        CHANGE_BED_STATUS(EnumSet.of(Permission.BED_STATUS_MANAGE, Permission.BED_CLEANING_COMPLETE),
+            () -> put("/api/v1/beds/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/status").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        CLEANING_WORKLIST(Permission.BED_CLEANING_COMPLETE, () -> get("/api/v1/beds/cleaning")),
+        LIST_ADMISSIONS(Permission.ADMISSION_VIEW, () -> get("/api/v1/admissions")),
+        ADMIT_PATIENT(Permission.ADMISSION_MANAGE,
+            () -> post("/api/v1/admissions").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        DISCHARGE_PATIENT(Permission.ADMISSION_MANAGE,
+            () -> post("/api/v1/admissions/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/discharge")),
+        ADMISSION_PATIENT_LOOKUP(Permission.ADMISSION_MANAGE,
+            () -> get("/api/v1/admissions/patient-lookup").param("query", "x"));
 
-        public final Permission permission;
+        /** Bu izinlerden birine sahip rol yetkilendirmeyi geçer. */
+        public final Set<Permission> permissions;
         public final Supplier<MockHttpServletRequestBuilder> request;
 
         ProtectedRoute(Permission permission, Supplier<MockHttpServletRequestBuilder> request) {
-            this.permission = permission;
+            this(EnumSet.of(permission), request);
+        }
+
+        ProtectedRoute(Set<Permission> anyOf, Supplier<MockHttpServletRequestBuilder> request) {
+            this.permissions = anyOf;
             this.request = request;
+        }
+
+        public boolean allowedWith(Set<Permission> granted) {
+            return permissions.stream().anyMatch(granted::contains);
         }
     }
 
@@ -118,8 +149,7 @@ class RoleBasedAccessIntegrationTest {
         int statusCode = mvc.perform(route.request.get().header(HttpHeaders.AUTHORIZATION, bearer(token)))
             .andReturn().getResponse().getStatus();
 
-        if (InMemoryStaffSessionStore.INITIAL_DATABASE_MATRIX.getOrDefault(role, Set.of())
-                .contains(route.permission)) {
+        if (route.allowedWith(InMemoryStaffSessionStore.INITIAL_DATABASE_MATRIX.getOrDefault(role, Set.of()))) {
             // İzinli rol yetkilendirmeyi geçer; sonucu (200/201/400/404) iş kuralları belirler.
             assertThat(statusCode).isNotIn(401, 403);
         } else {

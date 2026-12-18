@@ -54,7 +54,7 @@ class PostgresAuthorizationTest extends PostgresIntegrationTest {
             .andReturn().getResponse().getStatus();
 
         // Veritabanısız testlerdeki beklentinin (başlangıç matrisi) aynısı gerçek veritabanıyla da sağlanmalıdır.
-        if (InMemoryStaffSessionStore.INITIAL_DATABASE_MATRIX.getOrDefault(role, Set.of()).contains(route.permission)) {
+        if (route.allowedWith(InMemoryStaffSessionStore.INITIAL_DATABASE_MATRIX.getOrDefault(role, Set.of()))) {
             assertThat(statusCode).isNotIn(401, 403);
         } else {
             assertThat(statusCode).isEqualTo(403);

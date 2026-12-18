@@ -47,6 +47,16 @@ public final class PostgresErrors {
     public static final String ADMINISTRATOR_PERMISSIONS_LOCKED = "HS005";
     /** V14: hekimin aynı gündeki çalışma saatleri çakışamaz. */
     public static final String WORKING_HOURS_OVERLAP = "HB006";
+    /** V18/V19: yatak müsait değil veya servisi kullanımda değil. */
+    public static final String BED_NOT_AVAILABLE = "HB008";
+    /** V18: hasta zaten yatıyor ya da yatış taburcu ile kapanmış. */
+    public static final String ADMISSION_STATE_CONFLICT = "HB009";
+    /** V19: yatağın durumu işleme izin vermiyor (dolu yatak yalnızca taburcuyla boşalır). */
+    public static final String BED_STATUS_CONFLICT = "HB010";
+    /** V20: hekimin vardiyaları çakışamaz (katalogda 400). */
+    public static final String SHIFT_OVERLAP = "HB011";
+    /** V20: vardiya yalnızca hekim kategorisindeki personele yazılır (katalogda 400). */
+    public static final String SHIFT_STAFF_NOT_PHYSICIAN = "HB012";
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<List<Map<String, Object>>> FIELD_ERRORS = new TypeReference<>() {
@@ -127,7 +137,17 @@ public final class PostgresErrors {
             case SELF_DEACTIVATION -> new ApiException(HttpStatus.CONFLICT, "SELF_DEACTIVATION", "Own account",
                 "Administrators cannot deactivate or delete their own account.");
             case DOCTOR_ASSIGNMENT_CONFLICT -> new ApiException(HttpStatus.CONFLICT, "DOCTOR_ASSIGNMENT_CONFLICT",
-                "Assignment not allowed", "Only Physician staff can be assigned, and only to an active department.");
+                "Assignment not allowed", "Only Physician or Doctor staff can be assigned, and only to an active department.");
+            case BED_NOT_AVAILABLE -> new ApiException(HttpStatus.CONFLICT, "BED_NOT_AVAILABLE", "Bed not available",
+                "The bed is not available or its ward is not in use.");
+            case ADMISSION_STATE_CONFLICT -> new ApiException(HttpStatus.CONFLICT, "ADMISSION_STATE_CONFLICT",
+                "Admission state conflict", "The patient is already admitted, or this admission has already ended.");
+            case BED_STATUS_CONFLICT -> new ApiException(HttpStatus.CONFLICT, "BED_STATUS_CONFLICT", "Bed status conflict",
+                "The bed status does not allow this operation. A bed with an admitted patient is freed only by discharge.");
+            case SHIFT_OVERLAP -> new ApiException(HttpStatus.BAD_REQUEST, "SHIFT_OVERLAP", "Shift overlap",
+                "A physician's shifts must not overlap.");
+            case SHIFT_STAFF_NOT_PHYSICIAN -> new ApiException(HttpStatus.BAD_REQUEST, "SHIFT_STAFF_NOT_PHYSICIAN",
+                "Not a physician", "Shifts and on-call duty can only be assigned to Physician or Doctor staff.");
             case ADMINISTRATOR_PERMISSIONS_LOCKED -> new ApiException(HttpStatus.CONFLICT,
                 "ADMINISTRATOR_PERMISSIONS_LOCKED", "Administrator permissions locked",
                 "Administrators always hold every permission.");
