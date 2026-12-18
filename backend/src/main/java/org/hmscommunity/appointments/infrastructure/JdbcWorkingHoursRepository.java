@@ -27,7 +27,7 @@ class JdbcWorkingHoursRepository implements WorkingHoursRepository {
     public boolean isPhysician(UUID staffMemberId) {
         return database.jdbc().sql("""
                 SELECT EXISTS (SELECT 1 FROM staff_members s JOIN roles r ON r.id = s.role_id
-                               WHERE s.id = ? AND r.code = 'Physician')
+                               WHERE s.id = ? AND r.is_physician)
                 """)
             .param(staffMemberId).query(Boolean.class).single();
     }

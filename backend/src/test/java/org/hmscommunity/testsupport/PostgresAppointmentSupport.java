@@ -58,6 +58,19 @@ public abstract class PostgresAppointmentSupport extends PostgresIntegrationTest
             receptionist).id();
     }
 
+    /**
+     * Randevuyu, tetikleyicileri bu işlem için devre dışı bırakarak hastane saatiyle verilen güne taşır. Kâğıttan
+     * geç girilen geçmiş randevuları ve bugünün saati geçmiş randevularını taklit eder (#304); geçmişe randevu
+     * vermeyi yasaklayan kural (HB003) yeni randevu içindir.
+     */
+    protected static void moveAppointment(UUID appointmentId, LocalDate day, LocalTime time) {
+        Instant start = day.atTime(time).atZone(ZONE).toInstant();
+        database().admin().sql("DO $$ BEGIN PERFORM set_config('session_replication_role', 'replica', true); "
+            + "UPDATE appointments SET starts_at = '%s', ends_at = '%s' WHERE id = '%s'; END $$"
+                .formatted(start, start.plusSeconds(900), appointmentId))
+            .update();
+    }
+
     protected static Instant slot(int hour, int minute) {
         return DAY.atTime(LocalTime.of(hour, minute)).atZone(ZONE).toInstant();
     }
