@@ -32,7 +32,7 @@ test('ward HTTP API reads the authorized persisted bed census', async () => {
 
 test('unauthorized staff never reach the ward HTTP transport', async () => {
   let calls = 0
-  const request = createAuthorizedRequest(sessionFor('Receptionist'), 'viewWardDemo', async () => {
+  const request = createAuthorizedRequest(sessionFor('CleaningStaff'), 'viewWardDemo', async () => {
     ++calls
     return Response.json([ward])
   })

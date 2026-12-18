@@ -3,6 +3,12 @@ import { isPatientId } from '../patients/validation.ts'
 
 const messages: Record<string, string> = {
   SLOT_UNAVAILABLE: 'That slot is no longer available. Choose another time.',
+  PATIENT_ALREADY_BOOKED: 'The patient already has an appointment at this time.',
+  SELF_DEACTIVATION: 'You cannot deactivate your own account.',
+  SELF_ROLE_CHANGE: 'You cannot change your own role.',
+  LAST_ADMINISTRATOR: 'At least one Administrator account must remain active.',
+  DOCTOR_ASSIGNMENT_CONFLICT: 'Only physicians can be assigned to an active department.',
+  ADMINISTRATOR_PERMISSIONS_LOCKED: 'Administrator permissions cannot be changed.',
   APPOINTMENT_STATE_CONFLICT: 'This appointment has changed and is no longer eligible for that action.',
   ENCOUNTER_STATE_CONFLICT: 'This examination has changed and is no longer eligible for that action.',
   CONCURRENT_UPDATE: 'This record has changed. Reload before saving again.',
@@ -84,10 +90,14 @@ export async function httpResponse(request: typeof fetch, path: string, init: Re
     const fields = problem?.errors?.flatMap(item => object(item) && typeof item.field === 'string' ? [item.field] : [])
     const invalidPdf = response.status === 400 && code === 'VALIDATION_FAILED'
       && problem?.errors?.some(item => object(item) && item.field === 'file' && item.code === 'InvalidPdf')
+    const duplicateDepartment = path === '/departments' && init.method === 'POST'
+      && response.status === 400 && code === 'VALIDATION_FAILED'
+      && problem?.errors?.some(item => object(item) && item.field === 'name' && item.code === 'Unique')
     // Ham problem metni hasta verisi içerebilir. Yalnızca bilinen kod ve alan adlarını kullanıyoruz.
     throw new WorkflowError((code && Object.hasOwn(messages, code) ? messages[code] : statusMessages[response.status])
       ?? 'The service is temporarily unavailable. Try again later.', code ?? String(response.status), fields,
-    invalidPdf ? { file: 'The file must be a complete PDF document.' } : {})
+    invalidPdf ? { file: 'The file must be a complete PDF document.' }
+      : duplicateDepartment ? { name: 'A department with this name already exists.' } : {})
   }
   return response
 }

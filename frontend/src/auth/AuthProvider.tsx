@@ -1,12 +1,14 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import type { AuthSession } from './session'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { hasSessionExpired, type AuthSession } from './session'
 import type { AuthService, LoginRequest, Role } from './types'
 
 type AuthContextValue = {
   role: Role | null; sessionMarker: object | null; busy: boolean; notice: string
+  username: string | null
   login(credentials: LoginRequest): Promise<void>
   logout(): Promise<void>
   getAccessToken(): string | null
+  isSessionCurrent(): boolean
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -19,6 +21,8 @@ export function AuthProvider({ service, session, children }: {
   const { session: active, notice } = snapshot
   // Geçici ekran verilerini belirteci paylaşmadan belirli bir girişe bağlarız.
   const sessionMarker = useMemo(() => active ? {} : null, [active])
+  const isSessionCurrent = useCallback(() => session.getSnapshot().session === active
+    && (!active || !hasSessionExpired(active)), [session, active])
   const inFlight = useRef(false)
   const [busy, setBusy] = useState(false)
 
@@ -42,7 +46,8 @@ export function AuthProvider({ service, session, children }: {
     setBusy(true)
     session.update(null)
     try {
-      session.update(await service.login(credentials))
+      const response = await service.login(credentials)
+      session.update({ ...response, username: credentials.username.trim().toLowerCase() })
     } finally { inFlight.current = false; setBusy(false) }
   }
 
@@ -62,7 +67,8 @@ export function AuthProvider({ service, session, children }: {
   }
 
   return <AuthContext.Provider value={{
-    role: active?.role ?? null, sessionMarker, busy, notice, login, logout, getAccessToken: session.getAccessToken,
+    role: active?.role ?? null, username: active?.username ?? null,
+    sessionMarker, busy, notice, login, logout, getAccessToken: session.getAccessToken, isSessionCurrent,
   }}>{children}</AuthContext.Provider>
 }
 

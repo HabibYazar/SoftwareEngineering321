@@ -1,8 +1,11 @@
 import type { AppointmentService, ScheduleItem } from '../appointments/model.ts'
+import type { AdmissionsService } from '../admissions/model.ts'
 import type { ClinicalNote, ClinicalRecordsService } from '../clinicalRecords/model.ts'
+import type { LabOrderHttpClient } from '../laboratory/httpLabOrders.ts'
 
 export interface PastExamination {
   id: string; date: string; clinicianName: string; status: 'IN_EXAMINATION' | 'COMPLETED'
+  visitDate?: string; appointmentId?: string; physicianId?: string
   diagnosis?: string; icd10Code?: string; hasClinicalNote: boolean; note?: ClinicalNote | null
 }
 export interface ExaminationService {
@@ -26,13 +29,14 @@ export interface WorkingHours { day: typeof workingDays[number]; start: string; 
 export interface WorkingHoursService {
   doctors(signal: AbortSignal): Promise<{ id: string; name: string }[]>
   list(clinicianId: string, signal: AbortSignal): Promise<WorkingHours[]>
-  save(clinicianId: string, ranges: WorkingHours[]): Promise<void>
+  save(clinicianId: string, ranges: WorkingHours[], signal?: AbortSignal): Promise<void>
 }
 export interface LabTest { code: string; name: string; unit: string; min: number; max: number }
-export interface LabOrder {
+export type LabFlag = 'LOW' | 'NORMAL' | 'HIGH'
+export type LabOrder = {
   id: string; encounterId: string; patientId: string; patientName: string; test: LabTest
-  status: 'REQUESTED' | 'COMPLETED'; value?: number; note?: string
-}
+  requestedAt: string
+} & ({ status: 'REQUESTED' } | { status: 'COMPLETED'; value: number; note: string; flag: LabFlag; resultAt: string })
 export interface LaboratoryService {
   catalog(signal: AbortSignal): Promise<LabTest[]>
   byEncounter(encounterId: string, patientId: string, signal: AbortSignal): Promise<LabOrder[]>
@@ -51,7 +55,9 @@ export interface SprintServices {
   encounters: EncounterService | null
   hours: WorkingHoursService | null
   laboratory: LaboratoryService | null
+  labOrders?: LabOrderHttpClient
   wards: WardService | null
+  admissions: AdmissionsService | null
   demoPdf?: () => File
 }
 
@@ -65,7 +71,13 @@ export function wardCapacity(ward: Ward) {
 }
 
 export function isOutsideRange(test: LabTest, value: number) {
-  return value < test.min || value > test.max
+  return classifyLabValue(test, value) !== 'NORMAL'
+}
+
+export function classifyLabValue(test: LabTest, value: number): LabFlag {
+  if (value < test.min) return 'LOW'
+  if (value > test.max) return 'HIGH'
+  return 'NORMAL'
 }
 
 export function workingHoursError(ranges: WorkingHours[]) {

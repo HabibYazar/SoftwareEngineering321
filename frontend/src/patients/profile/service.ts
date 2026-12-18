@@ -1,10 +1,11 @@
 import { createAuthorizedRequest } from '../../auth/authorizedRequest'
 import { hasPermission, type Permission } from '../../auth/permissions'
+import { mockEnabled } from '../../auth/service'
 import { hasSessionExpired, type AuthSession } from '../../auth/session'
 import { createHttpPatientProfileService } from './httpProfileService'
 import { PatientProfileError, type PatientProfileService } from './model'
 
-export const patientProfileMockEnabled = import.meta.env.DEV && import.meta.env.VITE_PATIENT_PROFILE_MOCK === 'true'
+export const patientProfileMockEnabled = mockEnabled && import.meta.env.DEV && import.meta.env.VITE_PATIENT_PROFILE_MOCK === 'true'
 
 // Profil demosu yalnızca açık geliştirme ayarıyla seçilir. HTTP hatası seçimi değiştirmez.
 export async function createPatientProfileService(session: AuthSession, request: typeof fetch = fetch): Promise<PatientProfileService> {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useReportRefresh, type RefreshReport } from '../components/refreshFeedback'
 import { useResource } from '../components/useResource'
 import { Alert, Button, Card, Icon, TextField } from '../components/ui'
 import { DepartmentError, directoryDepartmentNames } from './departments'
@@ -50,7 +51,9 @@ function DoctorResults({ clinicians, department, query }: {
 }
 
 // Departman ve doktor istekleri birbirini engellemez. Başarılı doktor verisiyle sınırlı filtreleme yapılabilir.
-export function DoctorDirectory({ directory, refreshVersion }: { directory: DirectoryServices; refreshVersion: number }) {
+export function DoctorDirectory({ directory, refreshVersion, reportRefresh }: {
+  directory: DirectoryServices; refreshVersion: number; reportRefresh?: RefreshReport
+}) {
   const [selection, setSelection] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const { doctors, departments, modes } = directory
@@ -58,8 +61,8 @@ export function DoctorDirectory({ directory, refreshVersion }: { directory: Dire
   const departmentRequest = useResource(departments ? loadDepartments : null, refreshVersion)
   const all = useClinicians(doctors, null, refreshVersion)
   const { state: departmentState } = departmentRequest
-  const canonical = departmentState.status === 'success' ? departmentState.data : undefined
-  const names = directoryDepartmentNames(canonical, all.state.status === 'success' ? all.state.data : [])
+  const canonical = departmentRequest.lastSuccess?.data
+  const names = directoryDepartmentNames(canonical, all.lastSuccess?.data ?? [])
   const membershipKnown = Boolean(canonical) || (departmentState.status !== 'loading' && all.state.status === 'success')
   const selected = membershipKnown && selection !== null && !names.includes(selection) ? null : selection
 
@@ -71,6 +74,10 @@ export function DoctorDirectory({ directory, refreshVersion }: { directory: Dire
   const loadSelected = useCallback((signal: AbortSignal) => doctors.listClinicians(selected, signal), [doctors, selected])
   const filtered = useResource(selected ? loadSelected : null, refreshVersion)
   const results = selected ? filtered : all
+  const states = [departmentState.status, all.state.status, results.state.status]
+  const refreshStatus = modes.staff === 'unavailable' ? departmentState.status
+    : states.includes('loading') ? 'loading' : states.includes('error') ? 'error' : results.state.status
+  useReportRefresh(reportRefresh, refreshVersion, refreshStatus, modes.staff === 'mock')
   const doctorError = results.state.status === 'error' ? results.state.error : null
   const departmentError = departmentState.status === 'error' ? departmentState.error : null
   const canRetryDoctors = !(doctorError instanceof StaffError && ['access', 'unavailable'].includes(doctorError.code))
@@ -108,7 +115,7 @@ export function DoctorDirectory({ directory, refreshVersion }: { directory: Dire
       {results.state.status === 'error' && <DirectoryFailure
         message={doctorError instanceof StaffError ? doctorError.message : 'Unable to load doctors.'}
         retry={canRetryDoctors ? results.retry : undefined} />}
-      {results.state.status === 'success' && <DoctorResults clinicians={results.state.data} department={selected} query={query} />}
+      {results.lastSuccess && <DoctorResults clinicians={results.lastSuccess.data} department={selected} query={query} />}
     </section>
   </section>
 }

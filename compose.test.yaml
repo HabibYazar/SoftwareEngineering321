@@ -1,0 +1,107 @@
+# Shared local/CI test harness, overlaid on the app infrastructure in compose.yaml.
+# Run all checks in order with: docker compose -f compose.yaml -f compose.test.yaml run --rm all_tests
+
+services:
+  # Keep test data separate from the normal local demo database volume.
+  db:
+    volumes:
+      - hms_test_postgres:/var/lib/postgresql/data
+
+  openapi_tests:
+    image: python:3.12-slim
+    working_dir: /workspace
+    entrypoint: ["sh", "-c"]
+    volumes:
+      - .:/workspace:ro
+      - ./artifacts:/artifacts
+    command:
+      - python -m pip install --quiet PyYAML openapi-spec-validator && python scripts/validate_openapi.py > /artifacts/openapi-validation.txt 2>&1
+
+  frontend_tests:
+    image: node:22-alpine
+    working_dir: /workspace/frontend
+    entrypoint: ["sh", "-c"]
+    depends_on:
+      openapi_tests:
+        condition: service_completed_successfully
+    volumes:
+      - ./frontend:/workspace/frontend
+      - frontend_node_modules:/workspace/frontend/node_modules
+      - ./artifacts:/artifacts
+    command:
+      - npm ci --no-audit --no-fund && node --test --test-reporter=junit --test-reporter-destination=/artifacts/frontend-tests.xml tests/*.test.mjs && npm run build
+
+  backend_tests:
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /workspace/backend
+    entrypoint: ["bash", "-lc"]
+    depends_on:
+      frontend_tests:
+        condition: service_completed_successfully
+    volumes:
+      - ./backend:/workspace/backend
+      - ./api:/workspace/api:ro
+      - maven_repository:/root/.m2
+      - ./artifacts:/artifacts
+    command:
+      - set -o pipefail && mvn -B --no-transfer-progress clean verify 2>&1 | tee /artifacts/backend-tests.log
+
+  db-init:
+    environment:
+      HMS_BOOTSTRAP_ADMIN_USERNAME: ""
+      HMS_BOOTSTRAP_ADMIN_PASSWORD: ""
+
+  migrate:
+      environment:
+        FLYWAY_LOCATIONS: filesystem:/flyway/db/migration
+  db_tests:
+    image: postgres:17-alpine
+    networks: [internal]
+    depends_on:
+      backend_tests:
+        condition: service_completed_successfully
+      db-init:
+
+        condition: service_completed_successfully
+    environment:
+      PGHOST: db
+      PGDATABASE: ${HMS_DB_NAME:-hms_community}
+      PGUSER: ${HMS_DB_USER:-hms}
+      PGPASSWORD: ${HMS_DB_PASSWORD:-local_demo_only_change_me}
+    volumes:
+      - ./db-tests:/db-tests:ro
+      - ./artifacts:/artifacts
+    entrypoint: ["sh", "-c"]
+    command:
+    - set -o pipefail && psql -X -v ON_ERROR_STOP=1 -f /db-tests/schema_tests.sql 2>&1 | tee /artifacts/database-schema-tests.log
+  backend_postgres_tests:
+    image: maven:3.9-eclipse-temurin-21
+    networks: [internal, default]
+    working_dir: /workspace/backend
+    entrypoint: ["bash", "-lc"]
+    depends_on:
+      db_tests:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    environment:
+      HMS_TEST_DB_URL: jdbc:postgresql://db:5432/postgres
+      HMS_TEST_DB_USER: ${HMS_DB_USER:-hms}
+      HMS_TEST_DB_PASSWORD: ${HMS_DB_PASSWORD:-local_demo_only_change_me}
+    volumes:
+      - ./backend:/workspace/backend
+      - maven_repository:/root/.m2
+      - ./artifacts:/artifacts
+    command:
+      - set -o pipefail && mvn -B --no-transfer-progress -Dgroups=postgres test jacoco:report 2>&1 | tee /artifacts/backend-postgres-tests.log
+  all_tests:
+    image: alpine:3.21
+    depends_on:
+      backend_postgres_tests:
+        condition: service_completed_successfully
+    command: ["sh", "-c", "echo 'All test stages passed.'"]
+
+volumes:
+  hms_test_postgres:
+  frontend_node_modules:
+  maven_repository:

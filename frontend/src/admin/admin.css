@@ -36,6 +36,9 @@
 .audit-table td:nth-child(5) { min-width: 9rem; }
 .staff-table { min-width: 39rem; }
 .staff-table th[scope="row"] { min-width: 9rem; }
+.staff-table td:nth-child(2) { min-width: 10rem; }
+.staff-table th, .staff-table td { overflow-wrap: normal; word-break: normal; }
+.staff-account-note { font-size: 0.875rem; }
 .staff-table .admin-actions { min-inline-size: 15rem; }
 .staff-table .button { padding-inline: var(--space-2); font-size: 0.88rem; }
 .status-chip, .role-chip {
@@ -54,9 +57,9 @@
 .assignment-grid .registration-checkbox + .registration-checkbox { border-top: 1px solid var(--border); }
 
 /* Dar ekranlarda sütun etiketleri her izin kontrolünün yanında gösterilir. */
-.permission-table { table-layout: fixed; min-width: 36rem; }
-.permission-table th, .permission-table td { padding-inline: var(--space-2); }
-.permission-table th:first-child { width: 19%; padding-inline-start: var(--space-3); }
+.permission-table { table-layout: fixed; min-width: 62rem; }
+.permission-table th, .permission-table td { padding-inline: var(--space-2); overflow-wrap: normal; word-break: normal; }
+.permission-table th:first-child { width: 12rem; padding-inline-start: var(--space-3); }
 .permission-table th:not(:first-child) { text-align: center; }
 .permission-table td { padding-block: var(--space-1); }
 .permission-control { display: flex; justify-content: center; align-items: center; min-height: 44px; }
@@ -64,7 +67,7 @@
 .permission-table tbody td:focus-within { background: var(--accent-soft); }
 .permission-control > span { display: none; }
 @media (max-width: 51rem) {
-  .permission-region { overflow: visible; border: 0; }
+  .permission-region { border: 0; }
   .permission-table, .permission-table tbody { display: block; width: 100%; min-width: 0; }
   .permission-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
   .permission-table tbody { display: grid; gap: var(--space-3); }
@@ -76,6 +79,8 @@
   .permission-control { justify-content: start; gap: var(--space-3); padding-block: var(--space-2); font-weight: 560; }
   .permission-control > span { display: inline; }
 }
+.department-names .status-chip { white-space: normal; max-inline-size: 100%; overflow-wrap: break-word; }
+.assignment-grid .registration-checkbox { overflow-wrap: break-word; }
 
 
 /* Live administrator screens: keep text readable instead of squeezing table cells into letters. */
@@ -196,4 +201,7 @@
   .live-department-form > .button { justify-self: start; }
   .live-permission-table { min-width: 71rem; }
   .live-permission-table th:first-child { min-width: 16rem; width: 16rem; }
+}
+@media (max-width: 38rem) {
+  .live-permission-table th:first-child { position: static; }
 }

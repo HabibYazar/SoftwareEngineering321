@@ -4,8 +4,8 @@ import App from './App'
 import { createAdminServices } from './admin/service'
 import { AuthProvider } from './auth/AuthProvider'
 import { createAuthorizedRequest } from './auth/authorizedRequest'
-import { createAuthSession } from './auth/session'
-import { createAuthService, mockEnabled } from './auth/service'
+import { initializeAuth } from './auth/service'
+import { FeedbackProvider } from './components/FeedbackProvider'
 import { createPatientProfileService } from './patients/profile/service'
 import { createPatientSearchService } from './patients/search/service'
 import { createSprintServiceFactory } from './sprintWorkflows/service'
@@ -21,26 +21,26 @@ import './sprintWorkflows/sprint.css'
 initializeTheme()
 
 // Gerçek iş servisleri, giriş ve çıkışla aynı oturumu ve ilgili iş akışının iznini kullanır.
-// Gerçek oturum aynı sekmede F5 sonrasında da kalır. Mock login kalıcı saklanmaz.
+// Başlangıç rotası çözümlenmeden önce aynı sekmedeki oturum doğrulanır.
 let tabStorage: Storage | null = null
-if (!mockEnabled) {
-  try { tabStorage = window.sessionStorage } catch { /* Tarayıcı depolamayı engelliyor olabilir. */ }
-}
-const session = createAuthSession(tabStorage)
-Promise.all([
-  createAuthService(),
-  createAdminServices(session),
-  createDirectoryServices(createAuthorizedRequest(session, 'viewDoctors')),
-  createRegistrationService(createAuthorizedRequest(session, 'registerPatients')),
-  createPatientSearchService(createAuthorizedRequest(session, 'searchPatients')),
-  createPatientProfileService(session),
-  createSprintServiceFactory(session),
-]).then(([authService, adminServices, directory, registrationService, patientSearchService, patientProfileService, createSprintServices]) => {
+try { tabStorage = window.sessionStorage } catch { /* Tarayıcı depolamayı engelliyor olabilir. */ }
+
+initializeAuth(tabStorage).then(async ({ authService, session }) => {
+  const [adminServices, directory, registrationService, patientSearchService, patientProfileService, createSprintServices] = await Promise.all([
+    createAdminServices(session),
+    createDirectoryServices(createAuthorizedRequest(session, 'viewDoctors')),
+    createRegistrationService(createAuthorizedRequest(session, 'registerPatients')),
+    createPatientSearchService(createAuthorizedRequest(session, 'searchPatients')),
+    createPatientProfileService(session),
+    createSprintServiceFactory(session),
+  ])
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <AuthProvider service={authService} session={session}>
-        <App {...adminServices} directory={directory} registrationService={registrationService} patientSearchService={patientSearchService}
-          patientProfileService={patientProfileService} createSprintServices={createSprintServices} />
+        <FeedbackProvider>
+          <App {...adminServices} directory={directory} registrationService={registrationService} patientSearchService={patientSearchService}
+            patientProfileService={patientProfileService} createSprintServices={createSprintServices} />
+        </FeedbackProvider>
       </AuthProvider>
     </StrictMode>,
   )

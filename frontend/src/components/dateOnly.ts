@@ -35,6 +35,14 @@ export function calendarDay(value: string | undefined) {
   return isDateOnly(value) ? toCalendarDay(value) : undefined
 }
 
+export function adjacentCalendarDate(value: string, days: number) {
+  const date = calendarDay(value)
+  if (!date) return
+  date.setUTCDate(date.getUTCDate() + days)
+  const next = calendarDateValue(date)
+  return isDateOnly(next) ? next : undefined
+}
+
 export function isWithinDateBounds(value: string, { min, max }: DateBounds) {
   return isDateOnly(value) && (!min || value >= min) && (!max || value <= max)
 }

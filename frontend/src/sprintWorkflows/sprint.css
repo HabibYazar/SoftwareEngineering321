@@ -22,6 +22,10 @@
   min-width: 0;
 }
 
+.sprint-workflow .medication-panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @media (max-width: 30rem) {
   .physician-schedule-table :is(th, td) {
     overflow-wrap: break-word;
@@ -46,3 +50,13 @@
     color: var(--muted);
   }
 }
+.data-table.laboratory-table,
+.data-table.admission-table { min-width: 45rem; }
+.laboratory-table :is(th, td),
+.admission-table :is(th, td) {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.laboratory-table th[scope="row"],
+.laboratory-table .laboratory-patient,
+.admission-table th[scope="row"] { min-width: 10rem; }

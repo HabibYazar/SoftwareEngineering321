@@ -6,6 +6,7 @@ import type { Permission } from '../auth/permissions'
 import { mockEnabled } from '../auth/service'
 import { createHttpClinicalRecordsService } from '../clinicalRecords/httpClinicalRecordsService'
 import { createHttpEncounterService } from '../examinations/httpEncounterService'
+import { createLabOrderHttpClient } from '../laboratory/httpLabOrders'
 import { createHttpPatientSearchService } from '../patients/search/httpSearchService'
 import type { SprintServices } from './model'
 import { sprintMode } from './mode'
@@ -13,6 +14,7 @@ import { createHttpWardService } from '../wards/httpWardService'
 
 const unavailable: SprintServices = {
   mode: 'unavailable', appointments: null, clinical: null, examinations: null, encounters: null, hours: null, laboratory: null, wards: null,
+  admissions: null,
 }
 
 export async function createSprintServiceFactory(session: AuthSession): Promise<() => SprintServices> {
@@ -56,6 +58,7 @@ export async function createSprintServiceFactory(session: AuthSession): Promise<
       clinical: createHttpClinicalRecordsService(ownSchedule, clinicalRead, authorized('editClinicalNote')),
       encounters: createHttpEncounterService(ownSchedule, clinicalRead),
       hours: createHttpWorkingHoursService(directoryRequest, authorized('manageWorkingHours')),
+      labOrders: createLabOrderHttpClient(authorized('requestLabTests'), authorized('enterLabResults'), authorized('viewLabResults')),
       wards: createHttpWardService(authorized('viewWardDemo')),
     }
   }

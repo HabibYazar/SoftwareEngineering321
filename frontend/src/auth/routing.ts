@@ -17,6 +17,7 @@ export const physicianSchedulePath = '/schedule/today'
 export const workingHoursPath = '/admin/working-hours'
 export const laboratoryPath = '/laboratory/worklist'
 export const wardOccupancyPath = '/wards/occupancy'
+export const admissionsPath = '/wards/admissions'
 const patientEditBase = '/patients/edit'
 const patientViewBase = '/patients/view'
 
@@ -68,11 +69,11 @@ export const workflowRoutes = [
   },
   {
     path: auditLogsPath, permission: 'viewAuditLogs', icon: 'archive',
-    label: 'Audit logs', heading: 'Audit logs', description: 'Review synthetic audit events in the demo.',
+    label: 'Audit logs', heading: 'Audit logs', description: 'Review recent audit events.',
   },
   {
     path: staffManagementPath, permission: 'manageDemoStaff', icon: 'staff',
-    label: 'Staff management', heading: 'Staff management', description: 'Manage demo accounts, roles and departments.',
+    label: 'Staff management', heading: 'Staff management', description: 'Manage accounts, roles and departments.',
   },
   {
     path: appointmentsPath, permission: 'manageAppointments', icon: 'patient',
@@ -80,7 +81,7 @@ export const workflowRoutes = [
   },
   {
     path: physicianSchedulePath, permission: 'viewOwnSchedule', icon: 'medical',
-    label: 'Today’s schedule', heading: 'Today’s schedule', description: 'View your schedule and open clinical records.',
+    label: 'Physician schedule', heading: 'Physician schedule', description: 'View your schedule and open clinical records.',
   },
   {
     path: workingHoursPath, permission: 'manageWorkingHours', icon: 'staff',
@@ -93,6 +94,10 @@ export const workflowRoutes = [
   {
     path: wardOccupancyPath, permission: 'viewWardDemo', icon: 'department',
     label: 'Ward occupancy', heading: 'Ward occupancy', description: 'Review bed availability by ward.',
+  },
+  {
+    path: admissionsPath, permission: 'viewAdmissions', icon: 'patient',
+    label: 'Admissions', heading: 'Admissions', description: 'Review inpatient admissions.',
   },
 ] as const satisfies readonly { path: string; permission: Permission; icon: 'medical' | 'patient' | 'search' | 'archive' | 'staff' | 'department';
   label: string; heading: string; description: string }[]

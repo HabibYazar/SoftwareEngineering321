@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
+import type { RefreshReport } from '../../components/refreshFeedback'
 import { Alert, Button, Card, Icon, TextField } from '../../components/ui'
 import type { PatientSummary } from '../recentPatients'
+import type { Patient } from '../types'
 import { PatientResultList } from './PatientResultList'
 import { patientNameLimit, validatePatientQuery, type PatientQuery, type PatientSearchService, type SearchMode } from './model'
 import { createSearchRunner, type SearchState } from './searchRunner'
@@ -12,6 +14,7 @@ interface PatientSearchPageProps {
   service: PatientSearchService
   refreshVersion: number
   onRefreshReady: (ready: boolean) => void
+  reportRefresh?: RefreshReport
   active: boolean
   recentPatients: PatientSummary[]
 }
@@ -21,13 +24,17 @@ const searchModes: { value: SearchMode; label: string }[] = [
 ]
 
 // Profil düzenlenirken arama bellekte kalır. İş akışından ayrılınca ölçütler ve sonuçlar kaldırılır.
-export function PatientSearchPage({ service, refreshVersion, onRefreshReady, active, recentPatients }: PatientSearchPageProps) {
+export function PatientSearchPage({ service, refreshVersion, onRefreshReady, reportRefresh, active, recentPatients }: PatientSearchPageProps) {
   const { getAccessToken, role } = useAuth()
   const [mode, setMode] = useState<SearchMode>('nationalId')
   const [input, setInput] = useState('')
   const [inputError, setInputError] = useState<string>()
   const [state, setState] = useState<SearchState>({ status: 'idle' })
-  const [runner] = useState(() => createSearchRunner(service, setState))
+  const [lastResults, setLastResults] = useState<Patient[]>([])
+  const [runner] = useState(() => createSearchRunner(service, result => {
+    setState(result)
+    if (result.status === 'success') setLastResults(result.patients)
+  }))
   const lastQuery = useRef<PatientQuery | null>(null)
   const seenRefresh = useRef(refreshVersion)
   const form = useRef<HTMLFormElement>(null)
@@ -36,18 +43,23 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, act
     runner.cancel()
     onRefreshReady(false)
   }, [runner, onRefreshReady])
+  useLayoutEffect(() => {
+    onRefreshReady(active && lastQuery.current !== null && state.status !== 'loading')
+  }, [active, onRefreshReady, state.status])
 
   // Ortak Refresh, yalnızca son gönderilen ve ölçütü değiştirilmemiş sorguyu yineler.
   const repeatSearch = useCallback(() => {
-    if (lastQuery.current) void runner.run(lastQuery.current, getAccessToken())
+    return lastQuery.current ? runner.run(lastQuery.current, getAccessToken()) : undefined
   }, [runner, getAccessToken])
 
   useEffect(() => {
     // Kaydetme sonrasında aynı ölçütü arama yeniden görünür olduğunda çalıştırırız.
     if (!active || seenRefresh.current === refreshVersion) return
     seenRefresh.current = refreshVersion
-    repeatSearch()
-  }, [active, refreshVersion, repeatSearch])
+    const result = repeatSearch()
+    if (!result) reportRefresh?.(refreshVersion, 'cancelled')
+    else void result.then(outcome => reportRefresh?.(refreshVersion, outcome, patientSearchMockEnabled))
+  }, [active, refreshVersion, repeatSearch, reportRefresh])
 
   function focusQuery() {
     form.current?.querySelector<HTMLInputElement>('#patient-search-query')?.focus()
@@ -59,7 +71,8 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, act
     lastQuery.current = null
     setInputError(undefined)
     setState({ status: 'idle' })
-    onRefreshReady(false)
+    setLastResults([])
+    reportRefresh?.(refreshVersion, 'cancelled')
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -74,7 +87,6 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, act
     }
 
     lastQuery.current = result.query
-    onRefreshReady(true)
     repeatSearch()
   }
 
@@ -141,7 +153,7 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, act
           repeatSearch()
         }}>Try again</Button>}
       </>}
-      {state.status === 'success' && state.patients.length > 0 && <PatientResultList patients={state.patients} role={role} />}
+      {lastResults.length > 0 && <PatientResultList patients={lastResults} role={role} />}
     </section>
     {/* Gerçek arama ölçüt ister. Oturum özeti ve sentetik liste bu uç noktayı kullanmaz. */}
     {recentPatients.length > 0 && <section className="patient-search-results patient-list--session" aria-labelledby="recent-patients">
