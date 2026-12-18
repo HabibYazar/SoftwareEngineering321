@@ -219,7 +219,10 @@ class PostgresAppointmentRescheduleTest extends PostgresAppointmentSupport {
             try {
                 task.call();
                 return true;
-            } catch (SlotUnavailableException | AppointmentStateException conflict) {
+            } catch (SlotUnavailableException | AppointmentStateException
+                     | org.hmscommunity.appointments.application.PatientAlreadyBookedException conflict) {
+                // Yarışan randevular aynı hastaya aittir: hangi kısmi indeksin (doktor slotu veya #305 hasta saati)
+                // önce reddettiği zamanlamaya bağlıdır; ikisi de geçerli çakışma sonucudur.
                 return false;
             }
         })).toList();
