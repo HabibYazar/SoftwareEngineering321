@@ -280,17 +280,23 @@ class PostgresInpatientTest extends PostgresAppointmentSupport {
     /** #315: hemşirenin hasta görüntüleme izni yoktur; yatış formu için küçük arama ADMISSION_MANAGE ile açılır. */
     @Test
     void nursesFindPatientsForTheAdmissionForm() throws Exception {
-        String nationalId = database().admin().sql("SELECT national_id FROM patients WHERE id = ?").param(patientId)
-            .query(String.class).single();
+        // Paylaşılan test veritabanında aynı adlı çok hasta olduğundan (arama 20 sonuçla sınırlı) soyadı benzersizdir.
+        String lastName = "Aramaoğlu" + SyntheticPatients.uniqueToken();
+        org.hmscommunity.patients.domain.PatientDetails base = SyntheticPatients.mildDetails();
+        String nationalId = SyntheticPatients.uniqueNationalId();
+        UUID patientId = patientService.register(nationalId, new org.hmscommunity.patients.domain.PatientDetails(
+            base.firstName(), lastName, base.dateOfBirth(), base.gender(), base.phone(), base.address(),
+            base.conditionLevel(), base.relativeInformation()), receptionist).id();
         mvc.perform(get("/api/v1/patients/" + patientId).header(HttpHeaders.AUTHORIZATION, bearer(nurse))).andExpect(status().isForbidden());
 
         call(get("/api/v1/admissions/patient-lookup").param("query", nationalId), nurse, null).andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(patientId.toString()))
-            .andExpect(jsonPath("$[0].fullName").value("Deneme Hastaoğlu"))
+            .andExpect(jsonPath("$[0].fullName").value("Deneme " + lastName))
             .andExpect(jsonPath("$[0].dateOfBirth").value("1990-05-17"))
             .andExpect(jsonPath("$[0].nationalId").doesNotExist());
-        call(get("/api/v1/admissions/patient-lookup").param("query", "HASTAOĞ"), nurse, null).andExpect(status().isOk())
-            .andExpect(jsonPath("$[?(@.id == '" + patientId + "')]").exists());
+        call(get("/api/v1/admissions/patient-lookup").param("query", lastName.toUpperCase(java.util.Locale.forLanguageTag("tr"))),
+                nurse, null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(patientId.toString()));
         call(get("/api/v1/admissions/patient-lookup").param("query", "x"), nurse, null).andExpect(status().isBadRequest());
         call(get("/api/v1/admissions/patient-lookup").param("query", nationalId), login(StaffRole.RECEPTIONIST), null)
             .andExpect(status().isForbidden());
