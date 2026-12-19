@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.hmscommunity.appointments.application.AppointmentRepository;
 import org.hmscommunity.appointments.application.AppointmentService;
+import org.hmscommunity.appointments.application.PatientAlreadyBookedException;
 import org.hmscommunity.appointments.application.SlotUnavailableException;
 import org.hmscommunity.appointments.domain.Appointment;
 import org.hmscommunity.appointments.domain.TimeSlot;
@@ -143,10 +144,57 @@ class PostgresAppointmentBookingTest extends PostgresAppointmentSupport {
 
         mvc.perform(post("/api/v1/appointments").header(HttpHeaders.AUTHORIZATION, bearer(receptionistToken))
                 .contentType(MediaType.APPLICATION_JSON).content(json(withOtherPhysician)))
-            .andExpect(status().isConflict());
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("PATIENT_ALREADY_BOOKED"))
+            .andExpect(jsonPath("$.detail").value("The patient already has an appointment at this time."));
         assertThatThrownBy(() -> service.book(patientId, otherPhysician.staffMemberId(), slot(10, 0), slot(10, 15),
-            receptionist)).isInstanceOfSatisfying(DataAccessException.class, failure ->
-                assertThat(PostgresErrors.violates(failure, "uq_appointments_patient_active_slot")).isTrue());
+            receptionist)).isInstanceOf(PatientAlreadyBookedException.class);
+        // Ön kontrol atlansa bile veritabanı indeksi aynı kodla reddedilir (eşzamanlı iki istekteki ikinci).
+        assertThatThrownBy(() -> repository.insert(Appointment.schedule(UUID.randomUUID(), patientId,
+                otherPhysician.staffMemberId(), new TimeSlot(slot(10, 0), slot(10, 15))), receptionist))
+            .isInstanceOf(PatientAlreadyBookedException.class);
+        // Doktorun kendi dolu slotu ayrı kodla kalır.
+        Map<String, Object> samePhysician = body(slot(10, 0));
+        mvc.perform(post("/api/v1/appointments").header(HttpHeaders.AUTHORIZATION, bearer(receptionistToken))
+                .contentType(MediaType.APPLICATION_JSON).content(json(samePhysician)))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SLOT_UNAVAILABLE"));
+    }
+
+    /** #305: iptal edilen randevu saati tutmaz; aynı hastaya başka doktordan aynı saat verilebilir. */
+    @Test
+    void cancelledAppointmentDoesNotBlockThePatientsTime() throws Exception {
+        UUID first = bookViaApi(slot(10, 0));
+        service.cancel(first, receptionist);
+
+        assertThat(service.book(patientId, otherPhysician.staffMemberId(), slot(10, 0), slot(10, 15), receptionist)
+            .clinicianId()).isEqualTo(otherPhysician.staffMemberId());
+    }
+
+    /** #305: aynı hastaya aynı saat için iki farklı doktordan eşzamanlı istek: tam olarak biri başarılı olur. */
+    @Test
+    void concurrentBookingsOfOnePatientAtOneTimeSucceedOnce() throws Exception {
+        java.util.concurrent.ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<String>> results = new ArrayList<>();
+        for (UUID clinician : List.of(physician.staffMemberId(), otherPhysician.staffMemberId())) {
+            results.add(pool.submit(() -> {
+                start.await();
+                try {
+                    service.book(patientId, clinician, slot(11, 0), slot(11, 15), receptionist);
+                    return "BOOKED";
+                } catch (PatientAlreadyBookedException conflict) {
+                    return conflict.code();
+                }
+            }));
+        }
+        start.countDown();
+        List<String> outcomes = new ArrayList<>();
+        for (Future<String> result : results) {
+            outcomes.add(result.get());
+        }
+        pool.shutdown();
+
+        assertThat(outcomes).containsExactlyInAnyOrder("BOOKED", "PATIENT_ALREADY_BOOKED");
     }
 
     @Test

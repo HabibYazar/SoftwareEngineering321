@@ -87,6 +87,17 @@ class JdbcEncounterRepository implements EncounterRepository {
             if (!"IN_EXAMINATION".equals(status)) {
                 throw new EncounterStateException("Only an active examination can be completed.");
             }
+            // #302: not kaydı randevuyu FOR SHARE kilitlediği için bu sorgu, devam eden bir not kaydının
+            // commit edilmiş halini görür; tamamlama ile not kaydı sıraya girer.
+            boolean diagnosed = database.jdbc().sql("""
+                    SELECT EXISTS (SELECT 1 FROM clinical_notes WHERE encounter_id = ? AND btrim(diagnosis) <> '')
+                    """)
+                .param(encounterId)
+                .query(Boolean.class)
+                .single();
+            if (!diagnosed) {
+                throw new DiagnosisRequiredException();
+            }
             database.jdbc().sql("UPDATE appointments SET status = 'COMPLETED', version = version + 1 WHERE id = ?")
                 .param(appointmentId)
                 .update();

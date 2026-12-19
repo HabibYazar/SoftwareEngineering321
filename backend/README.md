@@ -76,6 +76,28 @@ migrations, reconcile them with V6–V9 instead of adding the tables twice. Uplo
 The optional `db/seed` directory additionally contains synthetic working hours (`R__us11_...`) and a small demo
 ICD-10 subset (`R__us17_...`, not the approved subset of #117).
 
+## Final sprint: roles, booking rules, administration and inpatient care
+
+| Issue | Change | Permission (initial roles) |
+|---|---|---|
+| #323 US-02 | Role `Doctor` (V21): Physician's permissions, physician category everywhere | – |
+| #305 US-11/13 | Booking or moving a patient onto a time with another active appointment: 409 `PATIENT_ALREADY_BOOKED` | unchanged |
+| #302 US-15 | `PATCH /encounters/{id}` needs a saved note with a diagnosis: 409 `DIAGNOSIS_REQUIRED` | unchanged |
+| #304 US-15/18 | Starting a later-day appointment: 409 `FUTURE_APPOINTMENT`; history `visitDate` = appointment start | unchanged |
+| #167 US-05 | Staff, role-permission and department endpoints documented; Turkish-safe duplicate department check | `STAFF_ACCOUNT_MANAGE`, `ROLE_PERMISSION_MANAGE`, `DEPARTMENT_MANAGE` (Administrator) |
+| #154 US-04 | `GET /audit-events` filters whole Europe/Istanbul days; usernames typed with `İ/ı` match | `AUDIT_LOG_VIEW` (Administrator) |
+| #168 US-22 | `GET /wards`: bed `status`, `statusReason`, `statusChangedAt`, `statusCounts`, `total` (`occupied` kept) | `WARD_OCCUPANCY_VIEW` (Physician, Doctor, Nurse, Receptionist) |
+| #315 US-24 | `POST /wards`, `PUT /wards/{id}`, `POST /wards/{id}/beds`, `PUT/DELETE /beds/{id}`, `PUT /beds/{id}/status`, `GET /beds/cleaning` | `WARD_MANAGE` (Administrator), `BED_STATUS_MANAGE` (Nurse), `BED_CLEANING_COMPLETE` (Cleaning Staff) |
+| #299 US-23 | `GET/POST /admissions`, `POST /admissions/{id}/discharge`, `GET /admissions/patient-lookup` | `ADMISSION_VIEW` (+Receptionist), `ADMISSION_MANAGE` (Physician, Doctor, Nurse) |
+| #320 US-25 | `GET/POST /shifts`, `PUT/DELETE /shifts/{id}`; free slots and booking include shifts | `DEPARTMENT_MANAGE` (Administrator) |
+
+**V21 coordination.** #323 says the data workstream's V21 is ready but not merged; it is not on any remote branch.
+`V21__doctor_role.sql` implements the contract described in #323 (`roles.is_physician`, role 8 `Doctor` with the
+Physician's permissions, physician-category checks in the department rules, the `doctors` view and
+`hms_is_physician`). Only one V21 may be merged: keep this one or replace it with the data workstream's file, which
+must provide `roles.is_physician`, because the backend reads it. A database that already applied one V21 cannot
+switch to the other without a repair.
+
 ## Tests
 
 ```bash

@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+import org.hmscommunity.outpatient.DiagnosisRequiredException;
 import org.hmscommunity.appointments.domain.AppointmentStatus;
 import org.hmscommunity.outpatient.Encounter;
 import org.hmscommunity.outpatient.EncounterDirectory;
@@ -19,13 +21,16 @@ public class InMemoryEncounters implements EncounterDirectory, EncounterReposito
 
     private final Map<UUID, Encounter> encounters = new ConcurrentHashMap<>();
     private final InMemoryAppointmentRepository appointments;
+    /** #302: muayenenin tanılı kayıtlı notu var mı (veritabanında clinical_notes sorgusu). */
+    private final Predicate<UUID> hasSavedDiagnosis;
 
     public InMemoryEncounters() {
-        this(null);
+        this(null, encounterId -> true);
     }
 
-    public InMemoryEncounters(InMemoryAppointmentRepository appointments) {
+    public InMemoryEncounters(InMemoryAppointmentRepository appointments, Predicate<UUID> hasSavedDiagnosis) {
         this.appointments = appointments;
+        this.hasSavedDiagnosis = hasSavedDiagnosis;
     }
 
     @Override
@@ -53,6 +58,9 @@ public class InMemoryEncounters implements EncounterDirectory, EncounterReposito
     @Override
     public Encounter complete(UUID encounterId, Instant completedAt, AuthenticatedStaff actor) {
         Encounter existing = encounters.get(encounterId);
+        if (!hasSavedDiagnosis.test(encounterId)) {
+            throw new DiagnosisRequiredException();
+        }
         if (appointments != null) {
             appointments.setStatus(existing.appointmentId(), AppointmentStatus.COMPLETED);
         }

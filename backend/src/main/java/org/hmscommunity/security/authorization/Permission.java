@@ -47,8 +47,18 @@ public enum Permission {
     CLINICAL_RECORD_EDIT,
     /** US-17.1: hekimin kendi muayenesine not ve tanı yazması (V8 migration'ı). */
     CLINICAL_NOTE_EDIT,
-    /** Optional US-22: read-only ward/bed occupancy overview. */
-    WARD_OCCUPANCY_VIEW;
+    /** US-22: servis ve yatak doluluğunu görme (V15, V17). */
+    WARD_OCCUPANCY_VIEW,
+    /** US-23 (#299): açık yatışları görme (V18): Hekim, Doktor, Hemşire, Resepsiyonist. */
+    ADMISSION_VIEW,
+    /** US-23 (#299): hastayı müsait yatağa yatırma ve taburcu etme (V18, V19): Hekim, Doktor, Hemşire. */
+    ADMISSION_MANAGE,
+    /** US-24 (#315): servis ve yatak ekleme, düzenleme, servisi kapatma/açma, boş yatağı silme (V19): Yönetici. */
+    WARD_MANAGE,
+    /** US-24 (#315): hastası olmayan yatağın durumunu değiştirme (V19): Hemşire. */
+    BED_STATUS_MANAGE,
+    /** US-24 (#315): temizlenen yatağı müsait yapma ve temizlik listesini görme (V19): Temizlik Personeli. */
+    BED_CLEANING_COMPLETE;
 
     /** Spring Security yetki adı; veritabanındaki izin koduyla aynıdır. */
     public String authority() {

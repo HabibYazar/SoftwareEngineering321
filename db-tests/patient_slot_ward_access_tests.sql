@@ -79,10 +79,11 @@ SELECT ps_test.ok('US-11', 'Unique partial index on (patient_id, starts_at) for 
   EXISTS (SELECT 1 FROM pg_indexes
            WHERE tablename = 'appointments' AND indexname = 'uq_appointments_patient_active_slot'
              AND indexdef LIKE 'CREATE UNIQUE INDEX%(patient_id, starts_at)%WHERE (status <> ''CANCELLED''::text)'));
-SELECT ps_test.ok('US-22', 'WARD_OCCUPANCY_VIEW: Administrator, Nurse, Physician and Receptionist, no other role',
+-- V21 (#323): Doktor, Hekim'in izinleriyle başlar.
+SELECT ps_test.ok('US-22', 'WARD_OCCUPANCY_VIEW: Administrator, Doctor, Nurse, Physician and Receptionist, no other role',
   (SELECT string_agg(r.code, ',' ORDER BY r.code) FROM role_permissions rp
      JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
-    WHERE p.code = 'WARD_OCCUPANCY_VIEW') = 'Administrator,Nurse,Physician,Receptionist');
+    WHERE p.code = 'WARD_OCCUPANCY_VIEW') = 'Administrator,Doctor,Nurse,Physician,Receptionist');
 SELECT ps_test.ok('US-22', 'Nurse: ward occupancy, but no patient, appointment, examination or clinical record permission',
   EXISTS (SELECT 1 FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
            WHERE r.code = 'Nurse' AND p.code = 'WARD_OCCUPANCY_VIEW')

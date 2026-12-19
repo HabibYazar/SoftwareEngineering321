@@ -50,6 +50,17 @@ class AppointmentRescheduleServiceTest {
         appointment = book(TEN);
     }
 
+    /** #305: taşınan randevu, hastanın başka doktordaki aktif randevusunun saatine gidemez; özgün randevu kalır. */
+    @Test
+    void movingOntoAnotherAppointmentOfThePatientIsRejected() {
+        service.book(patientId, InMemoryAppointmentRepository.OTHER_CLINICIAN, ELEVEN, ELEVEN.plus(SLOT), RECEPTIONIST);
+
+        assertThatThrownBy(() -> reschedule(ELEVEN))
+            .isInstanceOfSatisfying(PatientAlreadyBookedException.class,
+                ex -> assertThat(ex.code()).isEqualTo("PATIENT_ALREADY_BOOKED"));
+        assertOriginalIntact();
+    }
+
     private Appointment book(Instant start) {
         return service.book(patientId, InMemoryAppointmentRepository.CLINICIAN, start, start.plus(SLOT), RECEPTIONIST);
     }

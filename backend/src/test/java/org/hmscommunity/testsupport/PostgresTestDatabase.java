@@ -169,8 +169,13 @@ public final class PostgresTestDatabase {
 
     /** Departmana atanmış ve haftanın her günü 09:00-17:00 çalışan yeni bir sentetik hekim (hesabıyla birlikte). */
     public Physician createPhysician() {
+        return createPhysician(StaffRole.PHYSICIAN);
+    }
+
+    /** Hekim kategorisindeki verilen rolde ({@code PHYSICIAN} veya {@code DOCTOR}, #323) yeni bir sentetik hekim. */
+    public Physician createPhysician(StaffRole role) {
         String username = "test.hekim-" + randomHex(6);
-        UUID accountId = createAccount(StaffRole.PHYSICIAN, username, new BCryptPasswordEncoder(4).encode(SyntheticStaff.PASSWORD));
+        UUID accountId = createAccount(role, username, new BCryptPasswordEncoder(4).encode(SyntheticStaff.PASSWORD));
         UUID staffMemberId = admin.sql("SELECT staff_member_id FROM user_accounts WHERE id = ?").param(accountId)
             .query(UUID.class).single();
         asAdministrator("INSERT INTO doctor_departments (staff_member_id, department_id) "

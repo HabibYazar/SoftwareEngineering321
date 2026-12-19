@@ -1,5 +1,6 @@
 package org.hmscommunity.appointments.domain;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -31,6 +32,35 @@ public final class SlotCalendar {
             }
         }
         return List.copyOf(slots);
+    }
+
+    /**
+     * #320: hekimin müsait dönemlerinden (haftalık saatler ve vardiyalar, V20 {@code physician_available_periods})
+     * 15 dakikalık slotlar, zaman sırasıyla. Dönemin başı çeyrek saate yukarı yuvarlanır; sona tam sığmayan parça slot
+     * sayılmaz; üst üste binen dönemler aynı slotu iki kez üretmez.
+     */
+    public static List<TimeSlot> slots(Collection<AvailablePeriod> periods) {
+        TreeSet<TimeSlot> slots = new TreeSet<>((first, second) -> first.startsAt().compareTo(second.startsAt()));
+        for (AvailablePeriod period : periods) {
+            for (Instant start = ceilToGrid(period.startsAt()); !start.plus(TimeSlot.LENGTH).isAfter(period.endsAt());
+                    start = start.plus(TimeSlot.LENGTH)) {
+                slots.add(TimeSlot.startingAt(start));
+            }
+        }
+        return List.copyOf(slots);
+    }
+
+    /** #320: slot müsait dönemlerden birine tam olarak sığıyor mu? */
+    public static boolean isWithin(TimeSlot slot, Collection<AvailablePeriod> periods) {
+        return periods.stream().anyMatch(period -> !period.startsAt().isAfter(slot.startsAt())
+            && !period.endsAt().isBefore(slot.endsAt()));
+    }
+
+    private static Instant ceilToGrid(Instant instant) {
+        long seconds = instant.getEpochSecond();
+        long remainder = Math.floorMod(seconds, TimeSlot.LENGTH.toSeconds());
+        return remainder == 0 && instant.getNano() == 0 ? instant
+            : Instant.ofEpochSecond(seconds - remainder + TimeSlot.LENGTH.toSeconds());
     }
 
     /** Slot, doktorun o günkü çalışma saatlerinden birine tam olarak sığıyor mu? */

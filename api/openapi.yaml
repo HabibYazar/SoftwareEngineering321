@@ -16,7 +16,10 @@ info:
     503 (code INTEGRATION_PENDING) instead of fabricating data.
     All other operations remain planned. Synthetic test data only; not for clinical use.
     Staff roles: Administrator, Receptionist, Physician, Nurse,
-    Patient Care Assistant, Lab Technician, Cleaning Staff.
+    Patient Care Assistant, Lab Technician, Cleaning Staff and Doctor (V21, #323).
+    Doctor starts with the permissions of Physician and counts as a physician everywhere
+    (department, doctor directory, booking, examinations, admissions and shifts); the
+    Administrator changes the two roles' permissions separately.
     Authorization (US-02) is deny-by-default: missing/invalid/revoked token -> 401,
     authenticated role without permission -> 403 (code ACCESS_DENIED). Permissions
     are read from the database role-permission matrix on every request (Administrator
@@ -41,6 +44,8 @@ tags:
   - name: Outpatient
   - name: Records
   - name: Laboratory
+  - name: Administration
+  - name: Inpatient
 paths:
   /health:
     get:
@@ -245,6 +250,653 @@ paths:
                 items: { $ref: '#/components/schemas/Department' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Departments, Administration]
+      operationId: createDepartment
+      summary: Add a department (US-05, implemented)
+      description: |
+        Requires DEPARTMENT_MANAGE (Administrator). The name is trimmed, inner spaces are
+        collapsed and it must be unique ignoring case with Turkish letters (İ/i, I/ı);
+        a duplicate returns 400 with field name, code Unique. Audited by the database.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewDepartment' }
+      responses:
+        '201':
+          description: Created department
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Department' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff-accounts:
+    get:
+      tags: [Administration]
+      operationId: listStaffAccounts
+      summary: List staff accounts (US-05, implemented)
+      description: Requires STAFF_ACCOUNT_MANAGE (Administrator). Password hashes are never returned.
+      responses:
+        '200':
+          description: Every staff account, ordered by last name, first name and username
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StaffAccount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Administration]
+      operationId: createStaffAccount
+      summary: Create a staff member and account (US-05, implemented)
+      description: |
+        Requires STAFF_ACCOUNT_MANAGE. The password is temporary (must be changed) and is stored
+        only as a BCrypt hash. Duplicate usernames return 400 (field username, code Unique).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewStaffAccount' }
+      responses:
+        '201':
+          description: Created account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAccount' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff-accounts/{accountId}:
+    put:
+      tags: [Administration]
+      operationId: updateStaffAccount
+      summary: Edit a staff member and change the role (US-05, implemented)
+      description: |
+        Requires STAFF_ACCOUNT_MANAGE. A role change ends the account's sessions. Administrators
+        cannot change their own role (409 SELF_ROLE_CHANGE); the last active administrator keeps
+        the role (409 LAST_ADMINISTRATOR). A stale version returns 409 CONCURRENT_UPDATE.
+        Leaving the physician category (Physician, Doctor) removes the department assignment.
+      parameters:
+        - $ref: '#/components/parameters/accountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffAccountChanges' }
+      responses:
+        '200':
+          description: Updated account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAccount' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff-accounts/{accountId}/deactivate:
+    post:
+      tags: [Administration]
+      operationId: deactivateStaffAccount
+      summary: Deactivate an account (US-05, implemented)
+      description: |
+        Requires STAFF_ACCOUNT_MANAGE. Ends the account's sessions; a deactivated user cannot sign
+        in. Own account: 409 SELF_DEACTIVATION. Last active administrator: 409 LAST_ADMINISTRATOR.
+      parameters:
+        - $ref: '#/components/parameters/accountId'
+      responses:
+        '200':
+          description: Deactivated account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAccount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff-accounts/{accountId}/activate:
+    post:
+      tags: [Administration]
+      operationId: activateStaffAccount
+      summary: Reactivate an account (US-05, implemented)
+      parameters:
+        - $ref: '#/components/parameters/accountId'
+      responses:
+        '200':
+          description: Active account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAccount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff-accounts/{accountId}/password:
+    put:
+      tags: [Administration]
+      operationId: resetStaffPassword
+      summary: Reset a password (US-05, implemented)
+      description: |
+        Requires STAFF_ACCOUNT_MANAGE. Sets a temporary password (12 characters to 72 bytes) that
+        must be changed; the account's other sessions end. The password is never returned or logged.
+      parameters:
+        - $ref: '#/components/parameters/accountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordReset' }
+      responses:
+        '204': { description: Password replaced }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff-accounts/{accountId}/department:
+    put:
+      tags: [Administration, Departments]
+      operationId: assignStaffDepartment
+      summary: Assign a physician or doctor to a department (US-05, implemented)
+      description: |
+        Requires DEPARTMENT_MANAGE. Only Physician or Doctor staff (409 DOCTOR_ASSIGNMENT_CONFLICT)
+        and only an active department (400). departmentId null removes the assignment.
+      parameters:
+        - $ref: '#/components/parameters/accountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DepartmentAssignment' }
+      responses:
+        '200':
+          description: Updated account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffAccount' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /role-permissions:
+    get:
+      tags: [Administration]
+      operationId: getRolePermissionMatrix
+      summary: Role-permission matrix (US-05, implemented)
+      description: |
+        Requires ROLE_PERMISSION_MANAGE (Administrator). The permission catalogue and each role's
+        grants from the database; changes take effect on the next request without a redeployment.
+      responses:
+        '200':
+          description: Permission catalogue and grants per role
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RolePermissionMatrix' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /role-permissions/{role}/{permission}:
+    parameters:
+      - in: path
+        name: role
+        required: true
+        schema: { $ref: '#/components/schemas/StaffRole' }
+      - in: path
+        name: permission
+        required: true
+        schema: { type: string, pattern: '^[A-Z][A-Z0-9_]*$' }
+    put:
+      tags: [Administration]
+      operationId: grantRolePermission
+      summary: Grant a permission to a role (US-05, implemented)
+      description: Requires ROLE_PERMISSION_MANAGE. Idempotent; audited by the database.
+      responses:
+        '204': { description: Granted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Administration]
+      operationId: revokeRolePermission
+      summary: Revoke a permission from a role (US-05, implemented)
+      description: |
+        Requires ROLE_PERMISSION_MANAGE. Administrator always keeps every permission
+        (409 ADMINISTRATOR_PERMISSIONS_LOCKED).
+      responses:
+        '204': { description: Revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /audit-events:
+    get:
+      tags: [Administration]
+      operationId: searchAuditEvents
+      summary: Search the audit log (US-04, implemented)
+      description: |
+        Requires AUDIT_LOG_VIEW (Administrator only). Newest first. from and to are days in the
+        hospital time zone (Europe/Istanbul), both inclusive. username is matched ignoring case
+        (Turkish İ/ı count as i); an unknown username returns an empty page. Each search is
+        itself audited (AUDIT_LOG_VIEWED). Event details (before/after values) are not listed.
+      parameters:
+        - { in: query, name: username, required: false, schema: { type: string, maxLength: 50 } }
+        - { in: query, name: action, required: false, description: A code from GET /audit-actions, schema: { type: string } }
+        - { in: query, name: from, required: false, schema: { type: string, format: date } }
+        - { in: query, name: to, required: false, description: Not before from, schema: { type: string, format: date } }
+        - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { in: query, name: offset, required: false, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200':
+          description: One page of matching events and the total count
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditEventPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /audit-actions:
+    get:
+      tags: [Administration]
+      operationId: listAuditActions
+      summary: Audit action catalogue for the action filter (US-04, implemented)
+      description: Requires AUDIT_LOG_VIEW.
+      responses:
+        '200':
+          description: Action codes ordered by id
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AuditAction' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /wards:
+    get:
+      tags: [Inpatient]
+      operationId: listWardOccupancy
+      summary: Bed occupancy by ward (US-22, implemented)
+      description: |
+        Requires WARD_OCCUPANCY_VIEW (Administrator, Physician, Doctor, Nurse, Receptionist).
+        Wards in use with their beds; each bed has status (AVAILABLE, OCCUPIED, CLEANING,
+        OUT_OF_SERVICE), statusReason (out of service), statusChangedAt and version. occupied is
+        kept for compatibility (true only for OCCUPIED). statusCounts always contains the four
+        statuses and equals the listed beds. includeClosed=true also lists closed wards and
+        requires WARD_MANAGE (403 otherwise). No patient data.
+      parameters:
+        - { in: query, name: includeClosed, required: false, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Wards ordered by name, beds by label
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WardOccupancy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Inpatient]
+      operationId: createWard
+      summary: Add a ward (US-24, implemented)
+      description: |
+        Requires WARD_MANAGE (Administrator). The name (1-120) is unique ignoring Turkish case
+        (400 field name, code Unique). Audited with before/after values.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewWard' }
+      responses:
+        '201':
+          description: Created ward
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WardSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /wards/{wardId}:
+    put:
+      tags: [Inpatient]
+      operationId: updateWard
+      summary: Rename, close or reopen a ward (US-24, implemented)
+      description: |
+        Requires WARD_MANAGE. A ward with an admitted patient cannot be closed
+        (409 BED_STATUS_CONFLICT). Beds of a closed ward take no admissions.
+      parameters:
+        - $ref: '#/components/parameters/wardId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WardChanges' }
+      responses:
+        '200':
+          description: Updated ward
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WardSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /wards/{wardId}/beds:
+    post:
+      tags: [Inpatient]
+      operationId: createBed
+      summary: Add a bed to a ward (US-24, implemented)
+      description: |
+        Requires WARD_MANAGE. A new bed is AVAILABLE (default) or OUT_OF_SERVICE with a
+        statusReason; the label (1-40) is unique within the ward ignoring case.
+      parameters:
+        - $ref: '#/components/parameters/wardId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewBed' }
+      responses:
+        '201':
+          description: Created bed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Bed' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /beds/cleaning:
+    get:
+      tags: [Inpatient]
+      operationId: listBedsWaitingForCleaning
+      summary: Cleaning worklist (US-24, implemented)
+      description: |
+        Requires BED_CLEANING_COMPLETE (Cleaning Staff, Administrator). Beds with status CLEANING
+        in wards in use, longest waiting first. No patient data.
+      responses:
+        '200':
+          description: Beds waiting for cleaning
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CleaningItem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /beds/{bedId}:
+    put:
+      tags: [Inpatient]
+      operationId: updateBed
+      summary: Rename a bed or move it to another ward (US-24, implemented)
+      description: |
+        Requires WARD_MANAGE. A bed with an admitted patient cannot move (409 BED_STATUS_CONFLICT);
+        a stale version returns 409 CONCURRENT_UPDATE.
+      parameters:
+        - $ref: '#/components/parameters/bedId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BedChanges' }
+      responses:
+        '200':
+          description: Updated bed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Bed' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Inpatient]
+      operationId: deleteBed
+      summary: Remove an empty bed (US-24, implemented)
+      description: |
+        Requires WARD_MANAGE. A bed with an admitted patient returns 409 BED_STATUS_CONFLICT; a bed
+        that appears in past admissions returns 409 BED_HAS_HISTORY (set it out of service instead).
+      parameters:
+        - $ref: '#/components/parameters/bedId'
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /beds/{bedId}/status:
+    put:
+      tags: [Inpatient]
+      operationId: changeBedStatus
+      summary: Set a bed Available, Cleaning or Out of Service (US-24, implemented)
+      description: |
+        Requires BED_STATUS_MANAGE (Nurse, Administrator); with only BED_CLEANING_COMPLETE (Cleaning
+        Staff) the one allowed change is CLEANING -> AVAILABLE (403 otherwise). OUT_OF_SERVICE needs
+        a statusReason (400). No one sets OCCUPIED by hand and a bed with a patient keeps its status
+        until discharge (409 BED_STATUS_CONFLICT). Audited with status and reason before and after.
+      parameters:
+        - $ref: '#/components/parameters/bedId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BedStatusChange' }
+      responses:
+        '200':
+          description: Updated bed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Bed' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /shifts:
+    get:
+      tags: [Staff]
+      operationId: listShifts
+      summary: Physician shifts and on-call duty in a period (US-25, implemented)
+      description: |
+        Requires DEPARTMENT_MANAGE (Administrator). Shifts that overlap the hospital days from..to
+        (inclusive; default today and the next 30 days; at most 366 days), ordered by start.
+        physicianId optional (all physicians when omitted).
+      parameters:
+        - { in: query, name: physicianId, required: false, schema: { type: string, format: uuid } }
+        - { in: query, name: from, required: false, schema: { type: string, format: date } }
+        - { in: query, name: to, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Shifts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PhysicianShift' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Staff]
+      operationId: createShift
+      summary: Record a shift or on-call duty (US-25, implemented)
+      description: |
+        Requires DEPARTMENT_MANAGE. One record per shift: it may cross midnight and last several
+        days (no 24-hour limit) and is never split into days. Send endsAt or durationHours (not
+        both); the duration is turned into endsAt. Ends on a quarter of an hour; endsAt must be
+        after startsAt (400 END_BEFORE_START on endsAt). Shifts of the same physician must not
+        overlap (400 SHIFT_OVERLAP); back-to-back shifts are allowed. Only Physician or Doctor
+        staff (400 SHIFT_STAFF_NOT_PHYSICIAN; unknown staff 404). Audited; appointments can be
+        booked inside a shift.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewShift' }
+      responses:
+        '201':
+          description: Created shift
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhysicianShift' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /shifts/{shiftId}:
+    parameters:
+      - { in: path, name: shiftId, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Staff]
+      operationId: updateShift
+      summary: Change a shift (US-25, implemented)
+      description: |
+        Requires DEPARTMENT_MANAGE. Same rules as creation; a stale version returns 409
+        CONCURRENT_UPDATE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShiftChanges' }
+      responses:
+        '200':
+          description: Updated shift
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhysicianShift' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Staff]
+      operationId: deleteShift
+      summary: Delete a shift (US-25, implemented)
+      description: Requires DEPARTMENT_MANAGE. Appointments already booked in the shift stay. Audited.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admissions:
+    get:
+      tags: [Inpatient]
+      operationId: listOpenAdmissions
+      summary: Open admissions (US-23, implemented)
+      description: |
+        Requires ADMISSION_VIEW (Physician, Doctor, Nurse, Receptionist, Administrator). Open
+        admissions with the patient's name (Nurses hold no PATIENT_VIEW), ward, bed and admission
+        time, ordered by ward and bed. Every listed patient is audited (RECORD_VIEW, ADMISSIONS).
+      responses:
+        '200':
+          description: Open admissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Admission' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Inpatient]
+      operationId: admitPatient
+      summary: Admit a patient to a bed (US-23, implemented)
+      description: |
+        Requires ADMISSION_MANAGE (Physician, Doctor, Nurse, Administrator). The bed must be
+        AVAILABLE in a ward in use (409 BED_NOT_AVAILABLE) and the patient must not have an open
+        admission (409 ADMISSION_STATE_CONFLICT). The database records the time and the staff
+        member and puts the bed in OCCUPIED. Unknown patient or bed: 404. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewAdmission' }
+      responses:
+        '201':
+          description: Open admission
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admission' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admissions/{admissionId}/discharge:
+    post:
+      tags: [Inpatient]
+      operationId: dischargePatient
+      summary: Discharge a patient (US-23, implemented)
+      description: |
+        Requires ADMISSION_MANAGE. Records the discharge time and staff member and puts the bed in
+        CLEANING; it takes the next patient only after it is marked AVAILABLE (US-24). A second
+        discharge returns 409 ADMISSION_STATE_CONFLICT. Audited.
+      parameters:
+        - $ref: '#/components/parameters/admissionId'
+      responses:
+        '200':
+          description: Closed admission
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admission' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admissions/patient-lookup:
+    get:
+      tags: [Inpatient]
+      operationId: lookupPatientForAdmission
+      summary: Find a patient for the admission form (US-23/US-24, implemented)
+      description: |
+        Requires ADMISSION_MANAGE. For Nurses, who hold no PATIENT_VIEW. An 11-digit query matches a
+        national ID exactly; otherwise 2-150 characters match the name (Turkish, case-insensitive).
+        At most 20 results with id, full name and date of birth only. Every listed patient is audited.
+      parameters:
+        - { in: query, name: query, required: true, schema: { type: string, minLength: 2, maxLength: 150 } }
+      responses:
+        '200':
+          description: Matching patients
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items: { $ref: '#/components/schemas/PatientMatch' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /appointments:
     post:
@@ -258,6 +910,9 @@ paths:
         SlotDuration. An unregistered patient returns 404 PATIENT_NOT_FOUND and an unknown
         or unlisted clinician 404 CLINICIAN_NOT_FOUND. Two concurrent requests can never
         both book the same clinician and slot (unique index); the loser receives 409.
+        A taken clinician slot returns 409 SLOT_UNAVAILABLE. A patient who already has an
+        active (not cancelled) appointment at the same start time, with any clinician,
+        returns 409 PATIENT_ALREADY_BOOKED (V17, #305); a cancelled appointment does not block.
       requestBody:
         required: true
         content:
@@ -329,8 +984,9 @@ paths:
       summary: Free 15-minute slots of a clinician on a date (US-11, implemented)
       description: |
         Requires APPOINTMENT_CREATE or APPOINTMENT_RESCHEDULE. Only future slots inside the
-        clinician's working hours that have no active appointment are returned, ordered by
-        time. A day off or a fully booked day returns an empty array.
+        clinician's weekly working hours or shifts (US-25, #320; computed by
+        physician_available_periods) that have no active appointment are returned, ordered by
+        time. A shift may cross midnight. A day off or a fully booked day returns an empty array.
       parameters:
         - in: query
           name: clinicianId
@@ -383,8 +1039,10 @@ paths:
       description: |
         Requires APPOINTMENT_RESCHEDULE. The booking rules of POST /appointments apply to the
         new slot. Only SCHEDULED appointments can be moved (409 APPOINTMENT_STATE_CONFLICT).
-        If the new slot is taken (409 SLOT_UNAVAILABLE) or invalid (400), the original
-        appointment stays unchanged. The old slot becomes bookable again on success.
+        If the new slot is taken (409 SLOT_UNAVAILABLE), the patient already has another
+        active appointment at that time (409 PATIENT_ALREADY_BOOKED, #305) or the slot is
+        invalid (400), the original appointment stays unchanged. The old slot becomes
+        bookable again on success.
       parameters:
         - $ref: '#/components/parameters/appointmentId'
       requestBody:
@@ -413,7 +1071,9 @@ paths:
         Requires ENCOUNTER_MANAGE and the physician assigned to the appointment (403 otherwise).
         Transitions the appointment from SCHEDULED to IN_EXAMINATION and creates the encounter
         record in the same transaction. Cancelled, completed, or already-started appointments
-        return 409 ENCOUNTER_STATE_CONFLICT.
+        return 409 ENCOUNTER_STATE_CONFLICT. An appointment on a later day (hospital time,
+        Europe/Istanbul) returns 409 FUTURE_APPOINTMENT and nothing changes; today's
+        appointments (also before their time) and past appointments can be started (#304).
       requestBody:
         required: true
         content:
@@ -440,6 +1100,9 @@ paths:
         Requires ENCOUNTER_MANAGE and the physician assigned to the encounter (403 otherwise).
         Transitions both the encounter and its appointment to COMPLETED in the same transaction
         (enforced at commit by V13). Already-completed encounters return 409 ENCOUNTER_STATE_CONFLICT.
+        Without a saved clinical note that has a diagnosis (ICD-10 code or text) it returns
+        409 DIAGNOSIS_REQUIRED and both stay IN_EXAMINATION (#302). A completion rule broken
+        at commit returns 409 ENCOUNTER_STATE_CONFLICT and rolls back both rows.
       parameters:
         - $ref: '#/components/parameters/encounterId'
       requestBody:
@@ -538,8 +1201,9 @@ paths:
       summary: List patient examination history (US-18, implemented)
       description: |
         Requires CLINICAL_RECORD_VIEW (Physician and Administrator). Returns prior and active
-        examinations for the patient in reverse chronological order (newest first), including
-        physician identity and diagnosis summary. Every view is audited (RECORD_VIEW, MEDICAL_RECORD).
+        examinations for the patient, newest visit first, including physician identity and
+        diagnosis summary. visitDate is the appointment's start time (#304), not the time the
+        examination was entered. Every view is audited (RECORD_VIEW, MEDICAL_RECORD).
       parameters:
         - $ref: '#/components/parameters/patientId'
       responses:
@@ -884,23 +1548,177 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    accountId:
+      name: accountId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    wardId:
+      name: wardId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    bedId:
+      name: bedId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    admissionId:
+      name: admissionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
   schemas:
+    BedStatus:
+      type: string
+      enum: [AVAILABLE, OCCUPIED, CLEANING, OUT_OF_SERVICE]
     WardOccupancy:
       type: object
-      required: [id, name, beds]
+      required: [id, name, active, beds, statusCounts, total]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        active: { type: boolean, description: False for a closed ward (listed only with includeClosed) }
         beds:
           type: array
           items: { $ref: '#/components/schemas/WardBed' }
+        statusCounts:
+          type: object
+          description: Number of listed beds in each status; all four keys are always present
+          required: [AVAILABLE, OCCUPIED, CLEANING, OUT_OF_SERVICE]
+          properties:
+            AVAILABLE: { type: integer, minimum: 0 }
+            OCCUPIED: { type: integer, minimum: 0 }
+            CLEANING: { type: integer, minimum: 0 }
+            OUT_OF_SERVICE: { type: integer, minimum: 0 }
+        total: { type: integer, minimum: 0 }
     WardBed:
       type: object
-      required: [id, label, occupied]
+      required: [id, label, occupied, status, statusChangedAt, version]
       properties:
         id: { type: string, format: uuid }
         label: { type: string }
-        occupied: { type: boolean }
+        occupied: { type: boolean, description: Kept for compatibility; true only for OCCUPIED }
+        status: { $ref: '#/components/schemas/BedStatus' }
+        statusReason: { type: string, maxLength: 500 }
+        statusChangedAt: { type: string, format: date-time }
+        version: { type: integer, format: int64 }
+    WardSummary:
+      type: object
+      required: [id, name, active]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        active: { type: boolean }
+    NewWard:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+    WardChanges:
+      type: object
+      required: [name, active]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        active: { type: boolean, description: false closes the ward }
+    NewBed:
+      type: object
+      required: [label]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 40 }
+        status: { type: string, enum: [AVAILABLE, OUT_OF_SERVICE], default: AVAILABLE }
+        statusReason: { type: string, maxLength: 500, description: Required for OUT_OF_SERVICE }
+    BedChanges:
+      type: object
+      required: [label, wardId, version]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 40 }
+        wardId: { type: string, format: uuid }
+        version: { type: integer, format: int64 }
+    BedStatusChange:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: '#/components/schemas/BedStatus' }
+        statusReason: { type: string, maxLength: 500, description: Required for OUT_OF_SERVICE }
+    Bed:
+      allOf:
+        - $ref: '#/components/schemas/WardBed'
+        - type: object
+          required: [wardId]
+          properties:
+            wardId: { type: string, format: uuid }
+    CleaningItem:
+      type: object
+      required: [bedId, label, wardId, wardName, waitingSince]
+      properties:
+        bedId: { type: string, format: uuid }
+        label: { type: string }
+        wardId: { type: string, format: uuid }
+        wardName: { type: string }
+        waitingSince: { type: string, format: date-time }
+    NewAdmission:
+      type: object
+      required: [patientId, bedId]
+      properties:
+        patientId: { type: string, format: uuid }
+        bedId: { type: string, format: uuid }
+    Admission:
+      type: object
+      required: [id, patientId, patientName, wardId, wardName, bedId, bedLabel, admittedAt, admittedBy]
+      properties:
+        id: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        wardId: { type: string, format: uuid }
+        wardName: { type: string }
+        bedId: { type: string, format: uuid }
+        bedLabel: { type: string }
+        admittedAt: { type: string, format: date-time }
+        admittedBy: { type: string, description: Display name of the staff member }
+        dischargedAt: { type: string, format: date-time, description: Absent while the admission is open }
+        dischargedBy: { type: string }
+    ShiftType:
+      type: string
+      enum: [ON_CALL, DAY, NIGHT]
+    NewShift:
+      type: object
+      required: [physicianId, shiftType, startsAt]
+      description: Exactly one of endsAt and durationHours
+      properties:
+        physicianId: { type: string, format: uuid, description: Staff member id of a Physician or Doctor }
+        shiftType: { $ref: '#/components/schemas/ShiftType' }
+        startsAt: { type: string, format: date-time, description: On a quarter of an hour }
+        endsAt: { type: string, format: date-time, description: After startsAt, on a quarter of an hour }
+        durationHours: { type: number, exclusiveMinimum: 0, multipleOf: 0.25, maximum: 8784 }
+        note: { type: string, maxLength: 500 }
+    ShiftChanges:
+      allOf:
+        - $ref: '#/components/schemas/NewShift'
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer, format: int64 }
+    PhysicianShift:
+      type: object
+      required: [id, physicianId, physicianName, shiftType, startsAt, endsAt, durationHours, version]
+      properties:
+        id: { type: string, format: uuid }
+        physicianId: { type: string, format: uuid }
+        physicianName: { type: string }
+        shiftType: { $ref: '#/components/schemas/ShiftType' }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        durationHours: { type: number, description: Calculated from startsAt and endsAt (read-only) }
+        note: { type: string }
+        version: { type: integer, format: int64 }
+    PatientMatch:
+      type: object
+      required: [id, fullName, dateOfBirth]
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        dateOfBirth: { type: string, format: date }
     Health:
       type: object
       required: [service, status]
@@ -922,7 +1740,7 @@ components:
         expiresAt: { type: string, format: date-time, description: Absolute expiry of the token }
         role:
           type: string
-          enum: [Administrator, Receptionist, Physician, Nurse, PatientCareAssistant, LabTechnician, CleaningStaff]
+          enum: [Administrator, Receptionist, Physician, Nurse, PatientCareAssistant, LabTechnician, CleaningStaff, Doctor]
     RelativeInformation:
       type: object
       required: [fullName, relationship, phone]
@@ -1061,7 +1879,7 @@ components:
             completedAt: { type: string, format: date-time }
     ExaminationSummary:
       type: object
-      required: [encounterId, appointmentId, patientId, physicianId, physicianName, status, startedAt, hasClinicalNote]
+      required: [encounterId, appointmentId, patientId, physicianId, physicianName, status, visitDate, startedAt, hasClinicalNote]
       properties:
         encounterId: { type: string, format: uuid }
         appointmentId: { type: string, format: uuid }
@@ -1069,7 +1887,8 @@ components:
         physicianId: { type: string, format: uuid }
         physicianName: { type: string }
         status: { type: string, enum: [IN_EXAMINATION, COMPLETED] }
-        startedAt: { type: string, format: date-time }
+        visitDate: { type: string, format: date-time, description: The appointment's start time; shown as the visit date }
+        startedAt: { type: string, format: date-time, description: When the examination was started in the system }
         completedAt: { type: string, format: date-time }
         diagnosis: { type: string }
         icd10Code: { type: string, maxLength: 8 }
@@ -1227,6 +2046,114 @@ components:
             recordedAt: { type: string, format: date-time }
             referenceRange: { type: string, description: Human-readable reference range for the chosen test }
             outOfRange: { type: boolean, description: Flag values outside the test reference range }
+    StaffRole:
+      type: string
+      enum: [Administrator, Receptionist, Physician, Nurse, PatientCareAssistant, LabTechnician, CleaningStaff, Doctor]
+    NewDepartment:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+    StaffAccount:
+      type: object
+      required: [id, staffMemberId, username, firstName, lastName, displayName, role, status, version]
+      properties:
+        id: { type: string, format: uuid, description: Account id }
+        staffMemberId: { type: string, format: uuid, description: Staff member id (clinicianId in the directory) }
+        username: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        title: { type: string }
+        displayName: { type: string }
+        role: { $ref: '#/components/schemas/StaffRole' }
+        status: { type: string, enum: [ACTIVE, DEACTIVATED] }
+        departmentId: { type: string, format: uuid }
+        version: { type: integer, format: int64 }
+    NewStaffAccount:
+      type: object
+      required: [username, firstName, lastName, role, password]
+      properties:
+        username: { type: string, pattern: '^[a-z0-9._-]{3,50}$' }
+        firstName: { type: string, minLength: 1, maxLength: 100 }
+        lastName: { type: string, minLength: 1, maxLength: 100 }
+        title: { type: string, maxLength: 50 }
+        role: { $ref: '#/components/schemas/StaffRole' }
+        password: { type: string, format: password, minLength: 12, description: At most 72 bytes; temporary }
+    StaffAccountChanges:
+      type: object
+      required: [firstName, lastName, role, version]
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 100 }
+        lastName: { type: string, minLength: 1, maxLength: 100 }
+        title: { type: string, maxLength: 50 }
+        role: { $ref: '#/components/schemas/StaffRole' }
+        version: { type: integer, format: int64 }
+    PasswordReset:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, format: password, minLength: 12 }
+    DepartmentAssignment:
+      type: object
+      properties:
+        departmentId: { type: [string, 'null'], format: uuid }
+    PermissionInfo:
+      type: object
+      required: [code, module, story, description]
+      properties:
+        code: { type: string }
+        module: { type: string }
+        story: { type: string }
+        description: { type: string }
+    RoleGrants:
+      type: object
+      required: [role, permissions]
+      properties:
+        role: { $ref: '#/components/schemas/StaffRole' }
+        permissions:
+          type: array
+          items: { type: string }
+    RolePermissionMatrix:
+      type: object
+      required: [permissions, roles]
+      properties:
+        permissions:
+          type: array
+          items: { $ref: '#/components/schemas/PermissionInfo' }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/RoleGrants' }
+    AuditAction:
+      type: object
+      required: [code, category, description]
+      properties:
+        code: { type: string }
+        category: { type: string }
+        description: { type: string }
+    AuditEvent:
+      type: object
+      required: [id, occurredAt, action, result]
+      properties:
+        id: { type: integer, format: int64 }
+        occurredAt: { type: string, format: date-time }
+        actor: { type: string, description: Username; absent for system events }
+        actorRole: { type: string }
+        action: { type: string }
+        category: { type: string }
+        result: { type: string, enum: [SUCCESS, FAILURE, DENIED] }
+        entityType: { type: string }
+        entityId: { type: string, format: uuid }
+        source: { type: string }
+    AuditEventPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AuditEvent' }
+        total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
     Problem:
       type: object
       required: [title, status, code]

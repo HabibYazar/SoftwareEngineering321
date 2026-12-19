@@ -105,8 +105,10 @@ SELECT hms_test.ok('NFR-04', (SELECT count(*) FROM staff_members) + (SELECT coun
                            + (SELECT count(*) FROM patients) + (SELECT count(*) FROM departments) = 0,
                    'Migrations contain no person, patient or department rows (no dummy data)');
 SELECT hms_test.ok('US-02', (SELECT string_agg(code, ',' ORDER BY id) FROM roles)
-                   = 'Administrator,Receptionist,Physician,Nurse,PatientCareAssistant,LabTechnician,CleaningStaff',
-                   'Seven roles match the OpenAPI LoginResponse.role enum');
+                   = 'Administrator,Receptionist,Physician,Nurse,PatientCareAssistant,LabTechnician,CleaningStaff,Doctor',
+                   'Seven roles plus Doctor (V21, #323) match the OpenAPI LoginResponse.role enum');
+SELECT hms_test.ok('US-02', (SELECT string_agg(code, ',' ORDER BY id) FROM roles WHERE is_physician) = 'Physician,Doctor',
+                   'Physician and Doctor are the physician-category roles (V21, #323)');
 SELECT hms_test.ok('US-06', NOT EXISTS (
            SELECT 1 FROM field_rules r
            JOIN information_schema.columns c ON c.table_schema = 'public'

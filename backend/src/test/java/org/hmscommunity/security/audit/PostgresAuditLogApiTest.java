@@ -10,7 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -37,7 +37,7 @@ class PostgresAuditLogApiTest extends PostgresIntegrationTest {
         login(StaffRole.RECEPTIONIST);
         login(StaffRole.RECEPTIONIST);
         String admin = login(StaffRole.ADMINISTRATOR);
-        String today = LocalDate.now(ZoneOffset.UTC).toString();
+        String today = LocalDate.now(ZoneId.of("Europe/Istanbul")).toString();
 
         JsonNode page = getJson(admin, get("/api/v1/audit-events")
             .param("username", SyntheticStaff.username(StaffRole.RECEPTIONIST).toUpperCase())
@@ -55,6 +55,11 @@ class PostgresAuditLogApiTest extends PostgresIntegrationTest {
             times.add(Instant.parse(event.get("occurredAt").asText()));
         });
         assertThat(times).isSortedAccordingTo(Comparator.reverseOrder());
+
+        // Türkçe klavyeyle büyük harf yazılan kullanıcı adı ("İ") da aynı hesabı bulur (#154).
+        JsonNode turkish = getJson(admin, get("/api/v1/audit-events")
+            .param("username", "TEST.RECEPTİONİST").param("action", "LOGIN_SUCCESS").param("from", today).param("to", today));
+        assertThat(turkish.get("total").asLong()).isEqualTo(page.get("total").asLong());
     }
 
     @Test

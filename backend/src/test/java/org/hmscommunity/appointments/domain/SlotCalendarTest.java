@@ -50,6 +50,25 @@ class SlotCalendarTest {
             .containsExactly("2026-03-29T00:45:00Z", "2026-03-29T01:00:00Z");
     }
 
+    /** #320: vardiya dönemleri gece yarısını geçebilir; başı çeyrek saate yuvarlanır; üst üste binen dönem tekrar etmez. */
+    @Test
+    void periodsYieldQuarterHourSlotsAcrossMidnightWithoutDuplicates() {
+        java.time.Instant night = java.time.Instant.parse("2026-12-21T20:00:00Z");
+        List<TimeSlot> slots = SlotCalendar.slots(List.of(
+            new AvailablePeriod(night, night.plusSeconds(7200)),
+            new AvailablePeriod(night.plusSeconds(3600), night.plusSeconds(3 * 3600 + 600)),
+            new AvailablePeriod(night.plusSeconds(4 * 3600 + 60), night.plusSeconds(5 * 3600))));
+
+        assertThat(slots).hasSize(12 + 3);
+        assertThat(slots.get(0).startsAt()).isEqualTo(night);
+        assertThat(slots.get(11).startsAt()).isEqualTo(night.plusSeconds(2 * 3600 + 45 * 60));
+        assertThat(slots.get(12).startsAt()).as("rounded up to the grid").isEqualTo(night.plusSeconds(4 * 3600 + 15 * 60));
+        assertThat(SlotCalendar.isWithin(TimeSlot.startingAt(night.plusSeconds(2 * 3600 + 45 * 60)), List.of(
+            new AvailablePeriod(night, night.plusSeconds(3 * 3600))))).isTrue();
+        assertThat(SlotCalendar.isWithin(TimeSlot.startingAt(night.plusSeconds(3 * 3600)), List.of(
+            new AvailablePeriod(night, night.plusSeconds(3 * 3600))))).isFalse();
+    }
+
     @Test
     void slotIsWithinOnlyWhenItFitsCompletely() {
         List<WorkingInterval> morning = List.of(hours("09:00", "12:00"));

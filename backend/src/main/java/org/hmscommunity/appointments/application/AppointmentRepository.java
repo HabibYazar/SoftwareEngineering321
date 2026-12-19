@@ -1,6 +1,5 @@
 package org.hmscommunity.appointments.application;
 
-import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -8,8 +7,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.hmscommunity.appointments.domain.Appointment;
+import org.hmscommunity.appointments.domain.AvailablePeriod;
 import org.hmscommunity.appointments.domain.TimeSlot;
-import org.hmscommunity.appointments.domain.WorkingInterval;
 import org.hmscommunity.security.AuthenticatedStaff;
 
 /**
@@ -26,10 +25,21 @@ public interface AppointmentRepository {
     /** Doktor dizininde listelenen (etkin departmana bağlı, hesabı devre dışı olmayan) hekim mi? */
     boolean isBookable(UUID clinicianId);
 
-    List<WorkingInterval> workingHours(UUID clinicianId, DayOfWeek day);
+    /**
+     * #320: {@code [from, to)} içinde hekimin müsait dönemleri: haftalık çalışma saatleri ve vardiyalar
+     * (V20 {@code physician_available_periods}), pencereyle kesilmiş, başlangıca göre sıralı.
+     */
+    List<AvailablePeriod> availablePeriods(UUID clinicianId, Instant from, Instant to);
 
     /** [from, to) aralığında iptal edilmemiş randevuların başlangıçları. */
     Set<Instant> occupiedStarts(UUID clinicianId, Instant from, Instant to);
+
+    /**
+     * #305: hastanın bu başlangıç saatinde iptal edilmemiş başka bir randevusu var mı (doktor fark etmez)?
+     *
+     * @param exceptAppointmentId taşınan randevunun kendisi; yeni randevuda {@code null}
+     */
+    boolean patientHasActiveAppointment(UUID patientId, Instant startsAt, UUID exceptAppointmentId);
 
     /** Yeni randevuyu ekler; slot bu arada dolmuşsa {@link SlotUnavailableException} fırlatır. */
     Appointment insert(Appointment appointment, AuthenticatedStaff actor);
