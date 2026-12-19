@@ -22,7 +22,7 @@ class JdbcPhysicianIdentity implements PhysicianIdentity {
                 FROM user_accounts a
                 JOIN staff_members s ON s.id = a.staff_member_id
                 JOIN roles r ON r.id = s.role_id
-                WHERE a.id = ? AND a.status = 'ACTIVE' AND r.code = 'Physician'
+                WHERE a.id = ? AND a.status = 'ACTIVE' AND r.is_physician
                 """)
             .param(accountId)
             .query(UUID.class)

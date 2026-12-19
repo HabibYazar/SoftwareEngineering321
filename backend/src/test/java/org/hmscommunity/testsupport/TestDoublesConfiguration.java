@@ -51,8 +51,8 @@ public class TestDoublesConfiguration {
 
     @Bean
     @Primary
-    InMemoryEncounters inMemoryEncounters(InMemoryAppointmentRepository appointments) {
-        return new InMemoryEncounters(appointments);
+    InMemoryEncounters inMemoryEncounters(InMemoryAppointmentRepository appointments, InMemoryClinicalNotes notes) {
+        return new InMemoryEncounters(appointments, notes::hasSavedDiagnosis);
     }
 
     @Bean

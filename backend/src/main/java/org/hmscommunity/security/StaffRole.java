@@ -3,7 +3,7 @@ package org.hmscommunity.security;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
- * User_Story_V3 ve OpenAPI sözleşmesinde tanımlı yedi personel rolü.
+ * Personel rolleri: User_Story_V3'teki yedi rol ve PO kararıyla (#323, V21) eklenen Doktor.
  * JSON gösterimi sözleşmedeki {@code LoginResponse.role} enum değerleriyle birebir aynıdır.
  */
 public enum StaffRole {
@@ -13,7 +13,9 @@ public enum StaffRole {
     NURSE("Nurse"),
     PATIENT_CARE_ASSISTANT("PatientCareAssistant"),
     LAB_TECHNICIAN("LabTechnician"),
-    CLEANING_STAFF("CleaningStaff");
+    CLEANING_STAFF("CleaningStaff"),
+    /** #323: Hekim ile aynı başlangıç izinlerine sahip, ayrı yönetilen hekim kategorisi rolü ("Doktor"). */
+    DOCTOR("Doctor");
 
     private final String apiName;
 
@@ -24,6 +26,14 @@ public enum StaffRole {
     @JsonValue
     public String apiName() {
         return apiName;
+    }
+
+    /**
+     * Rol hekim kategorisinde mi (veritabanında {@code roles.is_physician})? Departman ataması, doktor dizini,
+     * randevu ve vardiya bu kategoriye bakar; tek tek rol kodu karşılaştırılmaz.
+     */
+    public boolean isPhysician() {
+        return this == PHYSICIAN || this == DOCTOR;
     }
 
     /** Spring Security yetki (authority) adı, örn. {@code ROLE_RECEPTIONIST}. */

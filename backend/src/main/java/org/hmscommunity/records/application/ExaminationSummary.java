@@ -4,7 +4,11 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hmscommunity.outpatient.EncounterStatus;
 
-/** US-18 (#141): hastanın geçmiş muayenesi özeti (tarih, hekim, durum ve tanı). */
+/**
+ * US-18 (#141): hastanın geçmiş muayenesi özeti (tarih, hekim, durum ve tanı).
+ *
+ * @param visitDate ziyaretin tarihi: randevunun başlangıç zamanı (#304), muayenenin sisteme girildiği an değil
+ */
 public record ExaminationSummary(
         UUID encounterId,
         UUID appointmentId,
@@ -12,6 +16,7 @@ public record ExaminationSummary(
         UUID physicianId,
         String physicianName,
         EncounterStatus status,
+        Instant visitDate,
         Instant startedAt,
         Instant completedAt,
         String diagnosis,

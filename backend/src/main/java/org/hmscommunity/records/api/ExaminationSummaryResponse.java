@@ -15,6 +15,7 @@ public record ExaminationSummaryResponse(
         UUID physicianId,
         String physicianName,
         EncounterStatus status,
+        Instant visitDate,
         Instant startedAt,
         Instant completedAt,
         String diagnosis,
@@ -23,7 +24,7 @@ public record ExaminationSummaryResponse(
 
     static ExaminationSummaryResponse from(ExaminationSummary summary) {
         return new ExaminationSummaryResponse(summary.encounterId(), summary.appointmentId(), summary.patientId(),
-            summary.physicianId(), summary.physicianName(), summary.status(), summary.startedAt(),
+            summary.physicianId(), summary.physicianName(), summary.status(), summary.visitDate(), summary.startedAt(),
             summary.completedAt(), summary.diagnosis(), summary.icd10Code(), summary.hasClinicalNote());
     }
 }

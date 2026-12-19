@@ -1,0 +1,156 @@
+package org.hmscommunity.inpatient.infrastructure;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.hmscommunity.common.persistence.DatabaseAccess;
+import org.hmscommunity.common.persistence.PostgresErrors;
+import org.hmscommunity.inpatient.application.InpatientProblems;
+import org.hmscommunity.inpatient.application.WardRepository;
+import org.hmscommunity.inpatient.domain.BedStatus;
+import org.hmscommunity.security.AuthenticatedStaff;
+import org.springframework.dao.DataAccessException;
+import org.springframework.stereotype.Repository;
+
+/** US-24 (#315): servis ve yatakları PostgreSQL'de yönetir (V19). Her yazma aktör bağlamı kurulduktan sonra yapılır. */
+@Repository
+class JdbcWardRepository implements WardRepository {
+
+    private static final String BED_COLUMNS = "id, ward_id, label, status, status_reason, status_changed_at, version";
+
+    private final DatabaseAccess database;
+
+    JdbcWardRepository(DatabaseAccess database) {
+        this.database = database;
+    }
+
+    @Override
+    public Optional<WardInfo> findWard(UUID wardId) {
+        return database.jdbc().sql("SELECT id, name, is_active FROM hospital_wards WHERE id = ?").param(wardId)
+            .query((row, rowNumber) -> new WardInfo(row.getObject("id", UUID.class), row.getString("name"),
+                row.getBoolean("is_active")))
+            .optional();
+    }
+
+    @Override
+    public boolean wardNameTaken(String name, UUID exceptWardId) {
+        return database.jdbc().sql("""
+                SELECT EXISTS (SELECT 1 FROM hospital_wards
+                               WHERE lower(name COLLATE "tr-TR-x-icu") = lower(CAST(? AS text) COLLATE "tr-TR-x-icu")
+                                 AND id IS DISTINCT FROM ?)
+                """).params(name, exceptWardId).query(Boolean.class).single();
+    }
+
+    @Override
+    public UUID createWard(String name, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        return database.jdbc().sql("INSERT INTO hospital_wards (name) VALUES (?) RETURNING id").param(name)
+            .query(UUID.class).single();
+    }
+
+    @Override
+    public void updateWard(UUID wardId, String name, boolean active, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        try {
+            database.jdbc().sql("UPDATE hospital_wards SET name = ?, is_active = ? WHERE id = ?")
+                .params(name, active, wardId).update();
+        } catch (DataAccessException failure) {
+            throw translate(failure);
+        }
+    }
+
+    @Override
+    public Optional<BedInfo> findBed(UUID bedId) {
+        return database.jdbc().sql("SELECT " + BED_COLUMNS + " FROM hospital_beds WHERE id = ?").param(bedId)
+            .query(JdbcWardRepository::bed).optional();
+    }
+
+    @Override
+    public boolean bedLabelTaken(UUID wardId, String label, UUID exceptBedId) {
+        return database.jdbc().sql("""
+                SELECT EXISTS (SELECT 1 FROM hospital_beds
+                               WHERE ward_id = ? AND lower(label COLLATE "tr-TR-x-icu") = lower(CAST(? AS text) COLLATE "tr-TR-x-icu")
+                                 AND id IS DISTINCT FROM ?)
+                """).params(wardId, label, exceptBedId).query(Boolean.class).single();
+    }
+
+    @Override
+    public UUID createBed(UUID wardId, String label, BedStatus status, String statusReason, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        try {
+            return database.jdbc().sql("""
+                    INSERT INTO hospital_beds (ward_id, label, status, status_reason) VALUES (?, ?, ?, ?) RETURNING id
+                    """).params(wardId, label, status.name(), statusReason).query(UUID.class).single();
+        } catch (DataAccessException failure) {
+            throw translate(failure);
+        }
+    }
+
+    @Override
+    public boolean updateBed(UUID bedId, UUID wardId, String label, long version, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        try {
+            return database.jdbc().sql("""
+                    UPDATE hospital_beds SET ward_id = ?, label = ?, version = version + 1 WHERE id = ? AND version = ?
+                    """).params(wardId, label, bedId, version).update() == 1;
+        } catch (DataAccessException failure) {
+            throw translate(failure);
+        }
+    }
+
+    @Override
+    public void deleteBed(UUID bedId, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        try {
+            database.jdbc().sql("DELETE FROM hospital_beds WHERE id = ?").param(bedId).update();
+        } catch (DataAccessException failure) {
+            if (PostgresErrors.hasSqlState(failure, PostgresErrors.FOREIGN_KEY_VIOLATION)) {
+                throw InpatientProblems.bedHasHistory();
+            }
+            throw translate(failure);
+        }
+    }
+
+    @Override
+    public void changeStatus(UUID bedId, BedStatus status, String statusReason, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        try {
+            database.jdbc().sql("""
+                    UPDATE hospital_beds SET status = ?, status_reason = ?, version = version + 1 WHERE id = ?
+                    """).params(status.name(), statusReason, bedId).update();
+        } catch (DataAccessException failure) {
+            throw translate(failure);
+        }
+    }
+
+    @Override
+    public List<CleaningItem> cleaningWorklist() {
+        return database.jdbc().sql("""
+                SELECT b.id, b.label, w.id AS ward_id, w.name AS ward_name, b.status_changed_at
+                FROM hospital_beds b JOIN hospital_wards w ON w.id = b.ward_id
+                WHERE b.status = 'CLEANING' AND w.is_active
+                ORDER BY b.status_changed_at, w.name COLLATE "tr-TR-x-icu", b.label COLLATE "tr-TR-x-icu"
+                """)
+            .query((row, rowNumber) -> new CleaningItem(row.getObject("id", UUID.class), row.getString("label"),
+                row.getObject("ward_id", UUID.class), row.getString("ward_name"),
+                row.getObject("status_changed_at", OffsetDateTime.class).toInstant()))
+            .list();
+    }
+
+    private static RuntimeException translate(DataAccessException failure) {
+        if (PostgresErrors.violates(failure, "uq_hospital_bed_label")) {
+            return new org.hmscommunity.common.web.RequestValidationException(List.of(new org.hmscommunity.common.web.FieldViolation(
+                "label", "Unique", "is already used by another bed of this ward")));
+        }
+        return PostgresErrors.translate(failure).<RuntimeException>map(ex -> ex).orElse(failure);
+    }
+
+    private static BedInfo bed(ResultSet row, int rowNumber) throws SQLException {
+        return new BedInfo(row.getObject("id", UUID.class), row.getObject("ward_id", UUID.class), row.getString("label"),
+            BedStatus.valueOf(row.getString("status")), row.getString("status_reason"),
+            row.getObject("status_changed_at", OffsetDateTime.class).toInstant(), row.getLong("version"));
+    }
+}

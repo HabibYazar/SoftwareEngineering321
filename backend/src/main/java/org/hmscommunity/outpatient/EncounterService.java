@@ -1,12 +1,14 @@
 package org.hmscommunity.outpatient;
 
 import java.time.Clock;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import org.hmscommunity.appointments.application.AppointmentNotFoundException;
 import org.hmscommunity.appointments.application.AppointmentRepository;
 import org.hmscommunity.appointments.domain.Appointment;
 import org.hmscommunity.appointments.domain.AppointmentStatus;
+import org.hmscommunity.common.HospitalTime;
 import org.hmscommunity.common.web.FieldViolation;
 import org.hmscommunity.common.web.RequestValidationException;
 import org.hmscommunity.records.application.EncounterNotFoundException;
@@ -21,6 +23,10 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Yalnızca randevunun kendi hekimi muayeneyi başlatabilir ve tamamlayabilir. Randevu ile muayene
  * durumları aynı veritabanı işleminde güncellenir (V8, V13).
+ *
+ * <p>Final sprint PO kararları (#234): ileri bir günün randevusu başlatılamaz (#304; günler hastane saatiyle,
+ * geçmiş ve bugünkü randevu her saatte başlatılabilir); muayene ancak tanılı bir not kaydedildikten sonra
+ * tamamlanır (#302; kural tamamlama işleminin içinde, kilitler alındıktan sonra denetlenir).
  */
 @Service
 @Transactional
@@ -29,13 +35,15 @@ public class EncounterService {
     private final EncounterRepository encounters;
     private final AppointmentRepository appointments;
     private final PhysicianIdentity physicians;
+    private final HospitalTime hospitalTime;
     private final Clock clock;
 
     public EncounterService(EncounterRepository encounters, AppointmentRepository appointments,
-            PhysicianIdentity physicians, Clock clock) {
+            PhysicianIdentity physicians, HospitalTime hospitalTime, Clock clock) {
         this.encounters = encounters;
         this.appointments = appointments;
         this.physicians = physicians;
+        this.hospitalTime = hospitalTime;
         this.clock = clock;
     }
 
@@ -47,11 +55,18 @@ public class EncounterService {
         if (appointment.status() != AppointmentStatus.SCHEDULED) {
             throw new EncounterStateException("Only a scheduled appointment can start an examination.");
         }
+        ZoneId zone = hospitalTime.zone();
+        if (appointment.startsAt().atZone(zone).toLocalDate().isAfter(clock.instant().atZone(zone).toLocalDate())) {
+            throw new FutureAppointmentException();
+        }
         return encounters.start(appointmentId, appointment.patientId(), appointment.clinicianId(),
             clock.instant(), actor);
     }
 
-    /** Etkin muayeneyi ve bağlı randevuyu aynı işlemde {@code COMPLETED} durumuna geçirir. */
+    /**
+     * Etkin muayeneyi ve bağlı randevuyu aynı işlemde {@code COMPLETED} durumuna geçirir. Tanılı not yoksa
+     * {@link DiagnosisRequiredException} (409); randevu ve muayene {@code IN_EXAMINATION} kalır.
+     */
     public Encounter complete(UUID encounterId, EncounterStatus targetStatus, AuthenticatedStaff actor) {
         if (targetStatus != EncounterStatus.COMPLETED) {
             throw new RequestValidationException(List.of(

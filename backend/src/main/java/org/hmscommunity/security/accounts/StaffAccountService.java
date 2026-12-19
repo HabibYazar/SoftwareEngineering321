@@ -11,7 +11,7 @@ import org.hmscommunity.common.web.ConcurrentUpdateException;
 import org.hmscommunity.common.web.FieldViolation;
 import org.hmscommunity.common.web.RequestValidationException;
 import org.hmscommunity.security.AuthenticatedStaff;
-import org.hmscommunity.security.StaffRole;
+
 import org.hmscommunity.security.accounts.StaffAccountRepository.NewStaffAccount;
 import org.hmscommunity.security.accounts.StaffAccountRepository.StaffAccountChanges;
 import org.hmscommunity.security.accounts.StaffAccountRepository.StaffAccountView;
@@ -126,12 +126,12 @@ public class StaffAccountService {
         accounts.setPassword(accountId, passwordEncoder.encode(password), actor);
     }
 
-    /** Hekimi bir departmana atar veya atamayı kaldırır ({@code departmentId == null}). */
+    /** Hekim kategorisindeki (Physician, Doctor) personeli bir departmana atar veya atamayı kaldırır. */
     public StaffAccountView assignDepartment(UUID accountId, UUID departmentId, AuthenticatedStaff actor) {
         StaffAccountView current = accounts.find(accountId).orElseThrow(StaffAccountNotFoundException::new);
-        if (departmentId != null && current.role() != StaffRole.PHYSICIAN) {
+        if (departmentId != null && !current.role().isPhysician()) {
             throw new ApiException(HttpStatus.CONFLICT, "DOCTOR_ASSIGNMENT_CONFLICT", "Assignment not allowed",
-                "Only Physician staff can be assigned, and only to an active department.");
+                "Only Physician or Doctor staff can be assigned, and only to an active department.");
         }
         if (departmentId != null && !accounts.activeDepartmentExists(departmentId)) {
             throw new RequestValidationException(List.of(

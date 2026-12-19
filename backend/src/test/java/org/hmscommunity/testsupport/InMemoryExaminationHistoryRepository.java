@@ -33,6 +33,8 @@ public class InMemoryExaminationHistoryRepository implements ExaminationHistoryR
                     encounter.physicianId(),
                     "Dr. Deneme Hekim",
                     encounter.status(),
+                    // Dublörde randevu saati yoktur; ziyaret tarihi yerine başlangıç kullanılır.
+                    encounter.startedAt(),
                     encounter.startedAt(),
                     encounter.completedAt(),
                     note != null ? note.diagnosis() : null,

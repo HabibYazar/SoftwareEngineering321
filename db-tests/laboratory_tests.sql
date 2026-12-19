@@ -98,10 +98,11 @@ SELECT lb_test.ok('US-02', 'LabTechnician: LAB_RESULT_ENTER and LAB_WORKLIST_VIE
 SELECT lb_test.ok('US-02', 'Administrator holds every permission, the new ones included',
   (SELECT count(*) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id WHERE r.code = 'Administrator')
   = (SELECT count(*) FROM permissions));
-SELECT lb_test.ok('US-02', 'No other role gets a laboratory permission',
+-- V21 (#323): Doktor, Hekim'in izinleriyle başlar; laboratuvar izinleri de buna dahildir.
+SELECT lb_test.ok('US-02', 'No other role gets a laboratory permission (Doctor starts with the Physician''s, V21)',
   NOT EXISTS (SELECT 1 FROM role_permissions rp
                 JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
-               WHERE p.module = 'laboratory' AND r.code NOT IN ('Administrator', 'Physician', 'LabTechnician')));
+               WHERE p.module = 'laboratory' AND r.code NOT IN ('Administrator', 'Physician', 'Doctor', 'LabTechnician')));
 SELECT lb_test.ok('US-06', 'field_rules.data_type equals the real column type for every lab_requests rule',
   (SELECT count(*) FROM field_rules r
      JOIN pg_attribute a ON a.attrelid = 'public.lab_requests'::regclass AND a.attname = r.column_name
