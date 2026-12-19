@@ -7,12 +7,13 @@ import { Button, Card, TextField } from '../components/ui'
 import { Resource, SelectField, TextArea, useAction } from '../sprintWorkflows/ui'
 import { reportTypes, type ClinicalRecordsService, type Report, type ReportInput } from './model'
 import { earliestClinicalDate, validateReport, type FieldErrors } from './validation'
+import { usePanelDraft, type PanelDraft } from './usePanelDraft'
 
 const labels: Record<ReportInput['type'], string> = { SICK_LEAVE: 'Sick leave', HEALTH: 'Health', OTHER: 'Other' }
 const empty = (): ReportInput => ({ type: 'HEALTH', title: '', reportDate: hospitalDate(), content: '' })
 
-export function ReportPanel({ service, patientId, demo, demoPdf }: {
-  service: ClinicalRecordsService; patientId: string; demo: boolean; demoPdf?: () => File
+export function ReportPanel({ service, patientId, demo, demoPdf, onDraft }: {
+  service: ClinicalRecordsService; patientId: string; demo: boolean; demoPdf?: () => File; onDraft?: PanelDraft
 }) {
   const today = hospitalDate()
   const load = useCallback((signal: AbortSignal) => service.reports(patientId, signal), [service, patientId])
@@ -24,6 +25,7 @@ export function ReportPanel({ service, patientId, demo, demoPdf }: {
   const fileInput = useRef<HTMLInputElement>(null)
   const action = useAction()
   const download = useAction()
+  usePanelDraft(onDraft, Boolean(draft.title || draft.content || file || draft.type !== 'HEALTH' || draft.reportDate !== today), action.busy)
   const get = useCallback((signal: AbortSignal) => service.report(patientId, selected!, signal), [service, patientId, selected])
   const detail = useResource(selected ? get : null)
 
@@ -63,15 +65,13 @@ export function ReportPanel({ service, patientId, demo, demoPdf }: {
 
   return <Card className="sprint-stack"><h2 id="reports-heading">Medical reports</h2>
     <Resource resource={reports} loading="Loading medical reports…">{rows => rows.length
-      ? <div className="table-scroll" role="region" aria-labelledby="reports-heading" tabIndex={0}>
-        <table className="data-table"><thead><tr><th scope="col">Report</th><th scope="col">Date</th>
-          <th scope="col">Physician</th><th scope="col">Attachment</th><th scope="col">Action</th></tr></thead>
-        <tbody>{rows.map(row => <tr key={row.id}>
-          <th scope="row">{row.title}<small>{labels[row.type]}</small></th><td><time dateTime={row.reportDate}>{formatDateOnly(row.reportDate)}</time></td>
-          <td>{row.authorName}</td><td>{row.attachment?.fileName ?? '—'}</td>
-          <td><Button variant="secondary" aria-label={'View ' + row.title} onClick={() => { setSelected(row.id); download.clear() }}>View report</Button></td>
-        </tr>)}</tbody></table>
-      </div> : <p role="status">No reports recorded.</p>}</Resource>
+      ? <ul className="clinical-card-list" aria-labelledby="reports-heading">
+        {rows.map(row => <li key={row.id}><div><strong>{row.title}</strong> <span className="status-chip">{labels[row.type]}</span>
+          <p className="muted"><time dateTime={row.reportDate}>{formatDateOnly(row.reportDate)}</time> · {row.authorName}</p>
+          {row.attachment && <p>{row.attachment.fileName}</p>}</div>
+          <Button variant="secondary" aria-label={'View ' + row.title} onClick={() => { setSelected(row.id); download.clear() }}>View report</Button>
+        </li>)}
+      </ul> : <p role="status">No reports recorded.</p>}</Resource>
     <Resource resource={detail} loading="Loading report details…">{report => <div className="sprint-stack">
       <h3>{report.title}</h3>
       {report.content && <p className="sprint-multiline">{report.content}</p>}

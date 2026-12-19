@@ -5,7 +5,7 @@ import { Alert, Button, Card, Icon, TextField } from '../../components/ui'
 import type { PatientSummary } from '../recentPatients'
 import type { Patient } from '../types'
 import { PatientResultList } from './PatientResultList'
-import { patientNameLimit, validatePatientQuery, type PatientQuery, type PatientSearchService, type SearchMode } from './model'
+import { patientNameLimit, patientPrefixSearch, validatePatientQuery, type PatientQuery, type PatientSearchService, type SearchMode } from './model'
 import { createSearchRunner, type SearchState } from './searchRunner'
 import { patientSearchMockEnabled } from './service'
 import './search.css'
@@ -27,6 +27,7 @@ const searchModes: { value: SearchMode; label: string }[] = [
 export function PatientSearchPage({ service, refreshVersion, onRefreshReady, reportRefresh, active, recentPatients }: PatientSearchPageProps) {
   const { getAccessToken, role } = useAuth()
   const [mode, setMode] = useState<SearchMode>('nationalId')
+  const [prefixOnly, setPrefixOnly] = useState(false)
   const [input, setInput] = useState('')
   const [inputError, setInputError] = useState<string>()
   const [state, setState] = useState<SearchState>({ status: 'idle' })
@@ -35,7 +36,7 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
     setState(result)
     if (result.status === 'success') setLastResults(result.patients)
   }))
-  const lastQuery = useRef<PatientQuery | null>(null)
+  const lastQuery = useRef<{ query: PatientQuery; matches?: (patient: Patient) => boolean } | null>(null)
   const seenRefresh = useRef(refreshVersion)
   const form = useRef<HTMLFormElement>(null)
 
@@ -49,7 +50,8 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
 
   // Ortak Refresh, yalnızca son gönderilen ve ölçütü değiştirilmemiş sorguyu yineler.
   const repeatSearch = useCallback(() => {
-    return lastQuery.current ? runner.run(lastQuery.current, getAccessToken()) : undefined
+    const search = lastQuery.current
+    return search ? runner.run(search.query, getAccessToken(), search.matches) : undefined
   }, [runner, getAccessToken])
 
   useEffect(() => {
@@ -86,7 +88,10 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
       return
     }
 
-    lastQuery.current = result.query
+    if (prefixOnly && mode === 'name' && !patientSearchMockEnabled) {
+      const { anchor, matches } = patientPrefixSearch(result.query.value)
+      lastQuery.current = { query: { mode, value: anchor }, matches }
+    } else lastQuery.current = { query: result.query }
     repeatSearch()
   }
 
@@ -130,6 +135,10 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
             setInput(event.target.value)
             clearResults()
           }} />
+        {mode === 'name' && !patientSearchMockEnabled && <label className="patient-prefix-option">
+          <input type="checkbox" checked={prefixOnly} onChange={event => { setPrefixOnly(event.target.checked); clearResults() }} />
+          Match beginnings of name words
+        </label>}
         <div className="patient-search-actions">
           <Button type="submit" disabled={state.status === 'loading'} loading={state.status === 'loading'}>
             {state.status !== 'loading' && <Icon name="search" />}

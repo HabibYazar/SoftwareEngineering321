@@ -102,8 +102,21 @@
 .live-staff-table td:nth-child(5) { min-width: 11rem; }
 .live-staff-table td:nth-child(5) .text-field { min-width: 10rem; max-width: 15rem; }
 .live-staff-table td:nth-child(6) { min-width: 20rem; }
-.live-staff-actions { flex-wrap: nowrap; gap: var(--space-2); }
-.live-staff-actions .button { min-height: 2.5rem; white-space: nowrap; padding-inline: var(--space-3); }
+/* Staff cards keep their controls inside the card at every column width. */
+.staff-card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+.staff-card-grid > li { min-inline-size: 0; }
+.staff-identity-card { grid-template-columns: minmax(0, 1fr); }
+.staff-identity-card .text-field { inline-size: 100%; min-inline-size: 0; }
+.live-staff-actions { align-items: stretch; }
+.live-staff-actions .button {
+  min-height: 2.5rem;
+  max-inline-size: 100%;
+  padding-inline: var(--space-3);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 
 /* Department names become separate chips and the add form stays compact. */
 .live-department-form {

@@ -3,11 +3,25 @@ import { useResource } from '../components/useResource'
 import type { RegisterHeaderRefresh } from '../components/refresh'
 import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
 import { Alert, Button, Card, TextField } from '../components/ui'
-import { classifyLabValue, type LaboratoryService, type LabFlag, type LabOrder } from '../sprintWorkflows/model'
+import { classifyLabValue, validLabResultValue, type LaboratoryService, type LabFlag, type LabOrder } from '../sprintWorkflows/model'
 import { Resource, SelectField, useAction, WorkflowPage } from '../sprintWorkflows/ui'
 
 const flagLabel: Record<LabFlag, string> = { LOW: 'Low', NORMAL: 'Normal', HIGH: 'High' }
 const hospitalTimestamp = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' })
+
+function Classification({ flag }: { flag: LabFlag }) {
+  return <span className="status-chip lab-classification" data-range={flag}>{flagLabel[flag]}</span>
+}
+
+export function UnavailableExaminationLaboratory({ active = false }: { active?: boolean }) {
+  return <Card className="sprint-stack"><h3>Laboratory orders and results</h3>
+    <Alert>Laboratory test requests and results are unavailable in this release.</Alert>
+    {active && <div className="admin-filters">
+      <SelectField label="Laboratory test" disabled value=""><option value="">Catalog unavailable</option></SelectField>
+      <div className="admin-actions"><Button disabled>Request test</Button></div>
+    </div>}
+  </Card>
+}
 
 export function ExaminationLaboratory({ service, encounterId, patientId, active, demo }: {
   service: LaboratoryService; encounterId: string; patientId: string; active: boolean; demo: boolean
@@ -62,9 +76,9 @@ function LabTable({ rows, heading, worklist, select, busy }: {
         <th scope="row">{row.test.name}</th>
         <td><time dateTime={row.requestedAt}>{hospitalTimestamp.format(new Date(row.requestedAt))}</time></td>
         <td><span className="status-chip">{row.status === 'REQUESTED' ? 'Requested' : 'Completed'}</span></td>
-        <td>{row.status === 'REQUESTED' ? '—' : <>{row.value} {row.test.unit}
-          <div className={row.flag === 'NORMAL' ? undefined : 'field-error'}>{flagLabel[row.flag]}</div>
-          {row.note && <div className="sprint-multiline">{row.note}</div>}</>}</td>
+        <td>{row.status === 'REQUESTED' ? '—' : <div className="lab-result-reading"><strong>{row.value} {row.test.unit}</strong>
+          <Classification flag={row.flag} />
+          {row.note && <div className="sprint-multiline">{row.note}</div>}</div>}</td>
         <td>{row.test.min}–{row.test.max} {row.test.unit}</td>
         <td>{row.status === 'COMPLETED' ? <time dateTime={row.resultAt}>{hospitalTimestamp.format(new Date(row.resultAt))}</time> : '—'}</td>
         {select && <td><Button variant="secondary" disabled={busy} aria-label={'Enter ' + row.test.name + ' result for ' + row.patientName} onClick={() => select(row)}>Enter result</Button></td>}
@@ -77,7 +91,17 @@ export function LaboratoryPage({ service, demo, registerHeader }: {
   service: LaboratoryService | null; demo: boolean; registerHeader?: RegisterHeaderRefresh
 }) {
   return <WorkflowPage title="Laboratory worklist" description="Enter results for requested laboratory tests." demo={demo}>
-    {service ? <Worklist service={service} demo={demo} registerHeader={registerHeader} /> : <Alert>The laboratory worklist is unavailable in this release.</Alert>}
+    {service ? <Worklist service={service} demo={demo} registerHeader={registerHeader} /> : <Card className="sprint-stack">
+      <h2 id="unavailable-worklist">Worklist unavailable</h2>
+      <Alert>The laboratory worklist is unavailable in this release.</Alert>
+      <LabTable rows={[]} heading="unavailable-worklist" worklist />
+      <h3>Enter result</h3>
+      <div className="admin-filters">
+        <TextField label="Result" type="number" disabled />
+        <TextField label="Result note" disabled />
+        <div className="admin-actions"><Button disabled>Save laboratory result</Button></div>
+      </div>
+    </Card>}
   </WorkflowPage>
 }
 
@@ -101,7 +125,7 @@ function Worklist({ service, demo, registerHeader }: {
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!selected) return
-    if (!value.trim() || !Number.isFinite(parsed) || parsed < 0) { setError('Enter a nonnegative number.'); return }
+    if (!value.trim() || !validLabResultValue(parsed)) { setError('Enter a nonnegative number with up to four decimal places.'); return }
     void action.run(() => service.result(selected.id, parsed, note), () => {
       setSelected(null); orders.retry()
       return (demo ? 'Demo: ' : '') + 'Laboratory result saved. Request completed.'
@@ -114,20 +138,23 @@ function Worklist({ service, demo, registerHeader }: {
       const pending = rows.filter(row => row.status === 'REQUESTED').sort((a, b) => Date.parse(a.requestedAt) - Date.parse(b.requestedAt))
       const completed = rows.filter(row => row.status === 'COMPLETED')
       return <>
-        <Card><h2 id="pending-orders">Pending requests</h2>
+        <Card><h2 id="pending-orders">Pending requests <small className="muted">{pending.length}</small></h2>
           {pending.length ? <LabTable rows={pending} heading="pending-orders" worklist select={select} busy={action.busy || orders.state.status === 'loading'} /> : <p role="status">No pending laboratory requests.</p>}
         </Card>
-        {completed.length > 0 && <Card><h2 id="completed-orders">Completed requests</h2>
+        {completed.length > 0 && <Card><h2 id="completed-orders">Completed requests <small className="muted">{completed.length}</small></h2>
           <LabTable rows={completed} heading="completed-orders" worklist /></Card>}
       </>
     }}</Resource>
-    {selected && <Card><h2>Enter result</h2><p>{selected.patientName} · {selected.test.name}</p>
+    {selected && <Card className="lab-entry-card"><h2>Enter result</h2><p>{selected.patientName} · {selected.test.name}</p>
       <form className="admin-filters" onSubmit={submit} noValidate>
-        <TextField label={'Result (' + selected.test.unit + ')'} type="number" min="0" step="any" required value={value} disabled={action.busy}
+        <TextField label={'Result (' + selected.test.unit + ')'} type="number" min="0" step="0.0001" required value={value} disabled={action.busy}
           hint={'Reference range ' + selected.test.min + '–' + selected.test.max + ' ' + selected.test.unit}
           error={error} onChange={event => { setValue(event.target.value); setError(''); action.clear() }} />
         <TextField label="Result note" maxLength={500} value={note} disabled={action.busy} onChange={event => setNote(event.target.value)} />
-        {value && Number.isFinite(parsed) && parsed >= 0 && <p>Range preview: {flagLabel[classifyLabValue(selected.test, parsed)]}</p>}
+        <aside className="lab-range-panel" aria-label="Reference interval">
+          <strong>Reference interval</strong><span>{selected.test.min}–{selected.test.max} {selected.test.unit}</span>
+          {value.trim() && validLabResultValue(parsed) && <div role="status">Range preview <Classification flag={classifyLabValue(selected.test, parsed)} /></div>}
+        </aside>
         <div className="admin-actions"><Button type="submit" disabled={action.busy} loading={action.busy}>Save laboratory result</Button>
           <Button variant="secondary" disabled={action.busy} onClick={() => { setSelected(null); action.clear() }}>Discard result</Button></div>
       </form>

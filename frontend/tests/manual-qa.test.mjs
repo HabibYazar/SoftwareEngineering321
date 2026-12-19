@@ -44,7 +44,11 @@ test('demo protection uses the current session username and allows other support
   await service.save({ ...own, displayName: other.displayName }, own.id)
   await assert.rejects(service.setActive(own.id, false), /signed-in/)
   await assert.rejects(service.save({ ...own, role: 'Receptionist' }, own.id), /signed-in/)
-  await assert.rejects(service.save({ ...own, username: 'renamed.demo' }, own.id), /cannot be changed/)
+  await assert.rejects(service.save({ ...own, username: 'ADMIN.DEMO' }, own.id), /already exists/)
+  await service.save({ ...own, username: 'renamed.demo' }, own.id)
+  assert.equal((await service.list()).staff.find(person => person.id === own.id).username, 'renamed.demo')
+  await assert.rejects(service.setActive(own.id, false), /signed-in/)
+  signedInAs = 'RENAMED.DEMO'
   await service.setActive(other.id, false)
   await assert.rejects(service.setActive(own.id, false), /At least one active/)
   signedInAs = null

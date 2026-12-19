@@ -58,7 +58,8 @@ test('logout accepts an already-invalid session and rejects server failure', asy
 
 test('synthetic accounts cover all roles and can sign out', async () => {
   const service = createMockAuthService(0)
-  const usernames = ['admin.demo', 'reception.demo', 'doctor.demo', 'nurse.demo', 'care.demo', 'lab.demo', 'cleaning.demo']
+  const usernames = ['admin.demo', 'reception.demo', 'doctor.demo', 'nurse.demo', 'care.demo', 'lab.demo', 'cleaning.demo', 'clinician.demo']
+  assert.equal(usernames.length, roles.length)
   for (const [index, username] of usernames.entries()) {
     const result = await service.login({ username, password: 'DemoOnly!321' })
     assert.equal(result.role, roles[index])
@@ -75,11 +76,11 @@ test('mock rejects invalid credentials and inherited object keys', async () => {
 })
 
 test('route guard denies signed-out access and routes every role to its own home', () => {
-  assert.equal(resolvePath('/foundation', null), '/foundation')
+  assert.equal(resolvePath('/foundation', null), '/login')
   for (const role of roles) {
     assert.equal(resolvePath(homePath(role), null), '/login')
     assert.equal(resolvePath('/login', role), homePath(role))
     assert.equal(resolvePath('/home/SomeoneElse', role), homePath(role))
-    assert.equal(resolvePath('/foundation', role), '/foundation')
+    assert.equal(resolvePath('/foundation', role), homePath(role))
   }
 })

@@ -1,9 +1,19 @@
 import { readApiProblem } from '../apiProblem.ts'
 import { isPatientId } from '../patients/validation.ts'
+import { usernameHint } from '../auth/username.ts'
 
 const messages: Record<string, string> = {
   SLOT_UNAVAILABLE: 'That slot is no longer available. Choose another time.',
   PATIENT_ALREADY_BOOKED: 'The patient already has an appointment at this time.',
+  DIAGNOSIS_REQUIRED: 'Save an examination note with a diagnosis before completing the examination.',
+  FUTURE_APPOINTMENT: 'This appointment can be started on its scheduled day or later.',
+  BED_NOT_AVAILABLE: 'That bed is no longer available. Choose another bed.',
+  ADMISSION_STATE_CONFLICT: 'This admission has changed. Refresh the admissions list before retrying.',
+  BED_STATUS_CONFLICT: 'The bed or ward is no longer eligible for that change. Refresh and try again.',
+  BED_HAS_HISTORY: 'This bed has admission history and cannot be removed.',
+  LAB_REQUEST_STATE_CONFLICT: 'This request has changed. Refresh the laboratory list before retrying.',
+  SHIFT_OVERLAP: 'This shift overlaps another shift for the same physician.',
+  SHIFT_STAFF_NOT_PHYSICIAN: 'Shifts can only be assigned to Physician or Doctor staff.',
   SELF_DEACTIVATION: 'You cannot deactivate your own account.',
   SELF_ROLE_CHANGE: 'You cannot change your own role.',
   LAST_ADMINISTRATOR: 'At least one Administrator account must remain active.',
@@ -93,11 +103,23 @@ export async function httpResponse(request: typeof fetch, path: string, init: Re
     const duplicateDepartment = path === '/departments' && init.method === 'POST'
       && response.status === 400 && code === 'VALIDATION_FAILED'
       && problem?.errors?.some(item => object(item) && item.field === 'name' && item.code === 'Unique')
+    const usernameError = /^\/staff-accounts(?:\/[^/]+)?$/.test(path) && (init.method === 'POST' || init.method === 'PUT')
+      && response.status === 400 && code === 'VALIDATION_FAILED'
+      ? problem?.errors?.find(item => object(item) && item.field === 'username') : undefined
+    const usernameMessage = object(usernameError) && (usernameError.code === 'Unique' ? 'That username is already in use.'
+      : usernameError.code === 'Pattern' || usernameError.code === 'NotBlank' ? usernameHint : undefined)
+    const statusReasonError = response.status === 400 && code === 'VALIDATION_FAILED'
+      && problem?.errors?.some(item => object(item) && item.field === 'statusReason' && item.code === 'NotBlank')
+    const shiftEndError = response.status === 400 && code === 'VALIDATION_FAILED'
+      && problem?.errors?.some(item => object(item) && item.field === 'endsAt' && item.code === 'END_BEFORE_START')
     // Ham problem metni hasta verisi içerebilir. Yalnızca bilinen kod ve alan adlarını kullanıyoruz.
-    throw new WorkflowError((code && Object.hasOwn(messages, code) ? messages[code] : statusMessages[response.status])
+    throw new WorkflowError((statusReasonError ? 'Enter a reason for an out-of-service bed.'
+      : shiftEndError ? 'The shift end must be after the start.'
+      : code && Object.hasOwn(messages, code) ? messages[code] : statusMessages[response.status])
       ?? 'The service is temporarily unavailable. Try again later.', code ?? String(response.status), fields,
     invalidPdf ? { file: 'The file must be a complete PDF document.' }
-      : duplicateDepartment ? { name: 'A department with this name already exists.' } : {})
+      : duplicateDepartment ? { name: 'A department with this name already exists.' }
+      : usernameMessage ? { username: usernameMessage } : {})
   }
   return response
 }

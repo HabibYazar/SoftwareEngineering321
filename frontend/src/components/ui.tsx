@@ -37,6 +37,14 @@ export function Button({ className = '', variant = 'primary', type = 'button', l
   </button>
 }
 
+export function CloseButton({ label, onClick, lang }: {
+  label: string; onClick: () => void; lang?: string
+}) {
+  return <Button variant="tertiary" className="close-button" aria-label={label} lang={lang} onClick={onClick}>
+    <Icon name="close" />
+  </Button>
+}
+
 // Üretilen kimlik, alanı etiketi ve varsa hata mesajıyla ilişkilendirir.
 export function TextField({ label, hint, error, id, className = '', ...props }:
   InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string }) {

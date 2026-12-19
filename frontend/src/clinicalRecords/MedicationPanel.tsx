@@ -8,8 +8,11 @@ import { Button, Card, TextField } from '../components/ui'
 import { Resource, TextArea, useAction } from '../sprintWorkflows/ui'
 import type { ClinicalRecordsService, Medication, MedicationInput } from './model'
 import { earliestClinicalDate, medicationEndLimit, validateMedication, type FieldErrors } from './validation'
+import { usePanelDraft, type PanelDraft } from './usePanelDraft'
 
-export function MedicationPanel({ service, patientId, demo }: { service: ClinicalRecordsService; patientId: string; demo: boolean }) {
+export function MedicationPanel({ service, patientId, demo, onDraft }: {
+  service: ClinicalRecordsService; patientId: string; demo: boolean; onDraft?: PanelDraft
+}) {
   const load = useCallback((signal: AbortSignal) => service.medications(patientId, signal), [service, patientId])
   const list = useResource(load)
   const [editing, setEditing] = useState<Medication | null | undefined>()
@@ -21,34 +24,37 @@ export function MedicationPanel({ service, patientId, demo }: { service: Clinica
         const group = rows.filter(item => item.status === status)
         const title = status === 'CURRENT' ? 'Current medications' : 'Past medications'
         return <div key={status}><h3 id={'medications-' + status}>{title}</h3>
-          {group.length ? <div className="table-scroll" role="region" aria-labelledby={'medications-' + status} tabIndex={0}>
-            <table className="data-table"><thead><tr><th scope="col">Medication</th><th scope="col">Dosage</th>
-              <th scope="col">Start date</th><th scope="col">End date</th><th scope="col">Action</th></tr></thead>
-            <tbody>{group.map(item => <tr key={item.id}><th scope="row">{item.name}{item.notes && <small>{item.notes}</small>}</th>
-              <td>{item.dosage || '—'}</td><td><time dateTime={item.startDate}>{formatDateOnly(item.startDate)}</time></td>
-              <td>{item.endDate ? <time dateTime={item.endDate}>{formatDateOnly(item.endDate)}</time> : 'Ongoing'}</td>
-              <td><Button variant="secondary" disabled={editing !== undefined} aria-label={'Edit ' + item.name}
-                onClick={() => setEditing(item)}>Edit</Button></td></tr>)}</tbody></table></div>
+          {group.length ? <ul className="clinical-card-list" aria-labelledby={'medications-' + status}>
+            {group.map(item => <li key={item.id}><div><strong>{item.name}</strong>{item.dosage && <p>{item.dosage}</p>}
+              <p className="muted"><time dateTime={item.startDate}>{formatDateOnly(item.startDate)}</time> to {' '}
+                {item.endDate ? <time dateTime={item.endDate}>{formatDateOnly(item.endDate)}</time> : 'ongoing'}</p>
+              {item.notes && <p className="sprint-multiline">{item.notes}</p>}</div>
+              <Button variant="secondary" disabled={editing !== undefined} aria-label={'Edit ' + item.name}
+                onClick={() => setEditing(item)}>Edit</Button></li>)}
+          </ul>
             : <p className="muted">No {status.toLowerCase()} medications recorded.</p>}
         </div>
       })}
     </> : <p role="status">No medications recorded.</p>}</Resource>
-    {editing !== undefined && <MedicationForm key={editing?.id ?? 'new'} initial={editing} demo={demo} save={(input, signal) =>
+    {editing !== undefined && <MedicationForm key={editing?.id ?? 'new'} initial={editing} demo={demo} onDraft={onDraft} save={(input, signal) =>
       service.saveMedication(patientId, input, editing ?? undefined, signal)} close={() => setEditing(undefined)}
       saved={() => { setEditing(undefined); list.retry() }}
       reload={() => { setEditing(undefined); list.retry() }} />}
   </Card>
 }
 
-function MedicationForm({ initial, save, close, saved, reload, demo }: {
+function MedicationForm({ initial, save, close, saved, reload, demo, onDraft }: {
   initial: Medication | null; save: (input: MedicationInput, signal: AbortSignal) => Promise<Medication>
-  close: () => void; saved: () => void; reload: () => void; demo: boolean
+  close: () => void; saved: () => void; reload: () => void; demo: boolean; onDraft?: PanelDraft
 }) {
   const today = hospitalDate()
   const [draft, setDraft] = useState<MedicationInput>(initial ?? { name: '', startDate: hospitalDate() })
   const [fields, setFields] = useState<FieldErrors>({})
   const action = useAction()
   const { confirm } = useFeedback()
+  const original: MedicationInput = initial ?? { name: '', startDate: today }
+  const dirty = (Object.keys(draft) as (keyof MedicationInput)[]).some(key => (draft[key] ?? '') !== (original[key] ?? ''))
+  usePanelDraft(onDraft, dirty, action.busy)
   function change(key: keyof MedicationInput, value: string) {
     setDraft({ ...draft, [key]: value }); setFields({}); action.clear()
   }

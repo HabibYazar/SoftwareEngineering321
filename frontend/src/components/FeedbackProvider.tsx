@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { createConfirmationRequest, type Confirmation, type ConfirmationRequest } from './confirmation'
-import { Button } from './ui'
+import { Button, CloseButton } from './ui'
 import './feedback.css'
 
 type Tone = 'success' | 'warning' | 'error'
@@ -74,7 +74,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 function Notification({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
   return <div className={'app-notice app-notice--' + notice.tone}>
     <div><strong>{titles[notice.tone]}</strong><p>{notice.message}</p></div>
-    <Button variant="tertiary" aria-label="Dismiss notification" onClick={onDismiss}>Dismiss</Button>
+    <CloseButton label="Dismiss notification" onClick={onDismiss} />
   </div>
 }
 
@@ -95,7 +95,10 @@ function ConfirmationDialog({ options, onAnswer }: { options: Confirmation; onAn
   }, [])
   return <dialog ref={dialog} className="app-confirmation" aria-labelledby={id} aria-describedby={id + '-description'}
     onCancel={event => { event.preventDefault(); onAnswer(false) }}>
-    <h2 id={id}>{options.title}</h2>
+    <div className="popup-heading">
+      <h2 id={id}>{options.title}</h2>
+      <CloseButton label="Close confirmation" onClick={() => onAnswer(false)} />
+    </div>
     <p id={id + '-description'}>{options.description}</p>
     <div className="app-confirmation-actions">
       <button ref={cancel} type="button" className="button button--secondary" onClick={() => onAnswer(false)}>Cancel</button>

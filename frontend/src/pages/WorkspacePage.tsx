@@ -1,10 +1,16 @@
-import { listWorkflowRoutes, roleLabels } from '../auth/routing'
+import { listWorkflowGroups, roleLabels } from '../auth/routing'
 import type { Role } from '../auth/types'
 import { Card, Icon } from '../components/ui'
+import type { RegisterHeaderRefresh } from '../components/refresh'
+import type { SprintServices } from '../sprintWorkflows/model'
+import type { DirectoryServices } from '../staff/service'
+import { WorkspaceOverview } from './WorkspaceOverview'
 
-export function WorkspacePage({ role }: { role: Role }) {
-  const workflows = listWorkflowRoutes(role)
-  const description = role === 'Administrator' ? 'Manage patient records, demo staff accounts, and audit logs.'
+export function WorkspacePage({ role, sprint, directory, registerHeader }: {
+  role: Role; sprint?: SprintServices | null; directory?: DirectoryServices; registerHeader?: RegisterHeaderRefresh
+}) {
+  const workflows = listWorkflowGroups(role).flatMap(group => group.routes)
+  const description = role === 'Administrator' ? 'Open patient care, laboratory, inpatient and staff workflows.'
     : role === 'Receptionist' ? 'Register patients, find records, and look up doctors.'
     : 'You are signed in.'
 
@@ -17,8 +23,10 @@ export function WorkspacePage({ role }: { role: Role }) {
       <span className="hero-mark" aria-hidden="true"><Icon name="medical" /></span>
     </header>
 
+    {sprint && <WorkspaceOverview role={role} sprint={sprint} directory={directory} registerHeader={registerHeader} />}
+
     {workflows.length > 0 ? <section className="workspace-actions" aria-labelledby="workflow-title">
-      <h2 id="workflow-title">Your tools</h2>
+      <h2 id="workflow-title">Quick actions</h2>
       <ul className="workspace-grid">
         {workflows.map(({ path, icon, description, label }) => <li key={path}>
           <a className="workspace-link" href={'#' + path} data-icon={icon}>
@@ -32,10 +40,9 @@ export function WorkspacePage({ role }: { role: Role }) {
     </section> : <Card className="workspace-empty">
       <span className="feature-icon"><Icon name="archive" /></span>
       <div>
-        <h2>Explore HMS Community</h2>
-        <p className="muted">See the planned modules and check the backend connection.</p>
+        <h2>No tools available</h2>
+        <p className="muted">Your role currently has no workflow tools.</p>
       </div>
-      <a className="button button--secondary" href="#/foundation">Architecture <Icon name="arrow" /></a>
     </Card>}
   </section>
 }

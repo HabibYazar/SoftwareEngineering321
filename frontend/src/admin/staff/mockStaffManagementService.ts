@@ -1,4 +1,6 @@
-import { roles, type Role } from '../../auth/types.ts'
+import { isPhysicianRole, roles, type Role } from '../../auth/types.ts'
+import { renameDemoLogin } from '../../auth/mockAuthService.ts'
+import { normalizeUsername, usernameHint, validUsername } from '../../auth/username.ts'
 import { DemoStaffError, demoPermissions, isOwnStaffAccount, type DemoPermission, type DemoStaff, type StaffManagementService } from './model.ts'
 
 const departmentSeed = [
@@ -13,13 +15,16 @@ const seed: DemoStaff[] = [
   { id: 'demo-physician', username: 'doctor.demo', displayName: 'Dr. Demo Rowan', role: 'Physician', active: true, departmentIds: ['demo-dept-cardiology'] },
 ]
 
-// Sadece bu servisin belleğine yazılır. Uygulamanın giriş hesapları ve yetki tablosu bu kayıtlardan bağımsızdır.
+// Only a rename of a seeded login changes its in-memory sign-in name. Roles, passwords and expiry stay separate.
 export function createMockStaffManagementService(currentUsername: () => string | null = () => 'admin.demo'): StaffManagementService {
   const staff = new Map(seed.map(person => [person.id, structuredClone(person)]))
   const departments = structuredClone(departmentSeed)
   const rolePermissions = Object.fromEntries(roles.map(role => [role, [] as DemoPermission[]])) as Record<Role, DemoPermission[]>
   rolePermissions.Administrator = Object.keys(demoPermissions) as DemoPermission[]
   rolePermissions.Receptionist = ['registerPatients', 'searchPatients']
+  rolePermissions.Physician = ['searchPatients']
+  rolePermissions.Doctor = [...rolePermissions.Physician]
+  let ownId: string | undefined
 
   function get(id: string) {
     const person = staff.get(id)
@@ -33,13 +38,15 @@ export function createMockStaffManagementService(currentUsername: () => string |
       && !Array.from(staff.values()).some(other => other.id !== person.id && other.role === 'Administrator' && other.active)) {
       throw new DemoStaffError('At least one active demo Administrator is required.')
     }
-    if (isOwnStaffAccount(currentUsername(), person.username)) {
+    if (person.id === ownId || isOwnStaffAccount(currentUsername(), person.username)) {
       throw new DemoStaffError('The signed-in demo Administrator must stay active and retain their role.')
     }
   }
 
   function requireAdministrator() {
-    if (!currentUsername()) throw new DemoStaffError('Sign in as a demo Administrator to manage staff.')
+    const username = currentUsername()
+    if (!username) throw new DemoStaffError('Sign in as a demo Administrator to manage staff.')
+    ownId = [...staff.values()].find(person => isOwnStaffAccount(username, person.username))?.id ?? ownId
   }
 
   return {
@@ -50,21 +57,19 @@ export function createMockStaffManagementService(currentUsername: () => string |
     async save(input, id) {
       requireAdministrator()
       const current = id ? get(id) : undefined
-      const username = input.username.trim().toLowerCase()
-      if (current && current.username !== username) throw new DemoStaffError('Existing usernames cannot be changed.')
+      const username = normalizeUsername(input.username)
       const displayName = input.displayName.trim()
-      if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)) {
-        throw new DemoStaffError('Use a 3–40 character demo username with letters, digits, dots, underscores or dashes.')
-      }
+      if (!validUsername.test(username)) throw new DemoStaffError(usernameHint)
       if (!displayName || displayName.length > 100 || !roles.includes(input.role)) throw new DemoStaffError('Enter a name and a valid staff role.')
       if ([...staff.values()].some(person => person.id !== id && person.username === username)) {
         throw new DemoStaffError('That demo username already exists.')
       }
       if (current?.role === 'Administrator' && input.role !== 'Administrator') protectAdministrator(current)
+      if (!renameDemoLogin(current?.username, username)) throw new DemoStaffError('That demo username already exists.')
       const person: DemoStaff = {
         id: current?.id ?? crypto.randomUUID(), username, displayName, role: input.role,
         active: current?.active ?? true,
-        departmentIds: input.role === 'Physician' ? current?.departmentIds ?? [] : [],
+        departmentIds: isPhysicianRole(input.role) ? current?.departmentIds ?? [] : [],
       }
       staff.set(person.id, person)
     },
@@ -92,7 +97,7 @@ export function createMockStaffManagementService(currentUsername: () => string |
     async setAssignment(id, departmentId, assigned) {
       requireAdministrator()
       const person = get(id)
-      if (person.role !== 'Physician' || !departments.some(department => department.id === departmentId)) {
+      if (!isPhysicianRole(person.role) || !departments.some(department => department.id === departmentId)) {
         throw new DemoStaffError('Choose a demo physician and a listed department.')
       }
       const current = person.departmentIds.filter(item => item !== departmentId)

@@ -4,7 +4,7 @@ import type { ClinicalNote, ClinicalRecordsService } from '../clinicalRecords/mo
 import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
 import { useResource } from '../components/useResource'
 import { Card } from '../components/ui'
-import { ExaminationLaboratory } from '../laboratory/LaboratoryPages'
+import { ExaminationLaboratory, UnavailableExaminationLaboratory } from '../laboratory/LaboratoryPages'
 import { WorkflowError } from '../sprintWorkflows/http'
 import type { LaboratoryService, PastExamination } from '../sprintWorkflows/model'
 import { Resource } from '../sprintWorkflows/ui'
@@ -66,8 +66,8 @@ function HistoricalExamination({ entry, clinical, patientId, visitDate, laborato
     {entry.note ? <HistoricalNote note={entry.note} /> : entry.hasClinicalNote
       ? <Resource resource={note} loading="Loading the examination note…">{data => <HistoricalNote note={data} />}</Resource>
       : <p>No examination note recorded.</p>}
-    {open && laboratory && <ExaminationLaboratory service={laboratory} encounterId={entry.id}
-      patientId={patientId} active={false} demo={!!demo} />}
+    {open && (laboratory ? <ExaminationLaboratory service={laboratory} encounterId={entry.id}
+      patientId={patientId} active={false} demo={!!demo} /> : laboratory === null && !demo && <UnavailableExaminationLaboratory />)}
   </details>
 }
 
