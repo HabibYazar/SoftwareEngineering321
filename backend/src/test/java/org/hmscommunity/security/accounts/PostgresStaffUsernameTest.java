@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hmscommunity.testsupport.ApiTestSupport.bearer;
 import static org.hmscommunity.testsupport.ApiTestSupport.json;
 import static org.hmscommunity.testsupport.ApiTestSupport.loginJson;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -81,10 +81,16 @@ class PostgresStaffUsernameTest extends PostgresIntegrationTest {
         assertThat(signInStatus(newName)).isEqualTo(200);
         assertThat(signInStatus(oldName)).isEqualTo(401);
         mvc.perform(get("/api/v1/wards").header(HttpHeaders.AUTHORIZATION, bearer(openSession))).andExpect(status().isOk());
-        assertThat(auditEventsSinceTestStart("RECORD_UPDATE")).filteredOn(event -> "USER_ACCOUNT".equals(event.entityType())
-                && account.get("id").asText().equals(String.valueOf(event.entityId())))
-            .singleElement().satisfies(event -> assertThat(event.details().get("changes").get("username").toString())
-                .isEqualTo("[\"" + oldName + "\",\"" + newName + "\"]"));
+        // Denetim kaydı hesabın kimliğiyle aranır; JVM ve veritabanı saatlerinin karşılaştırılmasına dayanmaz.
+        assertThat(database().admin().sql("""
+                SELECT v.value
+                FROM audit_log l
+                JOIN audit_actions a ON a.id = l.action_id AND a.code = 'RECORD_UPDATE'
+                CROSS JOIN LATERAL jsonb_array_elements_text(l.details -> 'changes' -> 'username') WITH ORDINALITY AS v(value, n)
+                WHERE l.entity_id = ?
+                ORDER BY l.id, v.n
+                """).param(UUID.fromString(account.get("id").asText())).query(String.class).list())
+            .containsExactly(oldName, newName);
     }
 
     @Test
@@ -125,22 +131,15 @@ class PostgresStaffUsernameTest extends PostgresIntegrationTest {
         assertThat(signInStatus(renamed)).isEqualTo(200);
     }
 
-    /** Kullanıcı adını yalnızca Yönetici değiştirir: hesap yönetimi izni verilmiş başka bir rol 403 alır. */
+    /**
+     * Hesap yönetimi izni olmayan roller kullanıcı adını değiştiremez (403). Testler aynı veritabanını paylaştığı için
+     * rol–yetki matrisi burada değiştirilmez; izin verilmiş yönetici dışı rol kuralı StaffAccountServiceTest'tedir.
+     */
     @Test
     void onlyTheAdministratorChangesUsernames() throws Exception {
         JsonNode account = create("it.korunan-" + suffix(), "Nurse");
-        rename(login(StaffRole.NURSE), account, "it.x-" + suffix()).andExpect(status().isForbidden());
-
-        mvc.perform(put("/api/v1/role-permissions/Receptionist/STAFF_ACCOUNT_MANAGE").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
-            .andExpect(status().isNoContent());
-        try {
-            String manager = login(StaffRole.RECEPTIONIST);
-            rename(manager, account, "it.y-" + suffix()).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
-            rename(manager, account, null).andExpect(status().isOk());
-        } finally {
-            mvc.perform(delete("/api/v1/role-permissions/Receptionist/STAFF_ACCOUNT_MANAGE")
-                .header(HttpHeaders.AUTHORIZATION, bearer(admin))).andExpect(status().isNoContent());
+        for (StaffRole role : new StaffRole[] {StaffRole.NURSE, StaffRole.RECEPTIONIST}) {
+            rename(login(role), account, "it.x-" + suffix()).andExpect(status().isForbidden());
         }
         assertThat(database().admin().sql("SELECT username FROM user_accounts WHERE id = ?")
             .param(UUID.fromString(account.get("id").asText())).query(String.class).single()).isEqualTo(account.get("username").asText());
