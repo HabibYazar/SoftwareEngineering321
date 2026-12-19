@@ -316,9 +316,14 @@ paths:
     put:
       tags: [Administration]
       operationId: updateStaffAccount
-      summary: Edit a staff member and change the role (US-05, implemented)
+      summary: Edit a staff member, change the role or the username (US-05, implemented)
       description: |
-        Requires STAFF_ACCOUNT_MANAGE. A role change ends the account's sessions. Administrators
+        Requires STAFF_ACCOUNT_MANAGE. Optional username (#331, DR-01.2): only an Administrator
+        may change it (403 otherwise); it is trimmed and lower-cased (Turkish İ/ı count as i),
+        must match ^[a-z0-9._-]{3,50}$ (400 Pattern) and be unique ignoring case (400 Unique);
+        the account's own current username does not count as taken. Open sessions stay valid;
+        afterwards only the new username signs in. The change is audited. Omit username to keep
+        it. A role change ends the account's sessions. Administrators
         cannot change their own role (409 SELF_ROLE_CHANGE); the last active administrator keeps
         the role (409 LAST_ADMINISTRATOR). A stale version returns 409 CONCURRENT_UPDATE.
         Leaving the physician category (Physician, Doctor) removes the department assignment.
@@ -2083,6 +2088,10 @@ components:
       type: object
       required: [firstName, lastName, role, version]
       properties:
+        username:
+          type: string
+          pattern: '^[a-z0-9._-]{3,50}$'
+          description: Optional new username (#331); Administrator only; unique ignoring case
         firstName: { type: string, minLength: 1, maxLength: 100 }
         lastName: { type: string, minLength: 1, maxLength: 100 }
         title: { type: string, maxLength: 50 }

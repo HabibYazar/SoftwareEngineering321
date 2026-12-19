@@ -190,7 +190,9 @@ class AppointmentBookingServiceTest {
                 try {
                     book(TEN);
                     return true;
-                } catch (SlotUnavailableException taken) {
+                } catch (SlotUnavailableException | PatientAlreadyBookedException taken) {
+                    // Yarışan istekler aynı hastaya aittir: doktor slotu veya #305 hasta saati kuralından hangisinin
+                    // önce reddettiği zamanlamaya bağlıdır; ikisi de geçerli çakışma sonucudur.
                     return false;
                 }
             });
