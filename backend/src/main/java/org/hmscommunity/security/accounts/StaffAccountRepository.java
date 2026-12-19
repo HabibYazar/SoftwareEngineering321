@@ -6,8 +6,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.hmscommunity.common.persistence.DatabaseAccess;
+import org.hmscommunity.common.persistence.PostgresErrors;
+import org.hmscommunity.common.web.FieldViolation;
+import org.hmscommunity.common.web.RequestValidationException;
 import org.hmscommunity.security.AuthenticatedStaff;
 import org.hmscommunity.security.StaffRole;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -50,6 +54,34 @@ public class StaffAccountRepository {
     public boolean usernameExists(String username) {
         return database.jdbc().sql("SELECT EXISTS (SELECT 1 FROM user_accounts WHERE lower(username) = lower(?))")
             .param(username).query(Boolean.class).single();
+    }
+
+    /** #331: kullanıcı adı başka bir hesapta var mı (büyük/küçük harf duyarsız; hesabın kendisi sayılmaz)? */
+    public boolean usernameTaken(String username, UUID exceptAccountId) {
+        return database.jdbc().sql("SELECT EXISTS (SELECT 1 FROM user_accounts WHERE lower(username) = lower(?) AND id <> ?)")
+            .params(username, exceptAccountId).query(Boolean.class).single();
+    }
+
+    /**
+     * #331: kullanıcı adını değiştirir. Veritabanı adı kırpar ve küçük harfe çevirir, yalnızca yöneticiye izin verir,
+     * benzersizliği denetler ve değişikliği önceki/sonraki değerleriyle loglar; oturumlar kapatılmaz. Eşzamanlı iki
+     * istekte aynı adı alan ikincisi alan hatası olarak döner.
+     */
+    public void updateUsername(UUID accountId, String username, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        try {
+            database.jdbc().sql("UPDATE user_accounts SET username = ?, version = version + 1 WHERE id = ?")
+                .params(username, accountId).update();
+        } catch (DataAccessException failure) {
+            boolean duplicate = PostgresErrors.violates(failure, "uq_user_accounts_username")
+                || PostgresErrors.serverError(failure).filter(message -> PostgresErrors.VALIDATION_FAILED.equals(message.getSQLState()))
+                    .map(PostgresErrors::fieldErrors).orElse(List.of()).stream()
+                    .anyMatch(error -> "username".equals(error.field()) && "DUPLICATE".equals(error.error()));
+            if (duplicate) {
+                throw new RequestValidationException(List.of(new FieldViolation("username", "Unique", "is already in use")));
+            }
+            throw failure;
+        }
     }
 
     public boolean activeDepartmentExists(UUID departmentId) {
@@ -149,7 +181,11 @@ public class StaffAccountRepository {
         }
     }
 
-    /** OpenAPI {@code StaffAccountChanges}: kullanıcı adı değiştirilemez (V1 alan kuralı). */
-    public record StaffAccountChanges(String firstName, String lastName, String title, StaffRole role, Long version) {
+    /**
+     * OpenAPI {@code StaffAccountChanges}. {@code username} isteğe bağlıdır (#331): verilirse yalnızca Yönetici
+     * değiştirebilir; verilmezse kullanıcı adı değişmez.
+     */
+    public record StaffAccountChanges(String firstName, String lastName, String title, StaffRole role, Long version,
+            String username) {
     }
 }

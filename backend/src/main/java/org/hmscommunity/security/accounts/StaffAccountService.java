@@ -15,7 +15,9 @@ import org.hmscommunity.security.AuthenticatedStaff;
 import org.hmscommunity.security.accounts.StaffAccountRepository.NewStaffAccount;
 import org.hmscommunity.security.accounts.StaffAccountRepository.StaffAccountChanges;
 import org.hmscommunity.security.accounts.StaffAccountRepository.StaffAccountView;
+import org.hmscommunity.security.StaffRole;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,7 +58,7 @@ public class StaffAccountService {
 
     public StaffAccountView create(NewStaffAccount input, AuthenticatedStaff actor) {
         List<FieldViolation> violations = new ArrayList<>();
-        String username = input.username() == null ? null : input.username().strip().toLowerCase(Locale.ROOT);
+        String username = input.username() == null ? null : asciiUsername(input.username());
         if (username == null || username.isEmpty()) {
             violations.add(new FieldViolation("username", "NotBlank", "must not be blank"));
         } else if (!USERNAME.matcher(username).matches()) {
@@ -81,9 +83,18 @@ public class StaffAccountService {
         return accounts.find(accountId).orElseThrow(StaffAccountNotFoundException::new);
     }
 
-    /** Ad, soyad, ünvan ve rol değişir. Rol değişince hesabın oturumları veritabanında kapatılır. */
+    /**
+     * Ad, soyad, ünvan, rol ve isteğe bağlı olarak kullanıcı adı değişir. Rol değişince hesabın oturumları veritabanında
+     * kapatılır.
+     *
+     * <p>#331 (DR-01.2): kullanıcı adını yalnızca Yönetici değiştirir; hesap oluşturmadaki kurallar geçerlidir (kırpılır,
+     * küçük harfe çevrilir, {@code ^[a-z0-9._-]{3,50}$}, büyük/küçük harf duyarsız benzersiz). Hesabın kendi adı dolu
+     * sayılmaz. Açık oturumlar geçerli kalır; sonraki girişte yalnızca yeni ad çalışır. {@code username} verilmezse
+     * kullanıcı adı değişmez.
+     */
     public StaffAccountView update(UUID accountId, StaffAccountChanges input, AuthenticatedStaff actor) {
         List<FieldViolation> violations = new ArrayList<>();
+        String username = input.username() == null ? null : normalizedUsername(input.username(), violations);
         String firstName = required("firstName", input.firstName(), MAX_NAME_LENGTH, violations);
         String lastName = required("lastName", input.lastName(), MAX_NAME_LENGTH, violations);
         String title = optional("title", input.title(), MAX_TITLE_LENGTH, violations);
@@ -101,11 +112,42 @@ public class StaffAccountService {
             throw new ApiException(HttpStatus.CONFLICT, "SELF_ROLE_CHANGE", "Own role cannot be changed",
                 "Administrators cannot change their own role. Ask another administrator.");
         }
-        StaffAccountChanges changes = new StaffAccountChanges(firstName, lastName, title, input.role(), input.version());
+        boolean renamed = username != null && !username.equals(current.username());
+        if (renamed && actor.role() != StaffRole.ADMINISTRATOR) {
+            // Veritabanı da yalnızca yöneticiye izin verir (V1 field_rules: username yönetici dışında değiştirilemez).
+            throw new AccessDeniedException("Only an administrator may change a username");
+        }
+        if (renamed && accounts.usernameTaken(username, accountId)) {
+            throw new RequestValidationException(List.of(new FieldViolation("username", "Unique", "is already in use")));
+        }
+        StaffAccountChanges changes = new StaffAccountChanges(firstName, lastName, title, input.role(), input.version(), null);
         if (!accounts.updateProfile(current.staffMemberId(), changes, actor)) {
             throw new ConcurrentUpdateException();
         }
+        if (renamed) {
+            accounts.updateUsername(accountId, username, actor);
+        }
         return accounts.find(accountId).orElseThrow(StaffAccountNotFoundException::new);
+    }
+
+    /**
+     * Kullanıcı adı yalnızca ASCII küçük harftir: kırpılır, küçük harfe çevrilir ve Türkçe klavyeyle yazılan "İ/ı"
+     * harfleri "i" sayılır (aksi halde "IT.YENİ" kuralı geçemezdi). Oluşturma ve değiştirme aynı kuralı kullanır.
+     */
+    static String asciiUsername(String value) {
+        return value.strip().replace('İ', 'i').replace('ı', 'i').toLowerCase(Locale.ROOT);
+    }
+
+    /** Hesap oluşturmadaki kullanıcı adı kuralı; hata varsa listeye eklenir. */
+    private static String normalizedUsername(String value, List<FieldViolation> violations) {
+        String username = asciiUsername(value);
+        if (username.isEmpty()) {
+            violations.add(new FieldViolation("username", "NotBlank", "must not be blank"));
+        } else if (!USERNAME.matcher(username).matches()) {
+            violations.add(new FieldViolation("username", "Pattern",
+                "must be 3-50 characters of lowercase letters, digits, dots, underscores or dashes"));
+        }
+        return username;
     }
 
     /** Devre dışı bırakma hesabın açık oturumlarını kapatır; yönetici kendini ve son yöneticiyi kapatamaz. */
