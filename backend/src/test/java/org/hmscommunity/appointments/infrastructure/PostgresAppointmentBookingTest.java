@@ -97,7 +97,9 @@ class PostgresAppointmentBookingTest extends PostgresAppointmentSupport {
                 try {
                     service.book(patientId, physician.staffMemberId(), slot(11, 0), slot(11, 15), receptionist);
                     return true;
-                } catch (SlotUnavailableException taken) {
+                } catch (SlotUnavailableException | PatientAlreadyBookedException taken) {
+                    // Aynı hastanın istekleri yarışır: hangi kısmi indeksin (doktor slotu veya #305 hasta saati) önce
+                    // reddettiği zamanlamaya bağlıdır; ikisi de geçerli çakışma sonucudur.
                     return false;
                 }
             });
