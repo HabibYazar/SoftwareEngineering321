@@ -14,9 +14,11 @@ const register = '/patients/register'
 const search = '/patients/search'
 const adminRoutes = ['/admin/audit-logs', '/admin/staff']
 const workflows = [doctor, register, search, ...adminRoutes, '/appointments', '/schedule/today',
-  '/admin/working-hours', '/laboratory/worklist', '/wards/occupancy', '/wards/admissions']
+  '/admin/working-hours', '/laboratory/worklist', '/wards/occupancy', '/wards/admissions',
+  '/wards/management', '/wards/cleaning', '/admin/physician-shifts']
 const permissions = ['viewDoctors', 'registerPatients', 'searchPatients', 'viewAuditLogs', 'manageDemoStaff',
-  'manageAppointments', 'viewOwnSchedule', 'manageWorkingHours', 'enterLabResults', 'viewWardDemo', 'viewAdmissions']
+  'manageAppointments', 'viewOwnSchedule', 'manageWorkingHours', 'enterLabResults', 'viewWardDemo', 'viewAdmissions',
+  'manageWardStatus', 'completeBedCleaning', 'managePhysicianShifts']
 const demo = role => ({ role, tokenType: 'Bearer', accessToken: 'synthetic-test-token', expiresAt: new Date(Date.now() + 60_000).toISOString() })
 
 // Beklentiler rota kataloğundan türetilmez. İstemeden genişleyen izinler bu testte görünür.
@@ -24,10 +26,12 @@ for (const role of roles) {
   test(role + ' only sees and opens documented workflows and its own home', () => {
     const expected = {
       Receptionist: [doctor, register, search, '/appointments', '/wards/occupancy', '/wards/admissions'],
-      Administrator: [doctor, register, search, ...adminRoutes, '/appointments', '/admin/working-hours', '/wards/occupancy', '/wards/admissions'],
+      Administrator: workflows,
       Physician: [search, '/schedule/today', '/wards/occupancy', '/wards/admissions'],
-      Nurse: ['/wards/occupancy', '/wards/admissions'],
+      Doctor: [search, '/schedule/today', '/wards/occupancy', '/wards/admissions'],
+      Nurse: ['/wards/occupancy', '/wards/admissions', '/wards/management'],
       LabTechnician: ['/laboratory/worklist'],
+      CleaningStaff: ['/wards/cleaning'],
     }[role] ?? []
     assert.deepEqual(listWorkflowRoutes(role).map(route => route.path), expected)
     for (const [index, path] of workflows.entries()) {
@@ -41,9 +45,10 @@ for (const role of roles) {
     }
     assert.equal(resolvePath('/admin', role), homePath(role))
     assert.equal(resolvePath('/unknown', role), homePath(role))
-    assert.equal(resolvePath('/foundation', role), '/foundation')
-    assert.equal(hasPermission(role, 'checkInPatients'), role === 'Receptionist')
-    assert.equal(hasPermission(role, 'manageAdmissions'), ['Administrator', 'Physician'].includes(role))
+    assert.equal(canAccessRoute('/foundation', role), false)
+    assert.equal(resolvePath('/foundation', role), homePath(role))
+    assert.equal(hasPermission(role, 'checkInPatients'), ['Administrator', 'Receptionist'].includes(role))
+    assert.equal(hasPermission(role, 'manageAdmissions'), ['Administrator', 'Physician', 'Doctor', 'Nurse'].includes(role))
   })
 }
 
@@ -101,7 +106,7 @@ test('a protected transport blocks missing sessions, other roles and stale Beare
     return new Response(null, { status: 200 })
   })
   assert.equal((await request('/api/v1/patients')).status, 401)
-  for (const role of roles.filter(role => !['Receptionist', 'Administrator', 'Physician'].includes(role))) {
+  for (const role of roles.filter(role => !['Receptionist', 'Administrator', 'Physician', 'Doctor'].includes(role))) {
     session.update(demo(role))
     assert.equal((await request('/api/v1/patients')).status, 403)
   }

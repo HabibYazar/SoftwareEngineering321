@@ -16,7 +16,7 @@ export function createSearchRunner(service: PatientSearchService, publish: (stat
     active = null
   }
 
-  async function run(query: PatientQuery, accessToken: string | null) {
+  async function run(query: PatientQuery, accessToken: string | null, matches?: (patient: Patient) => boolean) {
     cancel()
     const controller = new AbortController()
     active = controller
@@ -24,7 +24,7 @@ export function createSearchRunner(service: PatientSearchService, publish: (stat
     try {
       const patients = await service.search(query, accessToken, controller.signal)
       if (controller.signal.aborted) return 'cancelled' as const
-      publish({ status: 'success', patients })
+      publish({ status: 'success', patients: matches ? patients.filter(matches) : patients })
       return 'success' as const
     } catch (error: unknown) {
       if (controller.signal.aborted) return 'cancelled' as const

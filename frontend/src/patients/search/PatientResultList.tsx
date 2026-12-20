@@ -10,6 +10,7 @@ type SearchRecord = PatientSummary & { nationalId?: string }
 export function PatientResultList({ patients, role }: { patients: SearchRecord[]; role: Role | null }) {
   const canEdit = hasPermission(role, 'editPatients')
   const canView = hasPermission(role, 'viewPatientProfiles')
+  const canOpenClinical = canEdit && hasPermission(role, 'viewClinicalHistory')
   const profilePath = canEdit ? patientEditPath : patientViewPath
   const profileLabel = canEdit ? 'Edit profile' : 'View profile'
   return <ul className="grid patient-result-list">
@@ -23,8 +24,12 @@ export function PatientResultList({ patients, role }: { patients: SearchRecord[]
           </div>
         </div>
         {patient.nationalId && <p className="muted">T.C. Kimlik No <span>{patient.nationalId}</span></p>}
-        {canView && <a className="button button--tertiary" href={'#' + profilePath(patient.id)}
-          aria-label={profileLabel + ': ' + patient.firstName + ' ' + patient.lastName}>{profileLabel} <Icon name="arrow" /></a>}
+        {canView && <div className="admin-actions">
+          <a className="button button--tertiary" href={'#' + profilePath(patient.id)}
+            aria-label={profileLabel + ': ' + patient.firstName + ' ' + patient.lastName}>{profileLabel} <Icon name="arrow" /></a>
+          {canOpenClinical && <a className="button button--secondary" href={'#' + patientViewPath(patient.id)}
+            aria-label={'Clinical records: ' + patient.firstName + ' ' + patient.lastName}>Clinical records</a>}
+        </div>}
       </Card>
     </li>)}
   </ul>

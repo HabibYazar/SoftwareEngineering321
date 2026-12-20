@@ -1,6 +1,7 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useId, useState, type FormEvent } from 'react'
 import { DateField } from '../components/DateField'
 import { useFeedback } from '../components/FeedbackProvider'
+import { useReportRefresh, type RefreshReport } from '../components/refreshFeedback'
 import { isDateOnly } from '../components/dateOnly'
 import { useResource } from '../components/useResource'
 import { Alert, Button, Card, TextField } from '../components/ui'
@@ -8,7 +9,8 @@ import { validatePatientQuery, type PatientQuery, type SearchMode } from '../pat
 import type { ExaminationService } from '../sprintWorkflows/model'
 import { WorkflowError } from '../sprintWorkflows/http'
 import { Resource, SelectField, useAction, WorkflowPage } from '../sprintWorkflows/ui'
-import { formatHospitalDate, hospitalDate, slotTime, statusLabel, type AppointmentService, type AppointmentStatus, type PatientChoice, type ScheduleItem, type Slot } from './model'
+import { DailyTimeline } from './DailyTimeline'
+import { chronological, formatHospitalDate, hospitalDate, slotTime, type AppointmentService, type AppointmentStatus, type PatientChoice, type ScheduleItem, type Slot } from './model'
 
 export function PatientPicker({ service, disabled, selected, onSelect }: {
   service: Pick<AppointmentService, 'patients'>; disabled: boolean; selected: PatientChoice | null; onSelect: (patient: PatientChoice | null) => void
@@ -43,49 +45,60 @@ export function PatientPicker({ service, disabled, selected, onSelect }: {
     </form>
     <Resource resource={patients} loading="Searching patients…">{rows => rows.length
       ? <SelectField label="Existing patient" value={selected?.id ?? ''} disabled={disabled} onChange={event => onSelect(rows.find(row => row.id === event.target.value) ?? null)}>
-        <option value="">Select a patient</option>{rows.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+        <option value="">Select a patient</option>{rows.map(row => <option key={row.id} value={row.id}>
+          {row.details ? row.name + ' · ' + row.details : row.name}
+        </option>)}
       </SelectField>
       : <p role="status">No patients match this search.</p>}</Resource>
   </>
 }
 
-function SlotPicker({ service, clinicianId, date, selected, disabled, onChange, revision }: {
-  service: AppointmentService; clinicianId: string; date: string; selected: Slot | null; disabled: boolean
-  onChange: (slot: Slot | null) => void; revision: number
-}) {
+function useAvailableSlots(service: AppointmentService, clinicianId: string, date: string, revision: number) {
   const load = useCallback((signal: AbortSignal) => service.available(clinicianId, date, signal), [service, clinicianId, date])
-  const slots = useResource(clinicianId && isDateOnly(date) && date >= hospitalDate() ? load : null, revision)
-  // Saat listesi formun tüm satırını kullanır; dar sütunda seçenek metni kesilmez.
+  return useResource(clinicianId && isDateOnly(date) && date >= hospitalDate() ? load : null, revision)
+}
+
+function SlotPicker({ slots, selected, disabled, onChange }: {
+  slots: ReturnType<typeof useAvailableSlots>; selected: Slot | null; disabled: boolean; onChange: (slot: Slot) => void
+}) {
+  const group = useId()
   return <div className="slot-picker"><Resource resource={slots} loading="Checking available time slots…">{rows => rows.length
-    ? <SelectField label="Available 15-minute slot (hospital time)" value={selected?.startsAt ?? ''} disabled={disabled}
-      onChange={event => onChange(rows.find(slot => slot.startsAt === event.target.value) ?? null)}>
-      <option value="">Select an available time</option>
-      {rows.map(slot => <option key={slot.startsAt} value={slot.startsAt}>{slotTime(slot)}</option>)}
-    </SelectField>
+    ? <fieldset className="slot-timeline" disabled={disabled}>
+      <legend>Available 15-minute slots (hospital time)</legend>
+      <div className="slot-blocks">{[...rows].sort(chronological).map(slot => <label key={slot.startsAt}>
+        <input type="radio" name={group} checked={slot.startsAt === selected?.startsAt} onChange={() => onChange(slot)} />
+        <time dateTime={slot.startsAt}>{slotTime(slot)}</time>
+      </label>)}</div>
+    </fieldset>
     : <p role="status">No available slots for this date.</p>}</Resource></div>
 }
 
-export function AppointmentsPage({ service, examinations, demo, canCheckIn }: {
+export function AppointmentsPage({ service, examinations, demo, canCheckIn, refreshVersion = 0, reportRefresh }: {
   service: AppointmentService | null; examinations: ExaminationService | null; demo: boolean; canCheckIn: boolean
+  refreshVersion?: number; reportRefresh?: RefreshReport
 }) {
   return <WorkflowPage title="Appointments" description={canCheckIn ? 'Book, cancel, reschedule or check in a patient.' : 'Book, cancel or reschedule appointments.'} demo={demo}>
-    {service ? <AppointmentWorkflow service={service} examinations={canCheckIn ? examinations : null} demo={demo} canCheckIn={canCheckIn} />
-      : <Alert>Appointments are unavailable with this development sign-in. Enable the sprint demo to use synthetic records.</Alert>}
+    {service ? <AppointmentWorkflow service={service} examinations={canCheckIn ? examinations : null} demo={demo} canCheckIn={canCheckIn}
+      refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
+      : <Alert>The appointment service is unavailable for this sign-in.</Alert>}
   </WorkflowPage>
 }
 
-export function AppointmentRowActions({ status, busy, onCancel, onReschedule, onCheckIn }: {
+export function AppointmentRowActions({ status, busy, onCancel, onReschedule, onCheckIn, checkInUnavailable }: {
   status: AppointmentStatus; busy: boolean; onCancel: () => void; onReschedule: () => void; onCheckIn?: () => void
+  checkInUnavailable?: boolean
 }) {
   return <div className="admin-actions">{status === 'SCHEDULED' ? <>
     <Button variant="danger" disabled={busy} onClick={onCancel}>Cancel</Button>
     <Button variant="secondary" disabled={busy} onClick={onReschedule}>Reschedule</Button>
     {onCheckIn && <Button variant="secondary" disabled={busy} onClick={onCheckIn}>Check in</Button>}
+    {checkInUnavailable && <Button variant="secondary" disabled>Check in</Button>}
   </> : <span className="muted">—</span>}</div>
 }
 
-function AppointmentWorkflow({ service, examinations, demo, canCheckIn }: {
+function AppointmentWorkflow({ service, examinations, demo, canCheckIn, refreshVersion, reportRefresh }: {
   service: AppointmentService; examinations: ExaminationService | null; demo: boolean; canCheckIn: boolean
+  refreshVersion: number; reportRefresh?: RefreshReport
 }) {
   const today = hospitalDate()
   const [department, setDepartment] = useState('')
@@ -100,11 +113,19 @@ function AppointmentWorkflow({ service, examinations, demo, canCheckIn }: {
   const action = useAction()
   const { confirm } = useFeedback()
   const loadDepartments = useCallback((signal: AbortSignal) => service.departments(signal), [service])
-  const departments = useResource(loadDepartments)
+  const departments = useResource(loadDepartments, refreshVersion)
   const loadDoctors = useCallback((signal: AbortSignal) => service.clinicians(department, signal), [service, department])
-  const doctors = useResource(department ? loadDoctors : null)
+  const doctors = useResource(department ? loadDoctors : null, refreshVersion)
   const loadSchedule = useCallback((signal: AbortSignal) => service.schedule({ clinicianId: clinician, date }, signal), [service, clinician, date])
-  const schedule = useResource(clinician && isDateOnly(date) ? loadSchedule : null, revision)
+  const version = revision + refreshVersion
+  const schedule = useResource(clinician && isDateOnly(date) ? loadSchedule : null, version)
+  const slots = useAvailableSlots(service, clinician, date, version)
+  const moveSlots = useAvailableSlots(service, move?.clinicianId ?? '', targetDate, version)
+  const bookable = slots.state.status === 'success' ? slots.state.data.find(item => item.startsAt === slot?.startsAt) : undefined
+  const reschedulable = moveSlots.state.status === 'success'
+    ? moveSlots.state.data.find(item => item.startsAt === targetSlot?.startsAt) : undefined
+  const states = [departments, doctors, schedule, slots, moveSlots].map(resource => resource.state.status)
+  useReportRefresh(reportRefresh, refreshVersion, action.busy || states.includes('loading') ? 'loading' : states.includes('error') ? 'error' : 'success', demo)
   const prefix = demo ? 'Demo: ' : ''
 
   function refresh() {
@@ -123,8 +144,8 @@ function AppointmentWorkflow({ service, examinations, demo, canCheckIn }: {
 
   function book(event: FormEvent) {
     event.preventDefault()
-    if (!patient || !slot || !clinician) return
-    void action.run(signal => service.book(patient.id, clinician, slot, signal), result => {
+    if (!patient || !bookable || !clinician) return
+    void action.run(signal => service.book(patient.id, clinician, bookable, signal), result => {
       refresh()
       return prefix + 'Appointment booked for ' + patient.name + ' on ' + formatHospitalDate(result.startsAt) + ' at ' + slotTime(result) + '.'
     }, refreshOnConflict)
@@ -154,8 +175,8 @@ function AppointmentWorkflow({ service, examinations, demo, canCheckIn }: {
       <PatientPicker service={service} disabled={action.busy} selected={patient} onSelect={setPatient} />
       <form className="admin-filters" onSubmit={book}>
         {date && date < today && <p className="muted">Choose today or a future date to book an appointment.</p>}
-        <SlotPicker service={service} clinicianId={clinician} date={date} selected={slot} onChange={setSlot} revision={revision} disabled={action.busy} />
-        <div className="admin-actions"><Button type="submit" loading={action.busy} disabled={action.busy || !patient || !slot || !clinician}>Book appointment</Button></div>
+        <SlotPicker slots={slots} selected={bookable ?? null} onChange={setSlot} disabled={action.busy} />
+        <div className="admin-actions"><Button type="submit" loading={action.busy} disabled={action.busy || !patient || !bookable || !clinician}>Book appointment</Button></div>
       </form>
     </Card>
     <Card>
@@ -163,12 +184,8 @@ function AppointmentWorkflow({ service, examinations, demo, canCheckIn }: {
       {canCheckIn && !examinations && <p className="muted">Check-in is unavailable in this release.</p>}
       {!clinician || !isDateOnly(date) ? <p className="muted">Select a doctor and date to view appointments.</p>
         : <Resource resource={schedule} loading="Loading appointments…">{rows => rows.length
-          ? <div className="table-scroll" role="region" aria-labelledby="appointments-table" tabIndex={0}>
-            <table className="data-table"><thead><tr><th scope="col">Patient</th><th scope="col">Hospital time</th>
-              <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
-            <tbody>{rows.map(row => <tr key={row.id}><th scope="row">{row.patientName}</th>
-              <td><time dateTime={row.startsAt}>{slotTime(row)}</time></td><td className="nowrap">{statusLabel[row.status]}</td>
-              <td><AppointmentRowActions status={row.status} busy={action.busy}
+          ? <DailyTimeline rows={rows} labelledBy="appointments-table" actions={row =>
+              <AppointmentRowActions status={row.status} busy={action.busy} checkInUnavailable={canCheckIn && !examinations && date === today}
                 onCancel={() => {
                   confirm({ title: 'Cancel appointment?', description: 'Cancel the appointment for ' + row.patientName + ' at ' + slotTime(row) + '.',
                     action: 'Cancel appointment', danger: true }, () => void action.run(signal => service.cancel(row.id, signal), () => {
@@ -180,15 +197,14 @@ function AppointmentWorkflow({ service, examinations, demo, canCheckIn }: {
                 }}
                 onCheckIn={demo && examinations && date === today ? () => {
                   void action.run(() => examinations.checkIn(row.id), () => { refresh(); return 'Demo: Patient checked in and marked Waiting.' }, refreshOnConflict)
-                } : undefined} /></td></tr>)}</tbody></table>
-          </div> : <p role="status">No appointments match this doctor and date.</p>}</Resource>}
+                } : undefined} />} /> : <p role="status">No appointments match this doctor and date.</p>}</Resource>}
     </Card>
     {move && <Card><h2>Reschedule appointment</h2>
       <p>{move.patientName} · {move.clinicianName} · Current appointment {formatHospitalDate(move.startsAt)} at {slotTime(move)}</p>
       <form className="admin-filters" onSubmit={event => {
         event.preventDefault()
-        if (!targetSlot) return
-        void action.run(signal => service.move(move.id, targetSlot, signal), result => {
+        if (!reschedulable) return
+        void action.run(signal => service.move(move.id, reschedulable, signal), result => {
           setMove(null); refresh()
           return prefix + 'Appointment moved from ' + formatHospitalDate(move.startsAt) + ' at ' + slotTime(move)
             + ' to ' + formatHospitalDate(result.startsAt) + ' at ' + slotTime(result) + '.'
@@ -197,9 +213,8 @@ function AppointmentWorkflow({ service, examinations, demo, canCheckIn }: {
         <DateField label="New appointment date" min={today} today={today} value={targetDate} disabled={action.busy}
           error={targetDate && !isDateOnly(targetDate) ? 'Enter a valid appointment date.' : undefined}
           onValueChange={value => { setTargetDate(value); setTargetSlot(null) }} />
-        <SlotPicker service={service} clinicianId={move.clinicianId} date={targetDate} selected={targetSlot} onChange={setTargetSlot}
-          revision={revision} disabled={action.busy} />
-        <div className="admin-actions"><Button type="submit" disabled={action.busy || !targetSlot}>Save new time</Button>
+        <SlotPicker slots={moveSlots} selected={reschedulable ?? null} onChange={setTargetSlot} disabled={action.busy} />
+        <div className="admin-actions"><Button type="submit" disabled={action.busy || !reschedulable}>Save new time</Button>
           <Button variant="secondary" disabled={action.busy} onClick={() => setMove(null)}>Close rescheduling</Button></div>
       </form>
     </Card>}

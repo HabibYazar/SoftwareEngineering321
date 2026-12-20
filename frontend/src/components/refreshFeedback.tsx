@@ -50,11 +50,9 @@ export function useRefreshableResource<T>(load: ((signal: AbortSignal) => Promis
     refreshing: outcome === 'pending', refresh }
 }
 
-export function RefreshControl({ label, pending, refreshing, lastSuccess, onRefresh, disabled, registerHeader }: {
-  label: string; pending: boolean; refreshing: boolean; lastSuccess?: { timestamp: number }
-  onRefresh: () => void; disabled?: boolean; registerHeader?: RegisterHeaderRefresh
-}) {
-  const blocked = pending || refreshing || Boolean(disabled)
+export function useHeaderRefresh(registerHeader: RegisterHeaderRefresh | undefined, onRefresh: () => void,
+  blocked: boolean, refreshing: boolean,
+) {
   const latestRefresh = useRef(onRefresh)
   useLayoutEffect(() => { latestRefresh.current = onRefresh }, [onRefresh])
   useLayoutEffect(() => {
@@ -62,6 +60,14 @@ export function RefreshControl({ label, pending, refreshing, lastSuccess, onRefr
     registerHeader({ onRefresh: () => latestRefresh.current(), disabled: blocked, refreshing })
     return () => registerHeader(null)
   }, [registerHeader, blocked, refreshing])
+}
+
+export function RefreshControl({ label, pending, refreshing, lastSuccess, onRefresh, disabled, registerHeader }: {
+  label: string; pending: boolean; refreshing: boolean; lastSuccess?: { timestamp: number }
+  onRefresh: () => void; disabled?: boolean; registerHeader?: RegisterHeaderRefresh
+}) {
+  const blocked = pending || refreshing || Boolean(disabled)
+  useHeaderRefresh(registerHeader, onRefresh, blocked, refreshing)
 
   return <div className="refresh-feedback">
     <Button variant="secondary" disabled={blocked} loading={refreshing}

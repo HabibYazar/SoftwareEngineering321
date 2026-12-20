@@ -5,21 +5,26 @@ import { Alert, Button, Card, TextField } from '../components/ui'
 import { Resource, SelectField, TextArea, useAction } from '../sprintWorkflows/ui'
 import { allergyTypes, type Allergy, type ClinicalRecordsService, type History, type HistoryInput } from './model'
 import { validateHistory, type FieldErrors } from './validation'
+import { usePanelDraft, type PanelDraft } from './usePanelDraft'
 
 const categories = { chronicConditions: 'Chronic conditions', previousIllnesses: 'Previous illnesses', surgeries: 'Surgeries' } as const
 const keys = Object.keys(categories) as (keyof typeof categories)[]
 const labels: Record<Allergy['type'], string> = { DRUG: 'Drug', FOOD: 'Food', OTHER: 'Other' }
 
-export function MedicalHistoryPanel({ service, patientId, demo }: { service: ClinicalRecordsService; patientId: string; demo: boolean }) {
+export function MedicalHistoryPanel({ service, patientId, demo, onDraft }: {
+  service: ClinicalRecordsService; patientId: string; demo: boolean; onDraft?: PanelDraft
+}) {
   const load = useCallback((signal: AbortSignal) => service.history(patientId, signal), [service, patientId])
   const history = useResource(load)
   return <Card><h2>Medical history and allergies</h2>
     <Resource resource={history} loading="Loading medical history…">{initial =>
-      <HistoryEditor key={initial.patientId} initial={initial} service={service} demo={demo} reload={history.retry} />}</Resource>
+      <HistoryEditor key={initial.patientId} initial={initial} service={service} demo={demo} reload={history.retry} onDraft={onDraft} />}</Resource>
   </Card>
 }
 
-function HistoryEditor({ initial, service, demo, reload }: { initial: History; service: ClinicalRecordsService; demo: boolean; reload: () => void }) {
+function HistoryEditor({ initial, service, demo, reload, onDraft }: {
+  initial: History; service: ClinicalRecordsService; demo: boolean; reload: () => void; onDraft?: PanelDraft
+}) {
   const [record, setRecord] = useState(initial)
   const [allergies, setAllergies] = useState<Allergy[]>(initial.allergies)
   const [entries, setEntries] = useState(() => Object.fromEntries(keys.map(key => [key, initial[key].join('\n')])) as Record<typeof keys[number], string>)
@@ -27,6 +32,8 @@ function HistoryEditor({ initial, service, demo, reload }: { initial: History; s
   const [fields, setFields] = useState<FieldErrors>({})
   const action = useAction()
   const { confirm } = useFeedback()
+  const dirty = editing && (allergies !== record.allergies || keys.some(key => entries[key] !== record[key].join('\n')))
+  usePanelDraft(onDraft, dirty, action.busy)
 
   function edit() {
     setAllergies(record.allergies)
@@ -58,10 +65,12 @@ function HistoryEditor({ initial, service, demo, reload }: { initial: History; s
   return <div className="sprint-stack">
     {/* Kayıt yoksa alerji olmadığı sonucuna varılmaz. İlaç alerjileri en üstte görünür. */}
     {record.hasAllergies ? <Alert tone="warning"><strong>{record.hasDrugAllergies ? 'Drug allergy warning' : 'Allergy warning'}</strong>
-      <ul>{record.allergies.map(item => <li key={item.type + item.substance}>{labels[item.type]} · {item.substance}{item.notes && ' · ' + item.notes}</li>)}</ul>
+      <ul className="clinical-allergies">{[...record.allergies].sort((a, b) => Number(b.type === 'DRUG') - Number(a.type === 'DRUG')).map(item =>
+        <li key={item.type + item.substance}><span className="status-chip">{labels[item.type]}</span>
+          <div><strong>{item.substance}</strong>{item.notes && <p>{item.notes}</p>}</div></li>)}</ul>
     </Alert> : <Alert>{record.lastUpdatedAt ? 'No allergies were recorded.' : 'Allergy status is unknown. Medical history has not been recorded.'}</Alert>}
     {!editing ? <>
-      <div className="assignment-grid">{keys.map(key => <div key={key}><h3>{categories[key]}</h3>
+      <div className="assignment-grid clinical-facts">{keys.map(key => <div key={key}><h3>{categories[key]}</h3>
         {record[key].length ? <ul>{record[key].map(item => <li key={item}>{item}</li>)}</ul> : <p className="muted">No entries recorded.</p>}
       </div>)}</div>
       <div><Button variant="secondary" onClick={edit}>Edit medical history</Button></div>

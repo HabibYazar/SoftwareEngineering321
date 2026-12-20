@@ -1,32 +1,56 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import { hospitalDate } from '../../appointments/model'
+import { DateField } from '../../components/DateField'
+import { adjacentCalendarDate, formatDateOnly } from '../../components/dateOnly'
+import { useFeedback } from '../../components/FeedbackProvider'
+import { useReportRefresh, type RefreshReport } from '../../components/refreshFeedback'
 import { useResource } from '../../components/useResource'
 import { Alert, Button, Card, TextField } from '../../components/ui'
 import { workingDays, workingHoursError, type WorkingHours, type WorkingHoursService } from '../../sprintWorkflows/model'
+import { useUnsavedPatientForm } from '../../patients/useUnsavedPatientForm'
 import { Resource, SelectField, useAction, WorkflowPage } from '../../sprintWorkflows/ui'
+import { previewWeeklyHours } from './weeklyPreview'
 
 const blank: WorkingHours = { day: 'Monday', start: '09:00', end: '17:00' }
 
-export function WorkingHoursPage({ service, demo }: { service: WorkingHoursService | null; demo: boolean }) {
-  return <WorkflowPage title="Doctor working hours" description="Set the weekly hours used to offer appointment slots." demo={demo}>
-    {service ? <DoctorHours service={service} demo={demo} /> : <Alert>Working-hours administration is unavailable in this release. Booking uses the backend’s seeded schedules.</Alert>}
+type HoursPageProps = { demo: boolean; refreshVersion?: number; reportRefresh?: RefreshReport; onDirtyChange?: (dirty: boolean) => void }
+const ignoreDirtyChange = () => {}
+
+export function WorkingHoursPage({ service, ...props }: HoursPageProps & { service: WorkingHoursService | null }) {
+  return <WorkflowPage title="Doctor working hours" description="Set the weekly hours used to offer appointment slots." demo={props.demo}>
+    {service ? <DoctorHours service={service} {...props} /> : <Alert>Working-hours administration is unavailable in this release. Booking uses the backend’s seeded schedules.</Alert>}
   </WorkflowPage>
 }
 
-function DoctorHours({ service, demo }: { service: WorkingHoursService; demo: boolean }) {
+function DoctorHours({ service, demo, refreshVersion = 0, reportRefresh, onDirtyChange = ignoreDirtyChange }: HoursPageProps & { service: WorkingHoursService }) {
   const [clinician, setClinician] = useState('')
   const [saving, setSaving] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const today = hospitalDate()
+  const [from, setFrom] = useState(today)
+  const [to, setTo] = useState(() => adjacentCalendarDate(today, 6) ?? today)
+  const { confirm } = useFeedback()
+  const reportDirty = useCallback((value: boolean) => { setDirty(value); onDirtyChange(value) }, [onDirtyChange])
   const getDoctors = useCallback((signal: AbortSignal) => service.doctors(signal), [service])
-  const doctors = useResource(getDoctors)
+  const doctors = useResource(getDoctors, refreshVersion)
   const load = useCallback((signal: AbortSignal) => service.list(clinician, signal), [service, clinician])
-  const hours = useResource(clinician ? load : null)
+  const hours = useResource(clinician ? load : null, refreshVersion)
+  useReportRefresh(reportRefresh, refreshVersion, saving || dirty || doctors.state.status === 'loading' || hours.state.status === 'loading' ? 'loading'
+    : doctors.state.status === 'error' || hours.state.status === 'error' ? 'error' : 'success', demo)
 
   return <Card className="sprint-stack"><h2>Weekly schedule</h2>
     <Resource resource={doctors} loading="Loading doctors…">{list => list.length
-      ? <SelectField label="Doctor" value={clinician} disabled={saving} onChange={event => setClinician(event.target.value)}>
+      ? <SelectField label="Doctor" value={clinician} disabled={saving} onChange={event => {
+        const next = event.target.value
+        const change = () => setClinician(next)
+        if (dirty) confirm({ title: 'Change doctor?', description: 'Unsaved weekly hours will be discarded.', action: 'Change doctor', danger: true }, change)
+        else change()
+      }}>
         <option value="">Select a doctor</option>{list.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
       </SelectField> : <p role="status">No doctors are available.</p>}</Resource>
     <Resource resource={hours} loading="Loading working hours…">{ranges =>
-      <HoursEditor key={clinician} initial={ranges} demo={demo} save={async (next, signal) => {
+      <HoursEditor key={clinician} initial={ranges} demo={demo} onDirtyChange={reportDirty}
+        from={from} to={to} onFromChange={setFrom} onToChange={setTo} save={async (next, signal) => {
         setSaving(true)
         try { await service.save(clinician, next, signal) }
         finally { setSaving(false) }
@@ -34,13 +58,18 @@ function DoctorHours({ service, demo }: { service: WorkingHoursService; demo: bo
   </Card>
 }
 
-function HoursEditor({ initial, save, demo }: {
+function HoursEditor({ initial, save, demo, onDirtyChange, from, to, onFromChange, onToChange }: {
   initial: WorkingHours[]; save: (ranges: WorkingHours[], signal: AbortSignal) => Promise<void>; demo: boolean
+  onDirtyChange: (dirty: boolean) => void
+  from: string; to: string; onFromChange: (value: string) => void; onToChange: (value: string) => void
 }) {
   const [ranges, setRanges] = useState(initial)
   const [saved, setSaved] = useState(initial)
   const [error, setError] = useState('')
   const action = useAction()
+  const today = hospitalDate()
+  const preview = previewWeeklyHours(ranges, from, to)
+  useUnsavedPatientForm(ranges !== saved, onDirtyChange)
 
   function change(index: number, update: Partial<WorkingHours>) {
     setRanges(previous => previous.map((range, position) => position === index ? { ...range, ...update } : range))
@@ -64,20 +93,40 @@ function HoursEditor({ initial, save, demo }: {
         .map(range => <li key={range.day + range.start}>{range.day} · {range.start}–{range.end}</li>)}</ul>
         : <p>No hours saved. This doctor has no bookable {demo ? 'demo slots' : 'slots'}.</p>}
     </details>
-    <div className="assignment-grid">{ranges.map((range, index) => <fieldset key={index} className="sprint-stack" disabled={action.busy}>
+    <section className="sprint-stack" aria-labelledby="weekly-preview-title">
+      <h3 id="weekly-preview-title">Weekly calendar {ranges !== saved && <small className="muted">Unsaved</small>}</h3>
+      <ol className="weekly-hours">{workingDays.map(day => <li key={day}><strong>{day}</strong>
+        {ranges.filter(range => range.day === day).length ? ranges.filter(range => range.day === day).map((range, index) =>
+          <span key={index}>{range.start}–{range.end}</span>) : <span className="muted">No hours</span>}
+      </li>)}</ol>
+    </section>
+    {workingDays.map(day => <details key={day} className="hours-day">
+      <summary>{day} <span>{ranges.filter(range => range.day === day).length} time ranges</span></summary>
+      <div className="assignment-grid">{ranges.map((range, index) => range.day === day && <fieldset key={index} className="sprint-stack" disabled={action.busy}>
       <legend>Time range {index + 1}</legend>
-      <SelectField label="Working day" value={range.day} onChange={event => change(index, { day: event.target.value as WorkingHours['day'] })}>
-        {workingDays.map(day => <option key={day}>{day}</option>)}
-      </SelectField>
       <TextField label="Start time" type="time" step={900} required value={range.start} onChange={event => change(index, { start: event.target.value })} />
       <TextField label="End time" type="time" step={900} required value={range.end} onChange={event => change(index, { end: event.target.value })} />
       <Button variant="secondary" onClick={() => {
         setRanges(ranges.filter((_, position) => index !== position)); setError(''); action.clear()
       }}>Remove time range</Button>
-    </fieldset>)}</div>
+      </fieldset>)}</div>
+      <Button variant="secondary" disabled={action.busy} onClick={() => {
+        setRanges(previous => [...previous, { ...blank, day }]); setError(''); action.clear()
+      }}>Add time range for {day}</Button>
+    </details>)}
+    <details className="hours-day"><summary>Date-range preview</summary>
+      <p className="muted">Preview up to 42 days using the weekly pattern. Saving updates the weekly pattern for every week.</p>
+      <div className="admin-filters">
+        <DateField label="Preview from" value={from} today={today} onValueChange={onFromChange} />
+        <DateField label="Preview through" value={to} today={today} onValueChange={onToChange} />
+      </div>
+      {preview ? <ul className="weekly-hours">{preview.map(item => <li key={item.date}><strong>{item.day}</strong>
+        <time dateTime={item.date}>{formatDateOnly(item.date)}</time>
+        {item.ranges.length ? item.ranges.map((range, index) => <span key={index}>{range.start}–{range.end}</span>) : <span className="muted">No hours</span>}
+      </li>)}</ul> : <Alert>Choose an ordered date range of 42 days or fewer.</Alert>}
+    </details>
     {error && <Alert tone="error">{error}</Alert>}
     <div className="admin-actions">
-      <Button variant="secondary" disabled={action.busy} onClick={() => { setRanges([...ranges, { ...blank }]); setError(''); action.clear() }}>Add time range</Button>
       <Button type="submit" disabled={action.busy || ranges === saved} loading={action.busy}>Save working hours</Button>
       <Button variant="tertiary" disabled={action.busy || ranges === saved} onClick={() => { setRanges(saved); setError(''); action.clear() }}>Discard changes</Button>
     </div>

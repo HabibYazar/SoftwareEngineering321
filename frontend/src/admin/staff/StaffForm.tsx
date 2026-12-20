@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { roleLabels } from '../../auth/routing'
 import { roles, type Role } from '../../auth/types'
+import { normalizeUsername, usernameHint, validUsername } from '../../auth/username'
 import { useFeedback } from '../../components/FeedbackProvider'
 import { Button, Card, TextField } from '../../components/ui'
 import type { DemoStaff, StaffInput } from './model'
@@ -11,15 +12,18 @@ export function StaffForm({ record, busy, roleLocked, save, cancel }: {
 }) {
   const [draft, setDraft] = useState<StaffInput>(() => record ?? { username: '', displayName: '', role: 'Receptionist' })
   const { confirm } = useFeedback()
+  const [usernameError, setUsernameError] = useState('')
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
+    const input = { ...draft, username: normalizeUsername(draft.username) }
+    if (!validUsername.test(input.username)) { setUsernameError(usernameHint); return }
     if (record && draft.role !== record.role) {
       if (roleLocked) return
       confirm({ title: 'Change demo staff role?', description: 'The new role applies to this synthetic staff record.',
-        action: 'Change role' }, () => save(draft))
-    } else save(draft)
+        action: 'Change role' }, () => save(input))
+    } else save(input)
   }
 
   return <Card className="admin-edit-card">
@@ -27,9 +31,9 @@ export function StaffForm({ record, busy, roleLocked, save, cancel }: {
     <form className="admin-filters" aria-busy={busy} onSubmit={submit} autoComplete="off">
       <TextField label="Display name" value={draft.displayName} required maxLength={100} disabled={busy}
         onChange={event => setDraft({ ...draft, displayName: event.target.value })} />
-      <TextField label="Username" value={draft.username} required minLength={3} maxLength={40} disabled={busy || !!record}
-        hint={record ? 'Existing usernames are locked.' : undefined}
-        onChange={event => setDraft({ ...draft, username: event.target.value })} />
+      <TextField label="Username" value={draft.username} required maxLength={50} disabled={busy}
+        autoCapitalize="none" spellCheck={false} error={usernameError} hint={usernameHint}
+        onChange={event => { setUsernameError(''); setDraft({ ...draft, username: event.target.value }) }} />
       <div className="field">
         <label htmlFor="demo-staff-role">Role</label>
         <select className="text-field" id="demo-staff-role" value={draft.role} disabled={busy || roleLocked}

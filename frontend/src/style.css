@@ -123,7 +123,6 @@ h3 { font-size: 1.15rem; margin: 0 0 var(--space-1); }
   background: currentColor;
 }
 .menu-caption { color: var(--muted); font-size: 0.875rem; font-weight: 650; margin: var(--space-4) var(--space-3) var(--space-1); }
-.sidebar-nav .reference-link { margin-top: var(--space-2); }
 .button.menu-toggle { display: none; padding-inline: var(--space-3); }
 .sidebar-session {
   display: grid;
@@ -193,7 +192,6 @@ h3 { font-size: 1.15rem; margin: 0 0 var(--space-1); }
 }
 .shell--guest .sidebar-menu { flex-direction: row; justify-content: flex-end; }
 .shell--guest .sidebar-nav { display: flex; align-items: center; gap: var(--space-2); }
-.shell--guest .reference-link { margin-top: 0; }
 .shell--guest .main-content { grid-column: 1 / -1; }
 
 .intro { padding-bottom: var(--space-5); }
@@ -283,7 +281,6 @@ h3 { font-size: 1.15rem; margin: 0 0 var(--space-1); }
 .workspace-link:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
 .workspace-empty { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .workspace-empty h2, .workspace-empty p { margin: 0; }
-.workspace-empty > a { margin-inline-start: auto; }
 
 .login-layout {
   display: grid;
@@ -362,6 +359,15 @@ label { font-weight: 650; }
 .button--primary:hover:not(:disabled) { background: var(--action-hover); border-color: var(--action-hover); }
 .button--secondary { background: var(--surface); border-color: var(--control-border); }
 .button--tertiary { background: transparent; color: var(--accent); }
+.button.close-button { min-width: 2rem; min-height: 2rem; padding: 0; color: var(--text); flex: none; }
+.popup-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
+}
+.popup-heading > h2 { min-inline-size: 0; margin: 0; overflow-wrap: anywhere; }
 .button--secondary:hover:not(:disabled), .button--tertiary:hover:not(:disabled) { background: var(--surface-hover); }
 .button--danger { background: var(--error-bg); border-color: var(--error); color: var(--error); }
 .button--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--error-bg), var(--error) 12%); }
@@ -397,9 +403,6 @@ form .alert { margin: 0; }
 .alert--error { color: var(--error); border-inline-start-color: var(--error); background: var(--error-bg); }
 .resource-loading { display: flex; align-items: center; gap: var(--space-3); }
 .resource-loading::before { content: ''; color: var(--accent); }
-.architecture-modules { background: var(--inset); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--card-padding); }
-.architecture-tile { display: flex; gap: var(--space-3); align-items: center; }
-.architecture-tile h3 { margin: 0; }
 .status { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-weight: 650; }
 .dot { width: 0.55rem; aspect-ratio: 1; border-radius: 50%; background: var(--muted); }
 .dot.online { background: var(--success); }
@@ -439,10 +442,102 @@ footer { margin-top: var(--space-8); color: var(--muted); font-size: 0.875rem; }
   .login-card.card { border-radius: var(--radius); }
   .workspace-hero { min-height: auto; }
   .hero-mark { display: none; }
-  .workspace-empty > a { margin-inline-start: 0; }
 }
 
 @media (max-width: 30rem) {
   .brand-name strong, .workspace-context { display: none; }
   .workspace-bar { padding-block: var(--space-2); }
 }
+.workspace-overview { margin-block-start: var(--space-5); }
+.workspace-overview summary, .permission-category summary, .hours-day summary, .ward-plan summary {
+  cursor: pointer;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  padding-block: var(--space-2);
+}
+.workspace-metric-total { margin-inline-start: var(--space-2); color: var(--accent); }
+.metric-chart { padding-block: var(--space-3); }
+.metric-chart > h3 { margin-block-start: 0; }
+.metric-bars, .staff-card-grid, .permission-options, .weekly-hours, .ward-plan-grid,
+.daily-timeline, .clinical-card-list, .clinical-allergies { list-style: none; margin: 0; padding: 0; }
+.metric-bars { display: grid; gap: var(--space-3); }
+.metric-bars li > div { display: flex; justify-content: space-between; gap: var(--space-3); overflow-wrap: anywhere; }
+.metric-track { display: block; block-size: 0.65rem; overflow: hidden; border-radius: 1rem; background: var(--inset); }
+.metric-track > span { display: block; inline-size: var(--metric-size); block-size: 100%; background: var(--metric-color); border-radius: inherit; }
+@media (prefers-reduced-motion: no-preference) {
+  .metric-track > span { animation: hms-reveal-bar 350ms ease-out both; transform-origin: left; }
+  @keyframes hms-reveal-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+}
+.metric-donut { display: grid; place-items: center; inline-size: min(10rem, 100%); aspect-ratio: 1; border-radius: 50%; margin-block-end: var(--space-4); }
+.metric-donut > span { display: grid; place-items: center; inline-size: 68%; aspect-ratio: 1; border-radius: 50%; background: var(--surface); font-size: 1.4rem; font-weight: 750; }
+.patient-identity { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.patient-identity > div { flex: 1 1 12rem; min-inline-size: 0; }
+.patient-identity h2, .patient-identity p, .staff-identity-card h3, .staff-identity-card p { margin: 0; overflow-wrap: anywhere; }
+.patient-identity h2 { font-size: clamp(1.4rem, 2.8vw, 2rem); }
+.patient-prefix-option { display: flex; align-items: center; gap: var(--space-2); }
+.staff-card-grid, .weekly-hours { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.staff-card-grid { margin-block-start: var(--space-4); }
+.staff-identity-card, .weekly-hours > li, .clinical-facts > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--inset);
+  overflow-wrap: anywhere;
+}
+.staff-identity-card header, .clinical-card-list > li, .clinical-allergies > li {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--space-3);
+}
+.staff-identity-card header > div, .clinical-card-list > li > div { flex: 1 1 12rem; min-inline-size: 0; }
+.permission-category, .hours-day, .ward-plan { padding: var(--space-2) var(--space-4); border: 1px solid var(--border); border-radius: var(--control-radius); }
+.permission-category summary > span, .hours-day summary > span { margin-inline-start: var(--space-2); color: var(--muted); font-weight: 500; }
+.permission-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2); }
+.permission-options label { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2); overflow-wrap: anywhere; }
+.permission-options input { flex: none; }
+.permission-options small { display: block; color: var(--muted); }
+.slot-timeline { border: 1px solid var(--border); border-radius: var(--control-radius); min-inline-size: 0; }
+.slot-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--space-2); }
+.slot-blocks label {
+  display: flex; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-2);
+  border: 1px solid var(--control-border); border-radius: var(--control-radius); cursor: pointer; min-block-size: 2.75rem;
+}
+.slot-blocks input { margin: 0; }
+.slot-blocks label:has(:checked) { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+.daily-timeline, .clinical-card-list { display: grid; gap: var(--space-2); }
+.daily-timeline > li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); overflow-wrap: anywhere;
+  border: 1px solid var(--border); border-inline-start: 3px solid var(--control-border);
+  border-radius: var(--control-radius); padding: var(--space-3);
+}
+.daily-timeline > li[data-selected] { border-color: var(--accent); background: var(--accent-soft); }
+.daily-timeline > .physician-schedule-cancelled { background: var(--inset); }
+.daily-timeline > .physician-schedule-cancelled .timeline-person > strong { text-decoration: line-through; }
+.daily-timeline > li > time { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.timeline-person { display: grid; flex: 1 1 8rem; min-inline-size: 0; }
+.weekly-hours { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+.weekly-hours > li { padding: var(--space-3); gap: var(--space-1); }
+.hours-day > .button { margin-block: var(--space-2); }
+.ward-plan-scroll { overflow: auto; padding: var(--space-2); }
+.ward-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5em, 1fr)); gap: var(--space-2); }
+.ward-plan-grid > li[data-kind="room"], .ward-plan-grid > li[data-kind="wall"] { grid-column: 1 / -1; }
+.ward-plan-grid > li[data-kind="wall"] { border-block-start: 3px dashed var(--control-border); }
+.ward-plan-item { inline-size: 100%; flex-direction: column; overflow-wrap: anywhere; font: inherit; }
+.ward-plan-item[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.physician-workspace { display: grid; gap: var(--space-4); align-items: start; }
+.physician-workspace > * { min-inline-size: 0; }
+@media (min-width: 72rem) {
+  .physician-workspace[data-record-open="true"] { grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr); }
+}
+.clinical-patient-heading { border-inline-start: 4px solid var(--accent); }
+.clinical-card-list > li, .clinical-allergies > li { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--control-radius); }
+.clinical-card-list p, .clinical-allergies p { margin-block: var(--space-1); overflow-wrap: anywhere; }
+.clinical-allergies > li { justify-content: flex-start; margin-block-start: var(--space-2); }
+.lab-result-reading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.lab-result-reading > div { flex-basis: 100%; }
+.lab-range-panel { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--control-radius); }
+.lab-classification:is([data-range="LOW"], [data-range="HIGH"]) {
+  border-color: var(--accent); background: var(--accent-soft); color: var(--accent);
+}
+.sidebar-nav-group { display: grid; min-inline-size: 0; gap: inherit; }

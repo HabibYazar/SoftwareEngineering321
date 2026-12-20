@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { homePath, listWorkflowRoutes, patientSearchPath, readPatientProfilePath, roleLabels } from '../auth/routing'
+import { homePath, listWorkflowGroups, patientSearchPath, readPatientProfilePath, roleLabels } from '../auth/routing'
 import type { Role } from '../auth/types'
 import { Button, Icon } from './ui'
 
@@ -14,7 +14,7 @@ export function Sidebar({ role, route, busy, onSignOut }: SidebarProps) {
   const [expanded, setExpanded] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const workspace = role ? homePath(role) : '/login'
-  const workflows = listWorkflowRoutes(role)
+  const groups = listWorkflowGroups(role)
 
   function closeMenu() {
     setExpanded(false)
@@ -44,15 +44,14 @@ export function Sidebar({ role, route, busy, onSignOut }: SidebarProps) {
         <a href={'#' + workspace} aria-current={route === workspace ? 'page' : undefined} onClick={closeMenu}>
           <Icon name={role ? 'home' : 'signIn'} /> {role ? 'Home' : 'Sign in'}
         </a>
-        {workflows.length > 0 && <span className="menu-caption">Tools</span>}
-        {workflows.map(({ path, label, icon }) =>
+        {groups.map(group => <div key={group.label} className="sidebar-nav-group" role="group" aria-label={group.label}>
+          <span className="menu-caption" aria-hidden="true">{group.label}</span>
+          {group.routes.map(({ path, label, icon }) =>
           <a key={path} href={'#' + path} aria-current={route === path ? 'page'
             : path === patientSearchPath && readPatientProfilePath(route) ? 'location' : undefined} onClick={closeMenu}>
             <Icon name={icon} /> {label}
           </a>)}
-        <a className="reference-link" href="#/foundation" aria-current={route === '/foundation' ? 'page' : undefined} onClick={closeMenu}>
-          <Icon name="archive" /> Architecture
-        </a>
+        </div>)}
       </nav>
       {role && <div className="sidebar-session">
         <div className="sidebar-role">

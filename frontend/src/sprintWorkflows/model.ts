@@ -2,6 +2,8 @@ import type { AppointmentService, ScheduleItem } from '../appointments/model.ts'
 import type { AdmissionsService } from '../admissions/model.ts'
 import type { ClinicalNote, ClinicalRecordsService } from '../clinicalRecords/model.ts'
 import type { LabOrderHttpClient } from '../laboratory/httpLabOrders.ts'
+import type { BedStatus, WardInventoryService } from '../wards/inventory.ts'
+import type { ShiftService } from '../admin/shifts/model.ts'
 
 export interface PastExamination {
   id: string; date: string; clinicianName: string; status: 'IN_EXAMINATION' | 'COMPLETED'
@@ -44,7 +46,11 @@ export interface LaboratoryService {
   worklist(signal: AbortSignal): Promise<LabOrder[]>
   result(id: string, value: number, note: string): Promise<void>
 }
-export interface Ward { id: string; name: string; beds: { id: string; label: string; occupied: boolean }[] }
+export interface Ward {
+  id: string; name: string
+  active?: boolean; statusCounts?: Record<BedStatus, number>
+  beds: { id: string; label: string; occupied: boolean; status: BedStatus; reason?: string; version?: number }[]
+}
 export interface WardService { list(signal: AbortSignal): Promise<Ward[]> }
 
 export interface SprintServices {
@@ -57,17 +63,26 @@ export interface SprintServices {
   laboratory: LaboratoryService | null
   labOrders?: LabOrderHttpClient
   wards: WardService | null
+  wardInventory?: WardInventoryService
+  shifts?: ShiftService
   admissions: AdmissionsService | null
   demoPdf?: () => File
 }
 
 export function sortedHistory<T extends PastExamination>(entries: T[]) {
-  return [...entries].sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+  return [...entries].sort((a, b) => Date.parse(b.visitDate ?? b.date) - Date.parse(a.visitDate ?? a.date))
+}
+
+export function wardStatusCounts(ward: Ward): Record<BedStatus, number> {
+  if (ward.statusCounts) return ward.statusCounts
+  const counts = { AVAILABLE: 0, OCCUPIED: 0, CLEANING: 0, OUT_OF_SERVICE: 0 }
+  for (const bed of ward.beds) counts[bed.status]++
+  return counts
 }
 
 export function wardCapacity(ward: Ward) {
-  const occupied = ward.beds.filter(bed => bed.occupied).length
-  return { occupied, available: ward.beds.length - occupied, total: ward.beds.length }
+  const { OCCUPIED, AVAILABLE } = wardStatusCounts(ward)
+  return { occupied: OCCUPIED, available: AVAILABLE, total: ward.beds.length }
 }
 
 export function isOutsideRange(test: LabTest, value: number) {
@@ -78,6 +93,10 @@ export function classifyLabValue(test: LabTest, value: number): LabFlag {
   if (value < test.min) return 'LOW'
   if (value > test.max) return 'HIGH'
   return 'NORMAL'
+}
+
+export function validLabResultValue(value: number) {
+  return Number.isFinite(value) && value >= 0 && Number(value.toFixed(4)) === value
 }
 
 export function workingHoursError(ranges: WorkingHours[]) {

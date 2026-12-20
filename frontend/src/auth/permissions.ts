@@ -1,8 +1,8 @@
-import type { Role } from './types.ts'
+import { physicianRoles, type Role } from './types.ts'
 
 const patientManagementRoles: readonly Role[] = ['Administrator', 'Receptionist']
 // V12, hekime yalnızca PATIENT_VIEW iznini verir.
-const patientViewingRoles: readonly Role[] = ['Administrator', 'Receptionist', 'Physician']
+const patientViewingRoles: readonly Role[] = ['Receptionist', ...physicianRoles]
 
 // Yönetim demoları yalnızca Administrator içindir. Doktor dizini V4'teki DOCTOR_DIRECTORY_VIEW iznini izler:
 // Receptionist'e verilmiştir, Administrator veritabanında her izne sahiptir.
@@ -16,23 +16,29 @@ const allowedRoles = {
   manageDemoStaff: ['Administrator'],
   manageAppointments: patientManagementRoles,
   checkInPatients: ['Receptionist'],
-  viewOwnSchedule: ['Physician'],
-  viewClinicalHistory: ['Administrator', 'Physician'],
-  editClinicalNote: ['Physician'],
+  viewOwnSchedule: physicianRoles,
+  viewClinicalHistory: physicianRoles,
+  editClinicalRecords: physicianRoles,
+  editClinicalNote: physicianRoles,
+  manageExaminations: physicianRoles,
   manageWorkingHours: ['Administrator'],
   enterLabResults: ['LabTechnician'],
-  requestLabTests: ['Physician'],
-  viewLabResults: ['Physician'],
-  viewWardDemo: ['Administrator', 'Physician', 'Nurse', 'Receptionist'],
-  viewAdmissions: ['Administrator', 'Physician', 'Nurse', 'Receptionist'],
-  manageAdmissions: ['Administrator', 'Physician'],
+  requestLabTests: physicianRoles,
+  viewLabResults: physicianRoles,
+  viewWardDemo: [...physicianRoles, 'Nurse', 'Receptionist'],
+  viewAdmissions: [...physicianRoles, 'Nurse', 'Receptionist'],
+  manageAdmissions: [...physicianRoles, 'Nurse'],
+  manageWardStatus: ['Nurse'],
+  completeBedCleaning: ['CleaningStaff'],
+  manageWardInventory: [],
+  managePhysicianShifts: [],
 } satisfies Record<string, readonly Role[]>
 
 export type Permission = keyof typeof allowedRoles
 
-// Yönetici rolü dahil hiçbir rol, açıkça verilmemiş bir izni devralmaz.
 export function hasPermission(role: Role | null, permission: Permission): boolean {
   if (role === null || !Object.hasOwn(allowedRoles, permission)) return false
+  if (role === 'Administrator') return true
   const permitted: readonly Role[] = allowedRoles[permission]
   return permitted.includes(role)
 }

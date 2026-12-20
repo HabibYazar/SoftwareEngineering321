@@ -3,7 +3,7 @@ import type { Department } from '../staff/departments.ts'
 import type { Clinician } from '../staff/types.ts'
 import type { PatientQuery } from '../patients/search/model.ts'
 
-export interface PatientChoice { id: string; name: string }
+export interface PatientChoice { id: string; name: string; details?: string }
 export interface Slot { startsAt: string; endsAt: string }
 export type AppointmentStatus = 'SCHEDULED' | 'WAITING' | 'IN_EXAMINATION' | 'CANCELLED' | 'COMPLETED'
 export interface Appointment extends Slot {

@@ -5,13 +5,15 @@ import { HttpAuditLogsPage, HttpStaffManagementPage } from './admin/HttpAdminPag
 import type { AdminServices } from './admin/service'
 import { StaffManagementPage } from './admin/staff/StaffManagementPage'
 import { WorkingHoursPage } from './admin/hours/WorkingHoursPage'
+import { PhysicianShiftsPage } from './admin/shifts/PhysicianShiftsPage'
 import { AppointmentsPage } from './appointments/AppointmentsPage'
 import { useAuth } from './auth/AuthProvider'
 import { LoginPage } from './auth/LoginPage'
 import { hasPermission } from './auth/permissions'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { admissionsPath, appointmentsPath, auditLogsPath, doctorsPath, homePath, laboratoryPath, patientSearchPath, physicianSchedulePath,
-  readPatientProfilePath, registrationPath, roleLabels, staffManagementPath, wardOccupancyPath, workflowRoutes, workingHoursPath } from './auth/routing'
+  readPatientProfilePath, registrationPath, roleLabels, staffManagementPath, wardOccupancyPath, workflowRoutes, workingHoursPath,
+  bedCleaningPath, physicianShiftsPath, wardManagementPath } from './auth/routing'
 import { AppLayout } from './components/AppLayout'
 import { useFeedback, type Announce } from './components/FeedbackProvider'
 import { headerRefreshForScope, type RefreshControlState, type RegisterHeaderRefresh } from './components/refresh'
@@ -19,7 +21,6 @@ import type { RefreshReport } from './components/refreshFeedback'
 import { PhysicianSchedulePage } from './examinations/PhysicianSchedulePage'
 import { LaboratoryPage } from './laboratory/LaboratoryPages'
 import { useAppNavigation } from './navigation/useAppNavigation'
-import { ArchitecturePage } from './pages/ArchitecturePage'
 import { WorkspacePage } from './pages/WorkspacePage'
 import { PatientRegistrationPage } from './patients/PatientRegistrationPage'
 import { PatientProfilePage } from './patients/profile/PatientProfilePage'
@@ -32,11 +33,13 @@ import { DoctorDirectory } from './staff/DoctorDirectory'
 import type { DirectoryServices } from './staff/service'
 import type { SprintServices } from './sprintWorkflows/model'
 import { WardOccupancyPage } from './wards/WardOccupancyPage'
+import { BedCleaningPage, WardInventoryPage } from './wards/WardInventoryPage'
 
 const leaveMessages = {
   registration: 'Leave patient registration? An unsaved form will be lost. If a registration is in progress, its outcome may be unknown.',
   profile: 'Leave patient editing? Unsaved changes will be lost. If a save is in progress, its outcome may be unknown.',
-  examination: 'Leave the examination note? Unsaved changes will be lost. If a save is in progress, its outcome may be unknown.',
+  examination: 'Leave the clinical record? Unsaved changes will be lost. If a save is in progress, its outcome may be unknown.',
+  hours: 'Leave doctor working hours? Unsaved changes to the weekly schedule will be lost.',
 }
 
 // Geçmiş ve yenileme ortak yerleşimde paylaşılır. Korunan ekranların izni rota tanımından gelir.
@@ -47,7 +50,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   patientProfileService: PatientProfileService
   createSprintServices: () => SprintServices
 }) {
-  const { role, username, sessionMarker, isSessionCurrent, busy, logout } = useAuth()
+  const { role, username, sessionMarker, isSessionCurrent, busy, logout, renameSignedInUser } = useAuth()
   const feedback = useFeedback()
   const sprint = useMemo(() => sessionMarker ? createSprintServices() : null, [createSprintServices, sessionMarker])
   // Kayıt ve düzenleme aynı ayrılma denetimini kullanır. Yalnızca açık form uyarı gösterebilir.
@@ -56,10 +59,15 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   const setRegistrationDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'registration' : null }, [])
   const setProfileDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'profile' : null }, [])
   const setExaminationDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'examination' : null }, [])
+  const setHoursDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'hours' : null }, [])
   const setNoteSaving = useCallback((saving: boolean) => { noteSaving.current = saving }, [])
+  const setProfileClinicalDraft = useCallback((dirty: boolean, saving: boolean) => {
+    setExaminationDirty(dirty)
+    setNoteSaving(saving)
+  }, [setExaminationDirty, setNoteSaving])
   function savingBlocksLeave() {
     if (noteSaving.current) {
-      feedback.notify('warning', 'Wait for the examination note to finish saving before leaving.')
+      feedback.notify('warning', 'Wait for the clinical record to finish saving before leaving.')
       return true
     }
     return false
@@ -141,8 +149,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   }
 
   useEffect(() => {
-    const title = route === '/foundation' ? 'Architecture foundation'
-      : profileMode ? (profileMode === 'edit' ? 'Edit patient profile' : 'View patient profile')
+    const title = profileMode ? (profileMode === 'edit' ? 'Edit patient profile' : 'View patient profile')
       : workflowRoutes.find(workflow => workflow.path === route)?.label
         ?? (role ? roleLabels[role] + ' home' : 'Staff sign in')
     document.title = title + ' | HMS Community'
@@ -150,7 +157,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
 
   // Page controls share their handler with the header. These older screens use the refresh version instead.
   const versionedRefresh = route === doctorsPath || route === auditLogsPath || route === staffManagementPath
-    || route === '/foundation' || route === patientSearchPath
+    || route === patientSearchPath || route === appointmentsPath || route === workingHoursPath
   const headerRefresh = headerRefreshForScope(refreshScope, pageRefresh, versionedRefresh
     ? { onRefresh: manualRefresh, disabled: !legacyRefreshReady, refreshing } : undefined)
   const navigation = {
@@ -169,14 +176,15 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
 
   return <AppLayout role={role} route={route} busy={busy} onSignOut={signOut}
     onNavigate={navigate} navigation={navigation}>
-    {route === '/foundation' && <ArchitecturePage refreshVersion={refreshVersion} reportRefresh={reportRefresh} />}
     {route === '/login' && <LoginPage />}
     {/* Bu ekranların demo durumu, merkezi rota yetkisini değiştirmez. */}
     {route === auditLogsPath && <ProtectedRoute path={auditLogsPath}>
       {apiAudit ? <HttpAuditLogsPage service={apiAudit} refreshVersion={refreshVersion} reportRefresh={reportRefresh} /> : <AuditLogsPage service={audit} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />}
     </ProtectedRoute>}
     {route === staffManagementPath && <ProtectedRoute path={staffManagementPath}>
-      {apiStaff ? <HttpStaffManagementPage service={apiStaff} username={username} refreshVersion={refreshVersion} reportRefresh={reportRefresh} /> : <StaffManagementPage service={staffManagement} username={username} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />}
+      {apiStaff ? <HttpStaffManagementPage service={apiStaff} username={username} refreshVersion={refreshVersion} reportRefresh={reportRefresh}
+        onRenameSelf={renameSignedInUser} /> : <StaffManagementPage service={staffManagement} username={username}
+        refreshVersion={refreshVersion} reportRefresh={reportRefresh} onRenameSelf={renameSignedInUser} />}
     </ProtectedRoute>}
     {route === doctorsPath && <ProtectedRoute path={doctorsPath}>
       <DoctorDirectory directory={directory} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
@@ -195,18 +203,21 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
       {profile.mode === 'edit'
         ? <PatientProfilePage key={route} mode="edit" patientId={profile.id} service={patientProfileService}
           onDirtyChange={setProfileDirty} onSaved={recordUpdate} sprint={sprint} />
-        : <PatientProfilePage key={route} mode="view" patientId={profile.id} load={patientProfileService.load} sprint={sprint} />}
+        : <PatientProfilePage key={route} mode="view" patientId={profile.id} load={patientProfileService.load} sprint={sprint}
+          registerHeader={registerHeader} onClinicalDraft={setProfileClinicalDraft} />}
     </ProtectedRoute>}
     {sprint && route === appointmentsPath && <ProtectedRoute path={route}>
       <AppointmentsPage service={sprint.appointments} examinations={sprint.examinations} demo={sprint.mode === 'demo'}
-        canCheckIn={hasPermission(role, 'checkInPatients')} />
+        canCheckIn={hasPermission(role, 'checkInPatients')} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
     </ProtectedRoute>}
     {sprint && route === physicianSchedulePath && <ProtectedRoute path={route}>
       <PhysicianSchedulePage services={sprint} onDirtyChange={setExaminationDirty}
-        onNoteSavingChange={setNoteSaving} requestLeave={requestLeave} registerHeader={registerHeader} />
+        onNoteSavingChange={setNoteSaving} requestLeave={requestLeave} registerHeader={registerHeader}
+        selectClinician={role === 'Administrator'} />
     </ProtectedRoute>}
     {sprint && route === workingHoursPath && <ProtectedRoute path={route}>
-      <WorkingHoursPage service={sprint.hours} demo={sprint.mode === 'demo'} />
+      <WorkingHoursPage service={sprint.hours} demo={sprint.mode === 'demo'} refreshVersion={refreshVersion}
+        reportRefresh={reportRefresh} onDirtyChange={setHoursDirty} />
     </ProtectedRoute>}
     {sprint && route === laboratoryPath && <ProtectedRoute path={route}>
       <LaboratoryPage service={sprint.laboratory} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
@@ -215,10 +226,21 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
       <WardOccupancyPage service={sprint.wards} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === admissionsPath && <ProtectedRoute path={route}>
-      <AdmissionsPage service={sprint.admissions} demo={sprint.mode === 'demo'} canManage={hasPermission(role, 'manageAdmissions')}
+      <AdmissionsPage service={sprint.admissions} demo={sprint.mode === 'demo'}
+        canManage={hasPermission(role, 'manageAdmissions')}
         registerHeader={registerHeader} />
     </ProtectedRoute>}
-    {role && route === homePath(role) && <WorkspacePage role={role} />}
+    {sprint && route === wardManagementPath && <ProtectedRoute path={route}>
+      <WardInventoryPage service={sprint.wardInventory} demo={sprint.mode === 'demo'} canManage={hasPermission(role, 'manageWardInventory')}
+        registerHeader={registerHeader} />
+    </ProtectedRoute>}
+    {sprint && route === bedCleaningPath && <ProtectedRoute path={route}>
+      <BedCleaningPage service={sprint.wardInventory} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
+    </ProtectedRoute>}
+    {sprint && route === physicianShiftsPath && <ProtectedRoute path={route}>
+      <PhysicianShiftsPage service={sprint.shifts} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
+    </ProtectedRoute>}
+    {role && route === homePath(role) && <WorkspacePage role={role} sprint={sprint} directory={directory} registerHeader={registerHeader} />}
   </AppLayout>
 }
 

@@ -1,9 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
 import { hasPermission } from '../../auth/permissions'
 import { patientSearchPath } from '../../auth/routing'
+import { ClinicalPanels } from '../../clinicalRecords/ClinicalPanels'
+import { useClinicalDrafts, type PanelDraft } from '../../clinicalRecords/usePanelDraft'
 import { formatDateOnly } from '../../components/dateOnly'
-import { Alert, Button, Card } from '../../components/ui'
+import type { RegisterHeaderRefresh } from '../../components/refresh'
+import { useHeaderRefresh, useRefreshableResource } from '../../components/refreshFeedback'
+import { Alert, Button, Card, Icon } from '../../components/ui'
 import { PatientExaminationHistory } from '../../examinations/PreviousExaminations'
 import type { SprintServices } from '../../sprintWorkflows/model'
 import { PatientDetailFields, PatientRelativeFields } from '../PatientDetailFields'
@@ -24,7 +28,6 @@ interface ProfileProps {
   onSaved: (patient: Patient) => void
 }
 
-type LoadState = { status: 'loading' } | { status: 'ready'; patient: Patient } | { status: 'error'; error: PatientProfileError }
 type Feedback = { tone: 'info' | 'error'; message: string }
 type ProfileMode = ({ mode: 'edit' } & ProfileProps) | { mode: 'view'; load: PatientProfileService['load'] }
 
@@ -33,45 +36,59 @@ function SearchLink({ children }: { children: string }) {
 }
 
 // Yalnızca URL'de seçilen kayıt yüklenir. Hatalı adresler servis çağrısı yapmaz.
-export function PatientProfilePage({ patientId, sprint, ...props }: ProfileMode & { patientId: string | null; sprint?: SprintServices | null }) {
+const ignoreDirty = () => {}
+
+export function PatientProfilePage({ patientId, sprint, registerHeader, onClinicalDraft, ...props }: ProfileMode & {
+  patientId: string | null; sprint?: SprintServices | null; registerHeader?: RegisterHeaderRefresh; onClinicalDraft?: PanelDraft
+}) {
   const load = props.mode === 'edit' ? props.service.load : props.load
   const { getAccessToken, role } = useAuth()
-  const [record, setRecord] = useState<LoadState>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
+  const read = useCallback((signal: AbortSignal) => load(patientId!, getAccessToken(), signal), [load, patientId, getAccessToken])
+  const profile = useRefreshableResource(patientId ? read : null, 'Patient profile', patientProfileMockEnabled)
+  const record = profile.state
+  const clinicalDraft = useClinicalDrafts()
+  useHeaderRefresh(props.mode === 'view' && patientId ? registerHeader : undefined, profile.refresh,
+    record.status === 'loading' || profile.refreshing || clinicalDraft.dirty || clinicalDraft.saving, profile.refreshing)
+  useUnsavedPatientForm(clinicalDraft.dirty, ignoreDirty)
+  useLayoutEffect(() => {
+    onClinicalDraft?.(clinicalDraft.dirty, clinicalDraft.saving)
+    return () => onClinicalDraft?.(false, false)
+  }, [onClinicalDraft, clinicalDraft.dirty, clinicalDraft.saving])
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [clinicalOpen, setClinicalOpen] = useState(false)
+  const [clinicalOpened, setClinicalOpened] = useState(false)
   const historyService = sprint && (sprint.mode === 'demo') === patientProfileMockEnabled
     && hasPermission(role, 'viewClinicalHistory') ? sprint.encounters ?? sprint.examinations : null
-  const historyAction = historyService && sprint?.clinical && <Button variant="secondary" aria-expanded={historyOpen}
-    onClick={() => setHistoryOpen(open => !open)}>{historyOpen ? 'Hide previous examinations' : 'Show previous examinations'}</Button>
+  const historyAction = historyService && sprint?.clinical && <>
+    <Button variant="secondary" aria-expanded={historyOpen}
+      onClick={() => setHistoryOpen(open => !open)}>{historyOpen ? 'Hide previous examinations' : 'Show previous examinations'}</Button>
+    {props.mode === 'view' && <Button variant="secondary" aria-expanded={clinicalOpen}
+      onClick={() => { setClinicalOpened(true); setClinicalOpen(open => !open) }}>
+      {clinicalOpen ? 'Hide clinical records' : 'Show clinical records'}
+    </Button>}
+  </>
 
-  useEffect(() => {
-    if (!patientId) return
-    const controller = new AbortController()
-    load(patientId, getAccessToken(), controller.signal).then(patient => {
-      if (!controller.signal.aborted) setRecord({ status: 'ready', patient })
-    }).catch((failure: unknown) => {
-      if (controller.signal.aborted) return
-      const error = failure instanceof PatientProfileError ? failure : new PatientProfileError('server')
-      setRecord({ status: 'error', error })
-    })
-    return () => controller.abort()
-  }, [attempt, getAccessToken, patientId, load])
-
-  const error = patientId === null ? new PatientProfileError('missing') : record.status === 'error' ? record.error : null
+  const error = patientId === null ? new PatientProfileError('missing') : record.status === 'error'
+    ? (record.error instanceof PatientProfileError ? record.error : new PatientProfileError('server')) : null
   function retry() {
     document.getElementById('page-title')?.focus()
-    setRecord({ status: 'loading' })
-    setAttempt(current => current + 1)
+    profile.retry()
   }
 
   return <section className="intro registration patient-profile" aria-labelledby="page-title">
     <div className="page-heading">
       <h1 id="page-title" tabIndex={-1}>{props.mode === 'edit' ? 'Edit patient profile' : 'View patient profile'}</h1>
-      {record.status === 'ready' && <p className="muted">{record.patient.firstName} {record.patient.lastName}</p>}
     </div>
     {patientProfileMockEnabled && <Alert tone="warning">{props.mode === 'edit' ? 'Demo profile editing is active.' : 'Demo profile viewing is active.'} Records are synthetic and temporary.</Alert>}
     {props.mode === 'edit' && !props.service.canUpdate && <Alert tone="warning">{new PatientProfileError('unavailable').message}</Alert>}
-    <Card className={props.mode === 'edit' && record.status === 'ready' && !error ? 'form-surface' : undefined}>
+    {record.status === 'success' && !error && <Card className="patient-identity">
+      <span className="feature-icon"><Icon name="patient" /></span>
+      <div><h2>{record.data.firstName} {record.data.lastName}</h2>
+        <p>T.C. Kimlik No <bdi>{record.data.nationalId}</bdi></p>
+      </div>
+      <span className="status-chip">{record.data.conditionLevel}</span>
+    </Card>}
+    <Card className={props.mode === 'edit' && record.status === 'success' && !error ? 'form-surface' : undefined}>
       {error ? <div className="profile-actions">
         <Alert tone="error">{error.message}</Alert>
         <div className="profile-buttons">
@@ -79,11 +96,14 @@ export function PatientProfilePage({ patientId, sprint, ...props }: ProfileMode 
           <SearchLink>Back to search</SearchLink>
         </div>
       </div> : record.status === 'loading' ? <p className="resource-loading" role="status">Loading patient profile…</p>
-        : record.status === 'ready' && (props.mode === 'edit'
-          ? <ProfileForm {...props} initial={record.patient} historyAction={historyAction} />
-          : <ReadOnlyPatientDetails patient={record.patient} historyAction={historyAction} />)}
+        : record.status === 'success' && (props.mode === 'edit'
+          ? <ProfileForm {...props} initial={record.data} historyAction={historyAction} />
+          : <ReadOnlyPatientDetails patient={record.data} historyAction={historyAction} />)}
     </Card>
-    {patientId && !error && record.status === 'ready' && historyOpen && historyService && sprint?.clinical
+    {props.mode === 'view' && patientId && !error && record.status === 'success' && clinicalOpened && historyService && sprint?.clinical
+      && <div className="sprint-stack" hidden={!clinicalOpen}><ClinicalPanels service={sprint.clinical} patientId={patientId}
+        demo={sprint.mode === 'demo'} demoPdf={sprint.demoPdf} reportDraft={clinicalDraft.report} /></div>}
+    {patientId && !error && record.status === 'success' && historyOpen && historyService && sprint?.clinical
       && <PatientExaminationHistory service={historyService} clinical={sprint.clinical} patientId={patientId}
         laboratory={hasPermission(role, 'viewLabResults') ? sprint.laboratory : null} demo={sprint.mode === 'demo'} />}
   </section>
