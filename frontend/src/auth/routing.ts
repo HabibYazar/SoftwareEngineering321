@@ -4,7 +4,7 @@ import { isPatientId } from '../patients/validation.ts'
 
 export const roleLabels: Record<Role, string> = {
   Administrator: 'Administrator', Receptionist: 'Receptionist', Physician: 'Physician', Nurse: 'Nurse',
-  PatientCareAssistant: 'Patient Care Assistant', LabTechnician: 'Lab Technician', CleaningStaff: 'Cleaning Staff',
+  PatientCareAssistant: 'Patient Care Assistant', LabTechnician: 'Lab Technician', CleaningStaff: 'Cleaning Staff', Doctor: 'Doctor',
 }
 
 export const doctorsPath = '/doctors'
@@ -18,6 +18,9 @@ export const workingHoursPath = '/admin/working-hours'
 export const laboratoryPath = '/laboratory/worklist'
 export const wardOccupancyPath = '/wards/occupancy'
 export const admissionsPath = '/wards/admissions'
+export const wardManagementPath = '/wards/management'
+export const bedCleaningPath = '/wards/cleaning'
+export const physicianShiftsPath = '/admin/physician-shifts'
 const patientEditBase = '/patients/edit'
 const patientViewBase = '/patients/view'
 
@@ -81,7 +84,7 @@ export const workflowRoutes = [
   },
   {
     path: physicianSchedulePath, permission: 'viewOwnSchedule', icon: 'medical',
-    label: 'Physician schedule', heading: 'Physician schedule', description: 'View your schedule and open clinical records.',
+    label: 'Physician schedule', heading: 'Physician schedule', description: 'View appointments and open clinical records.',
   },
   {
     path: workingHoursPath, permission: 'manageWorkingHours', icon: 'staff',
@@ -99,6 +102,18 @@ export const workflowRoutes = [
     path: admissionsPath, permission: 'viewAdmissions', icon: 'patient',
     label: 'Admissions', heading: 'Admissions', description: 'Review inpatient admissions.',
   },
+  {
+    path: wardManagementPath, permission: 'manageWardStatus', icon: 'department',
+    label: 'Ward and bed management', heading: 'Ward and bed management', description: 'Manage ward inventory and bed status.',
+  },
+  {
+    path: bedCleaningPath, permission: 'completeBedCleaning', icon: 'department',
+    label: 'Bed cleaning', heading: 'Bed cleaning', description: 'Review beds waiting for cleaning.',
+  },
+  {
+    path: physicianShiftsPath, permission: 'managePhysicianShifts', icon: 'staff',
+    label: 'Physician shifts', heading: 'Physician shifts', description: 'Plan day, night and on-call duty.',
+  },
 ] as const satisfies readonly { path: string; permission: Permission; icon: 'medical' | 'patient' | 'search' | 'archive' | 'staff' | 'department';
   label: string; heading: string; description: string }[]
 
@@ -107,13 +122,27 @@ export function listWorkflowRoutes(role: Role | null) {
   return workflowRoutes.filter(route => hasPermission(role, route.permission))
 }
 
+const administratorNavigation = [
+  { label: 'Patients and care', paths: [registrationPath, patientSearchPath, appointmentsPath, physicianSchedulePath] },
+  { label: 'Laboratory', paths: [laboratoryPath] },
+  { label: 'Inpatient care', paths: [wardOccupancyPath, admissionsPath, wardManagementPath, bedCleaningPath] },
+  { label: 'Staff and oversight', paths: [doctorsPath, staffManagementPath, workingHoursPath, physicianShiftsPath, auditLogsPath] },
+]
+
+export function listWorkflowGroups(role: Role | null) {
+  const routes = listWorkflowRoutes(role)
+  if (role !== 'Administrator') return routes.length ? [{ label: 'Tools', routes }] : []
+  return administratorNavigation.map(({ label, paths }) => ({
+    label, routes: paths.flatMap(path => routes.filter(route => route.path === path)),
+  }))
+}
+
 export function homePath(role: Role): string {
   return '/home/' + role
 }
 
 // Bilinmeyen adresler ve başka bir rolün çalışma alanı varsayılan olarak kapalıdır.
 export function canAccessRoute(path: string, role: Role | null): boolean {
-  if (path === '/foundation') return true
   if (role === null || !roles.includes(role)) return path === '/login'
   if (path === homePath(role)) return true
   const profile = readPatientProfilePath(path)

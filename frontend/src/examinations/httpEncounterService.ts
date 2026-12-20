@@ -11,7 +11,7 @@ type EncounterDto = {
   status: EncounterStatus; startedAt: string; completedAt?: string
 }
 type SummaryDto = Omit<EncounterDto, 'id'> & {
-  encounterId: string; physicianName: string; diagnosis?: string; icd10Code?: string; hasClinicalNote: boolean
+  encounterId: string; physicianName: string; visitDate?: string; diagnosis?: string; icd10Code?: string; hasClinicalNote: boolean
 }
 const timestamp = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value))
 const optionalText = (value: unknown) => value === undefined || typeof value === 'string'
@@ -25,6 +25,7 @@ function hasEncounterContext(value: Record<string, unknown>) {
 
 function isSummary(value: unknown): value is SummaryDto {
   return object(value) && isPatientId(value.encounterId) && hasEncounterContext(value) && typeof value.physicianName === 'string'
+    && (value.visitDate === undefined || timestamp(value.visitDate))
     && typeof value.hasClinicalNote === 'boolean' && optionalText(value.diagnosis) && optionalText(value.icd10Code)
     && distinctEncounterId(value.encounterId, value)
 }
@@ -64,7 +65,8 @@ export function createHttpEncounterService(write: typeof fetch, read: typeof fet
     assertResponse(rows.every(row => row.patientId === patientId) && new Set(rows.map(row => row.encounterId)).size === rows.length)
     return sortedHistory(rows.map(row => ({
       id: row.encounterId, appointmentId: row.appointmentId, patientId: row.patientId, physicianId: row.physicianId,
-      status: row.status, date: row.startedAt, completedAt: row.completedAt, clinicianName: row.physicianName,
+      status: row.status, date: row.startedAt, ...(row.visitDate === undefined ? {} : { visitDate: row.visitDate }),
+      completedAt: row.completedAt, clinicianName: row.physicianName,
       diagnosis: row.diagnosis, icd10Code: row.icd10Code, hasClinicalNote: row.hasClinicalNote,
     })))
   }

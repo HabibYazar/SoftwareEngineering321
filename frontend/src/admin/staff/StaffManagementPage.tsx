@@ -11,8 +11,9 @@ import { StaffForm } from './StaffForm'
 import { StaffSettings } from './StaffSettings'
 
 // Bu sayfanın servis seçimi gerçek hesap yönetimi için ağ isteği oluşturamaz.
-export function StaffManagementPage({ service, username, refreshVersion, reportRefresh }: {
+export function StaffManagementPage({ service, username, refreshVersion, reportRefresh, onRenameSelf }: {
   service: StaffManagementService | null; username: string | null; refreshVersion: number; reportRefresh?: RefreshReport
+  onRenameSelf?: (previous: string, next: string) => void
 }) {
   const load = useCallback((signal: AbortSignal) => service!.list(signal), [service])
   const { state, retry, lastSuccess } = useResource(service ? load : null, refreshVersion)
@@ -27,8 +28,9 @@ export function StaffManagementPage({ service, username, refreshVersion, reportR
   const people = data ? filterDemoStaff(data.staff, query, role) : []
 
   // Başarısız yazmada form açık kalır. Başarılı yazma yalnızca sentetik listeyi yeniden yükler.
-  function operate(operation: () => Promise<void>, success: string, closeForm = false) {
+  function operate(operation: () => Promise<void>, success: string, closeForm = false, afterSave?: () => void) {
     return action.run(operation, () => {
+      afterSave?.()
       if (closeForm) setForm(undefined)
       retry()
       return success
@@ -50,7 +52,9 @@ export function StaffManagementPage({ service, username, refreshVersion, reportR
       {!username && <Alert>Sign in as a demo Administrator to manage staff.</Alert>}
       {form !== undefined && <StaffForm key={form?.id ?? 'new'} record={form} busy={busy}
         roleLocked={!!form && isOwnStaffAccount(username, form.username)}
-        save={input => void operate(() => service.save(input, form?.id), 'Demo staff account saved.', true)}
+        save={input => void operate(() => service.save(input, form?.id), 'Demo staff account saved.', true, () => {
+          if (form && isOwnStaffAccount(username, form.username)) onRenameSelf?.(form.username, input.username)
+        })}
         cancel={() => { setForm(undefined); action.clear() }} />}
       <Card>
         <div className="admin-heading-row">

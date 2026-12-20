@@ -24,7 +24,7 @@ export interface ApiPermission { code: string; module: string; story: string; de
 export interface ApiRoleGrants { role: Role; permissions: string[] }
 export interface ApiRoleMatrix { permissions: ApiPermission[]; roles: ApiRoleGrants[] }
 export interface ApiNewStaff { username: string; firstName: string; lastName: string; title: string; role: Role; password: string }
-export interface ApiStaffChanges { firstName: string; lastName: string; title: string; role: Role; version: number }
+export interface ApiStaffChanges { username?: string; firstName: string; lastName: string; title: string; role: Role; version: number }
 export interface ApiStaffService {
   list(signal?: AbortSignal): Promise<ApiStaffAccount[]>
   departments(signal?: AbortSignal): Promise<ApiDepartment[]>
@@ -95,7 +95,11 @@ export function createHttpAdminServices(session: AuthSession): { apiAudit: ApiAu
         return { permissions: listOf(result.permissions, permission), roles: listOf(result.roles, grants) }
       },
       create(input, signal) { return staffResult('/staff-accounts', { signal, method: 'POST', ...jsonBody(input) }) },
-      update(id, input, signal) { return staffResult('/staff-accounts/' + pathId(id), { signal, method: 'PUT', ...jsonBody(input) }) },
+      async update(id, input, signal) {
+        const saved = await staffResult('/staff-accounts/' + pathId(id), { signal, method: 'PUT', ...jsonBody(input) })
+        assertResponse(saved.id === id)
+        return saved
+      },
       setActive(id, active, signal) { return staffResult('/staff-accounts/' + pathId(id) + (active ? '/activate' : '/deactivate'), { signal, method: 'POST' }) },
       async resetPassword(id, password, signal) {
         await httpResponse(staff, '/staff-accounts/' + pathId(id) + '/password', { signal, method: 'PUT', ...jsonBody({ password }) })

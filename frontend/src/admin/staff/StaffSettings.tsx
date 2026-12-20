@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { roleLabels } from '../../auth/routing'
-import { roles, type Role } from '../../auth/types'
+import { isPhysicianRole, roles, type Role } from '../../auth/types'
 import { Button, Card, TextField } from '../../components/ui'
 import { demoPermissions, type DemoPermission, type StaffSnapshot } from './model'
 
@@ -15,7 +15,7 @@ interface SettingsProps {
 // Matris bir yönetim simülasyonudur. Uygulamanın gerçek rota izinleri bu bileşenden okunmaz.
 export function StaffSettings({ data, busy, setPermission, addDepartment, setAssignment }: SettingsProps) {
   const permissions = Object.entries(demoPermissions) as [DemoPermission, string][]
-  const physicians = data.staff.filter(person => person.role === 'Physician')
+  const physicians = data.staff.filter(person => isPhysicianRole(person.role))
   const [departmentName, setDepartmentName] = useState('')
   const [departmentError, setDepartmentError] = useState('')
 

@@ -1,4 +1,5 @@
 import { isLoginResponse, type LoginResponse } from './types.ts'
+import { normalizeUsername, validUsername } from './username.ts'
 
 // Tarih, sunucunun verdiği mutlak bitiş anıdır. Sunucu yetki denetimi ayrıca yürür.
 export function hasSessionExpired(session: LoginResponse, now = Date.now()): boolean {
@@ -19,12 +20,12 @@ export type SessionStorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'remove
 function sessionFields(session: SignedInSession): SignedInSession {
   const { accessToken, tokenType, role, expiresAt, username } = session
   const response = { accessToken, tokenType, role, expiresAt }
-  return typeof username === 'string' && /^[a-z0-9._-]{3,50}$/.test(username) ? { ...response, username } : response
+  return typeof username === 'string' && validUsername.test(username) ? { ...response, username } : response
 }
 
 // İstek katmanı ile React aynı bellek içi oturumu okur; opsiyonel sekme saklaması F5 sonrası geri yükler.
 export function createAuthSession(storage: SessionStorageAccess | null = null, synthetic = false,
-  isDemoSession?: (session: SignedInSession) => boolean) {
+  isDemoSession?: (session: SignedInSession) => boolean, demoOriginalUsername?: (username: string) => string) {
   const storedSessionKey = synthetic ? 'hms.community.demo-session.v1' : 'hms.community.session.v1'
 
   function canPersist(session: SignedInSession) {
@@ -54,10 +55,12 @@ export function createAuthSession(storage: SessionStorageAccess | null = null, s
   let snapshot: SessionSnapshot = { session: restoreSession(), notice: '' }
   const listeners = new Set<() => void>()
 
-  function update(session: SignedInSession | null, notice = '') {
+  function publish(session: SignedInSession | null, notice: string) {
     snapshot = { session, notice }
-    if (storage && session && canPersist(session)) {
-      try { storage.setItem(storedSessionKey, JSON.stringify(sessionFields(session))) } catch { clearStoredSession() }
+    const stored = synthetic && demoOriginalUsername && session?.username
+      ? { ...session, username: demoOriginalUsername(session.username) } : session
+    if (storage && stored && canPersist(stored)) {
+      try { storage.setItem(storedSessionKey, JSON.stringify(sessionFields(stored))) } catch { clearStoredSession() }
     } else clearStoredSession()
     listeners.forEach(listener => listener())
   }
@@ -70,11 +73,21 @@ export function createAuthSession(storage: SessionStorageAccess | null = null, s
       listeners.add(listener)
       return () => { listeners.delete(listener) }
     },
-    update,
+    update(session: SignedInSession | null, notice = '') { publish(session, notice) },
+    renameUsername(expected: SignedInSession | null, previous: string, next: string) {
+      const active = snapshot.session
+      const name = normalizeUsername(next)
+      if (!active || active !== expected || hasSessionExpired(active) || active.username !== normalizeUsername(previous)
+        || !validUsername.test(name)) return false
+      // The server preserves the authenticated session when its username changes.
+      active.username = name
+      publish(active, snapshot.notice)
+      return true
+    },
     // Önceki oturumdan geç dönen 401, yeni girişin belirtecini silemez.
     expire(requestSnapshot: SessionSnapshot) {
       if (snapshot === requestSnapshot && snapshot.session) {
-        update(null, 'Your session has expired. Sign in again.')
+        publish(null, 'Your session has expired. Sign in again.')
       }
     },
   }

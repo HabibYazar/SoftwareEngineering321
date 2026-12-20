@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react'
 import { createServer } from 'vite'
 import { createHttpAppointmentService } from '../src/appointments/httpAppointmentService.ts'
 import { createAuthorizedRequest } from '../src/auth/authorizedRequest.ts'
-import { canAccessRoute, patientEditPath, patientSearchPath, patientViewPath, readPatientProfilePath } from '../src/auth/routing.ts'
+import { canAccessRoute, homePath, listWorkflowRoutes, patientEditPath, patientSearchPath, patientViewPath, readPatientProfilePath } from '../src/auth/routing.ts'
 import { createAuthSession } from '../src/auth/session.ts'
 import { roles } from '../src/auth/types.ts'
 import { emptyHistory } from '../src/clinicalRecords/model.ts'
@@ -45,19 +45,39 @@ test('only patient viewing roles can open a profile URL and only management role
     const canEdit = role === 'Administrator' || role === 'Receptionist'
     assert.equal(canAccessRoute(edit, role), canEdit)
     assert.equal(canAccessRoute('/patients/register', role), canEdit)
-    assert.equal(canAccessRoute(view, role), canEdit || role === 'Physician')
+    assert.equal(canAccessRoute(view, role), canEdit || role === 'Physician' || role === 'Doctor')
     const markup = renderToStaticMarkup(createElement(PatientResultList, { role, patients: [patient] }))
     if (canEdit) {
       assert.ok(markup.includes('href="#' + edit + '"'))
       assert.match(markup, /Edit profile: Avery Demo/)
       assert.doesNotMatch(markup, /View profile/)
-    } else if (role === 'Physician') {
+      assert.equal(markup.includes('href="#' + view + '"'), role === 'Administrator')
+    } else if (role === 'Physician' || role === 'Doctor') {
       assert.ok(markup.includes('href="#' + view + '"'))
       assert.match(markup, /View profile: Avery Demo/)
       assert.doesNotMatch(markup, /Edit profile/)
     } else {
       assert.doesNotMatch(markup, /<a\b/)
     }
+  }
+})
+
+test('HTTP-mode screens without APIs retain the authorized layout and visibly disable mutations', async () => {
+  const { AdmissionsPage } = await vite.ssrLoadModule('/src/admissions/AdmissionsPage.tsx')
+  const { LaboratoryPage } = await vite.ssrLoadModule('/src/laboratory/LaboratoryPages.tsx')
+  const { WardInventoryPage, BedCleaningPage } = await vite.ssrLoadModule('/src/wards/WardInventoryPage.tsx')
+  const { PhysicianShiftsPage } = await vite.ssrLoadModule('/src/admin/shifts/PhysicianShiftsPage.tsx')
+  const markup = (Component, properties = {}) => renderToStaticMarkup(createElement(Component, { demo: false, ...properties }))
+  const admissions = markup(AdmissionsPage, { service: null, canManage: true })
+  assert.match(admissions, /Current admissions/)
+  assert.match(admissions, /<button[^>]+disabled[^>]*>Admit patient/)
+  assert.match(admissions, /<button[^>]+disabled[^>]*>Discharge patient/)
+  assert.doesNotMatch(markup(AdmissionsPage, { service: null, canManage: false }), /Admit patient|Discharge patient/)
+  for (const [Component, name] of [
+    [LaboratoryPage, 'Save laboratory result'], [WardInventoryPage, 'Change bed status'],
+    [BedCleaningPage, 'Mark as available'], [PhysicianShiftsPage, 'Add shift'],
+  ]) {
+    assert.match(markup(Component), new RegExp('<button[^>]+disabled[^>]*>' + name))
   }
 })
 
@@ -69,9 +89,29 @@ test('Physician sidebar and dashboard expose the schedule, patient search and ap
   const dashboard = renderToStaticMarkup(createElement(WorkspacePage, { role }))
   const hrefs = markup => Array.from(markup.matchAll(/href="#([^"]+)"/g), match => match[1])
   const workflows = [patientSearchPath, '/schedule/today', '/wards/occupancy', '/wards/admissions']
-  assert.deepEqual(hrefs(sidebar), ['/home/Physician', '/home/Physician', ...workflows, '/foundation'])
+  assert.deepEqual(hrefs(sidebar), ['/home/Physician', '/home/Physician', ...workflows])
   assert.deepEqual(hrefs(dashboard), workflows)
   assert.match(sidebar, /href="#\/patients\/search" aria-current="location"/)
+
+  for (const memberRole of roles) {
+    const home = homePath(memberRole)
+    const tools = listWorkflowRoutes(memberRole).map(({ path }) => path)
+    const menu = renderToStaticMarkup(createElement(Sidebar, { role: memberRole, route: home, busy: false, onSignOut() {} }))
+    const workspace = renderToStaticMarkup(createElement(WorkspacePage, { role: memberRole }))
+    assert.deepEqual(hrefs(menu).slice(0, 2), [home, home])
+    assert.deepEqual(hrefs(menu).slice(2).sort(), [...tools].sort())
+    assert.deepEqual(hrefs(workspace), hrefs(menu).slice(2))
+    if (memberRole === 'Administrator') {
+      for (const group of ['Patients and care', 'Laboratory', 'Inpatient care', 'Staff and oversight']) {
+        assert.ok(menu.includes('role="group" aria-label="' + group + '"'))
+      }
+    }
+    if (memberRole === 'PatientCareAssistant') {
+      assert.match(workspace, /No tools available/)
+    }
+  }
+  const guestMenu = renderToStaticMarkup(createElement(Sidebar, { role: null, route: '/login', busy: false, onSignOut() {} }))
+  assert.deepEqual(hrefs(guestMenu), ['/login', '/login'])
 })
 
 test('Physician search and profile use GET and display the original record without editable controls', async () => {
@@ -193,7 +233,7 @@ test('Physician clinical reads and writes remain available independently of demo
     ['GET', base + '/reports'], ['GET', notePath], ['PUT', notePath], ['GET', '/api/v1/appointments']])
 })
 
-test('physician HTTP schedule renders cancelled rows in chronological order and leaves other statuses unstyled', async () => {
+test('physician HTTP schedule renders chronological timeline entries and highlights cancellations only', async () => {
   const { ScheduleTable } = await vite.ssrLoadModule('/src/examinations/PhysicianSchedulePage.tsx')
   const rows = [
     ['09:00', '09:15', 'SCHEDULED', 'Synthetic Scheduled'],
@@ -214,18 +254,18 @@ test('physician HTTP schedule renders cancelled rows in chronological order and 
   const schedule = await service.schedule({}, new AbortController().signal)
   assert.deepEqual(schedule.map(row => row.status), rows.map(row => row.status))
   const markup = renderToStaticMarkup(createElement(ScheduleTable, { rows: schedule, busy: false, onSelect() {} }))
-  const bodyRows = Array.from(markup.match(/<tbody>(.*)<\/tbody>/)[1].matchAll(/<tr[^>]*>.*?<\/tr>/g), match => match[0])
+  const bodyRows = Array.from(markup.match(/<ol[^>]*>(.*)<\/ol>/)[1].matchAll(/<li[^>]*>.*?<\/li>/g), match => match[0])
   assert.equal(bodyRows.length, rows.length)
   for (const [index, label] of ['Scheduled', 'Cancelled', 'In examination', 'Completed'].entries()) {
     assert.ok(bodyRows[index].includes(rows[index].patientName))
     assert.ok(bodyRows[index].includes(rows[index].startsAt))
     assert.match(bodyRows[index], /Open record/)
     if (label === 'Cancelled') {
-      assert.match(bodyRows[index], /^<tr class="physician-schedule-cancelled">/)
+      assert.match(bodyRows[index], /^<li class="physician-schedule-cancelled">/)
       assert.match(bodyRows[index], /<span class="status-chip">Cancelled<\/span>/)
     } else {
-      assert.ok(bodyRows[index].startsWith('<tr>'))
-      assert.ok(bodyRows[index].includes('<td class="nowrap">' + label + '</td>'))
+      assert.ok(bodyRows[index].startsWith('<li>'))
+      assert.ok(bodyRows[index].includes('<span class="muted">' + label + '</span>'))
     }
   }
 })

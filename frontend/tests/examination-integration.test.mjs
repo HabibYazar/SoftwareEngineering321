@@ -196,7 +196,7 @@ test('reads and writes the note for the recovered encounter and distinguishes mi
   assert.equal(calls.length, 6)
 })
 
-test('HTTP factory permits Administrator history and note GET, while denying writes and unauthorized history', async t => {
+test('Administrator HTTP reads succeed, assigned-physician denials are surfaced and unrelated roles never reach the transport', async t => {
   const { createSprintServiceFactory } = await vite.ssrLoadModule('/src/sprintWorkflows/service.ts')
   const session = createAuthSession()
   const factory = await createSprintServiceFactory(session)
@@ -206,23 +206,23 @@ test('HTTP factory permits Administrator history and note GET, while denying wri
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.equal(init.headers.get('Authorization'), 'Bearer synthetic-token')
     calls.push([init.method ?? 'GET', url])
+    if (init.method) return Response.json({ status: 403, code: 'ACCESS_DENIED' }, { status: 403 })
     return url === readPath ? Response.json([summary(completed, { hasClinicalNote: true })]) : Response.json({ ...note, editable: false })
   })
   signIn('Administrator')
   const admin = factory()
   assert.equal(admin.mode, 'http')
-  for (const property of ['examinations', 'laboratory']) {
-  assert.equal(admin[property], null)
-}
-assert.ok(admin.wards)
-assert.ok(admin.hours)
+  for (const property of ['examinations', 'laboratory']) assert.equal(admin[property], null)
+  for (const property of ['admissions', 'wardInventory', 'shifts']) assert.ok(admin[property])
+  assert.ok(admin.wards)
+  assert.ok(admin.hours)
   assert.equal((await admin.encounters.previous(patientId, signal))[0].id, encounterId)
   assert.equal((await admin.clinical.note(encounterId, patientId, signal)).editable, false)
-  await assert.rejects(admin.clinical.saveNote(encounterId, patientId, input, signal), { code: '403' })
-  await assert.rejects(admin.encounters.start(row, signal), { code: '403' })
+  await assert.rejects(admin.clinical.saveNote(encounterId, patientId, input, signal), { code: 'ACCESS_DENIED' })
+  await assert.rejects(admin.encounters.start(row, signal), { code: 'ACCESS_DENIED' })
   assert.equal(canAccessRoute(patientEditPath(patientId), 'Administrator'), true)
   assert.equal(canAccessRoute(patientEditPath(patientId), 'Physician'), false)
-  assert.equal(canAccessRoute(physicianSchedulePath, 'Administrator'), false)
+  assert.equal(canAccessRoute(physicianSchedulePath, 'Administrator'), true)
   for (const role of ['Receptionist', 'Nurse', 'PatientCareAssistant', 'LabTechnician', 'CleaningStaff']) {
     signIn(role)
     assert.equal(hasPermission(role, 'viewClinicalHistory'), false)
@@ -231,7 +231,7 @@ assert.ok(admin.hours)
     assert.equal(canAccessRoute(patientViewPath(patientId), role), role === 'Receptionist')
   }
   await assert.rejects(admin.encounters.previous(patientId, signal), { code: '401' })
-  assert.deepEqual(calls, [['GET', readPath], ['GET', notePath]])
+  assert.deepEqual(calls, [['GET', readPath], ['GET', notePath], ['PUT', notePath], ['POST', '/api/v1/encounters']])
 })
 
 test('note form and history render the correct editing permissions and completed-only summaries', async () => {
@@ -287,9 +287,10 @@ test('mock history supports Administrator reads and selection stays explicitly s
   const previous = await demo.examinations.previous('demo-patient-1', signal)
   const withNote = previous.find(entry => entry.hasClinicalNote)
   assert.equal((await demo.clinical.note(withNote.id, 'demo-patient-1', signal)).editable, false)
-  await assert.rejects(demo.clinical.saveNote(withNote.id, 'demo-patient-1', input), { code: '403' })
+  await assert.rejects(demo.clinical.saveNote(withNote.id, 'demo-patient-1', input), { code: 'RECORD_LOCKED' })
   role = 'Receptionist'
   await assert.rejects(demo.examinations.previous('demo-patient-1', signal), { code: '403' })
+  await assert.rejects(demo.clinical.saveNote(withNote.id, 'demo-patient-1', input), { code: '403' })
   assert.deepEqual([sprintMode(true, true, true), sprintMode(true, false, true), sprintMode(true, true, false), sprintMode(false, true, true)],
     ['demo', 'unavailable', 'http', 'http'])
 })

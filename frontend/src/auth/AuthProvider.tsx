@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { hasSessionExpired, type AuthSession } from './session'
 import type { AuthService, LoginRequest, Role } from './types'
+import { normalizeUsername } from './username'
 
 type AuthContextValue = {
   role: Role | null; sessionMarker: object | null; busy: boolean; notice: string
@@ -9,6 +10,7 @@ type AuthContextValue = {
   logout(): Promise<void>
   getAccessToken(): string | null
   isSessionCurrent(): boolean
+  renameSignedInUser(previous: string, next: string): void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -47,7 +49,7 @@ export function AuthProvider({ service, session, children }: {
     session.update(null)
     try {
       const response = await service.login(credentials)
-      session.update({ ...response, username: credentials.username.trim().toLowerCase() })
+      session.update({ ...response, username: normalizeUsername(credentials.username) })
     } finally { inFlight.current = false; setBusy(false) }
   }
 
@@ -69,6 +71,7 @@ export function AuthProvider({ service, session, children }: {
   return <AuthContext.Provider value={{
     role: active?.role ?? null, username: active?.username ?? null,
     sessionMarker, busy, notice, login, logout, getAccessToken: session.getAccessToken, isSessionCurrent,
+    renameSignedInUser: (previous, next) => { session.renameUsername(active, previous, next) },
   }}>{children}</AuthContext.Provider>
 }
 

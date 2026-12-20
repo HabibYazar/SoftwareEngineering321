@@ -113,7 +113,7 @@ test('Administrator can book, move and cancel while the demo prevents patient co
   const second = await appointments.book(patient, other.id, laterOther, signal)
   await assert.rejects(appointments.move(second.id, sameSlot, signal), { code: 'PATIENT_ALREADY_BOOKED' })
   await assert.rejects(appointments.book('demo-patient-1', doctor.id, slot, signal), { code: 'SLOT_UNAVAILABLE' })
-  await assert.rejects(examinations.checkIn(first.id), { code: '403' })
+  await assert.rejects(examinations.checkIn(first.id), /Only today/)
   role = 'Physician'
   await assert.rejects(examinations.start(first.id), /scheduled day or later/)
   role = 'Administrator'
@@ -151,7 +151,7 @@ test('documented lab HTTP calls use precise ID, body and endpoints and reject de
   ])
 })
 
-test('demo admission transitions govern occupancy and enforce conflicts and read-only access', async () => {
+test('demo admission transitions govern occupancy, distinguish conflicts, and restrict read-only users', async () => {
   let role = 'Physician'
   const { wards, admissions } = createMockSprintServices(() => role, () => new Date(timestamp))
   assert.deepEqual((await admissions.availableBeds(signal)).map(bed => bed.id), ['n2', 's1'])
@@ -160,16 +160,15 @@ test('demo admission transitions govern occupancy and enforce conflicts and read
   assert.equal(wardCapacity((await wards.list(signal))[0]).occupied, 2)
   await assert.rejects(admissions.admit('demo-patient-1', 'n2', signal), { code: 'BED_NOT_AVAILABLE' })
   await assert.rejects(admissions.admit('demo-patient-2', 's1', signal), { code: 'ADMISSION_STATE_CONFLICT' })
-  for (const reader of ['Nurse', 'Receptionist']) {
-    role = reader
-    assert.equal((await admissions.list(signal)).length, 2)
-    assert.equal(wardCapacity((await wards.list(signal))[0]).occupied, 2)
-    await assert.rejects(admissions.availableBeds(signal), { code: '403' })
-    await assert.rejects(admissions.discharge(row.id, signal), { code: '403' })
-  }
+  role = 'Receptionist'
+  assert.equal((await admissions.list(signal)).length, 2)
+  assert.equal(wardCapacity((await wards.list(signal))[0]).occupied, 2)
+  await assert.rejects(admissions.availableBeds(signal), { code: '403' })
+  await assert.rejects(admissions.discharge(row.id, signal), { code: '403' })
   role = 'Administrator'
   assert.equal((await admissions.discharge(row.id, signal)).dischargedAt, timestamp)
   assert.equal(wardCapacity((await wards.list(signal))[0]).occupied, 1)
+  assert.equal((await wards.list(signal))[0].beds.find(bed => bed.id === 'n2').status, 'CLEANING')
   await assert.rejects(admissions.discharge(row.id, signal), { code: 'ADMISSION_STATE_CONFLICT' })
   for (const denied of ['CleaningStaff', 'PatientCareAssistant', 'LabTechnician']) {
     role = denied

@@ -13,6 +13,8 @@ export interface Admission {
 export interface AvailableBed {
   id: string
   name: string
+  wardId?: string
+  wardName?: string
 }
 
 export interface AdmissionsService {

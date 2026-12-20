@@ -1,32 +1,99 @@
 import { isPatientId } from '../patients/validation.ts'
-import { assertResponse, httpJson, listOf, object } from '../sprintWorkflows/http.ts'
+import { assertResponse, httpJson, httpResponse, jsonBody, listOf, object, pathId, WorkflowError } from '../sprintWorkflows/http.ts'
 import type { Ward, WardService } from '../sprintWorkflows/model.ts'
+import { bedStatusLabels, type BedStatus, type WardInventoryService } from './inventory.ts'
 
-const validBed = (value: unknown): value is Ward['beds'][number] =>
-  object(value) && isPatientId(value.id) && typeof value.label === 'string'
-  && value.label.trim().length > 0 && typeof value.occupied === 'boolean'
+const statusKeys = Object.keys(bedStatusLabels) as BedStatus[]
+const validStatus = (value: unknown): value is BedStatus =>
+  typeof value === 'string' && Object.hasOwn(bedStatusLabels, value)
+const text = (value: unknown): value is string => typeof value === 'string' && Boolean(value.trim())
+const version = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
-const validWard = (value: unknown): value is Ward =>
-  object(value) && isPatientId(value.id) && typeof value.name === 'string'
-  && value.name.trim().length > 0 && Array.isArray(value.beds)
-  && value.beds.every(validBed)
+type BedDto = { id: string; label: string; occupied: boolean; status: BedStatus; statusReason?: string | null; version: number }
+type WardDto = { id: string; name: string; active: boolean; beds: BedDto[]; statusCounts: Record<BedStatus, number>; total: number }
 
-/** Real REST read-only census. Does not manufacture or cache ward occupancy. */
+const validBed = (value: unknown): value is BedDto =>
+  object(value) && isPatientId(value.id) && text(value.label) && validStatus(value.status)
+  && value.occupied === (value.status === 'OCCUPIED') && version(value.version)
+  && (value.status === 'OUT_OF_SERVICE' ? text(value.statusReason) : value.statusReason == null || text(value.statusReason))
+  && typeof value.statusChangedAt === 'string' && Number.isFinite(Date.parse(value.statusChangedAt))
+
+function validWard(value: unknown): value is WardDto {
+  if (!object(value) || !isPatientId(value.id) || !text(value.name) || typeof value.active !== 'boolean'
+    || !Array.isArray(value.beds) || !value.beds.every(validBed) || value.total !== value.beds.length) return false
+  const counts = value.statusCounts
+  const beds: BedDto[] = value.beds
+  return object(counts) && statusKeys.every(status => counts[status] === beds.filter(bed => bed.status === status).length)
+}
+
+async function loadWards(request: typeof fetch, signal: AbortSignal, includeClosed = false): Promise<Ward[]> {
+  const wards = listOf(await httpJson(request, includeClosed ? '/wards?includeClosed=true' : '/wards', { signal }), validWard)
+  const seenWards = new Set<string>()
+  const seenBeds = new Set<string>()
+  for (const ward of wards) {
+    assertResponse(!seenWards.has(ward.id) && (includeClosed || ward.active))
+    seenWards.add(ward.id)
+    for (const bed of ward.beds) {
+      assertResponse(!seenBeds.has(bed.id))
+      seenBeds.add(bed.id)
+    }
+  }
+  return wards.map(({ id, name, active, statusCounts, beds }) => ({
+    id, name, active, statusCounts,
+    beds: beds.map(({ statusReason, ...bed }) => ({ ...bed, ...(statusReason ? { reason: statusReason } : {}) })),
+  }))
+}
+
 export function createHttpWardService(request: typeof fetch): WardService {
+  return { list: signal => loadWards(request, signal) }
+}
+
+export function createHttpWardInventory({ read, manage, status, cleaning, includeClosed }: {
+  read: typeof fetch; manage: typeof fetch; status: typeof fetch; cleaning: typeof fetch; includeClosed: boolean
+}): WardInventoryService {
+  async function saveWard(path: string, method: string, body: { name?: string; active?: boolean }, signal: AbortSignal, id?: string) {
+    const row = await httpJson(manage, path, { method, signal, ...jsonBody(body) })
+    assertResponse(object(row) && isPatientId(row.id) && (!id || id === row.id) && text(row.name) && typeof row.active === 'boolean')
+  }
+  async function changeStatus(request: typeof fetch, id: string, status: string, reason: string, signal: AbortSignal) {
+    const row = await httpJson(request, '/beds/' + pathId(id) + '/status', {
+      method: 'PUT', signal, ...jsonBody({ status, statusReason: reason || null }),
+    })
+    assertResponse(validBed(row) && row.id === id && row.status === status)
+  }
   return {
     async list(signal) {
-      const wards = listOf(await httpJson(request, '/wards', { signal }), validWard)
-      const seenWards = new Set<string>()
-      const seenBeds = new Set<string>()
-      for (const ward of wards) {
-        assertResponse(!seenWards.has(ward.id))
-        seenWards.add(ward.id)
-        for (const bed of ward.beds) {
-          assertResponse(!seenBeds.has(bed.id))
-          seenBeds.add(bed.id)
-        }
-      }
-      return wards
+      return (await loadWards(read, signal, includeClosed)).map(({ id, name, active, beds }) => ({
+        id, name, active: active === true, beds,
+      }))
     },
+    async cleaning(signal) {
+      return listOf(await httpJson(cleaning, '/beds/cleaning', { signal }),
+        (row): row is { bedId: string; label: string; wardName: string } =>
+          object(row) && isPatientId(row.bedId) && isPatientId(row.wardId) && text(row.label) && text(row.wardName)
+          && typeof row.waitingSince === 'string' && Number.isFinite(Date.parse(row.waitingSince)))
+        .map(({ bedId, label, wardName }) => ({ id: bedId, label, wardName }))
+    },
+    saveWard({ id, name, active }, signal) {
+      if (id && typeof active !== 'boolean') throw new WorkflowError('Refresh the ward inventory before editing this ward.')
+      return saveWard(id ? '/wards/' + pathId(id) : '/wards', id ? 'PUT' : 'POST', id ? { name, active } : { name }, signal, id)
+    },
+    setWardActive(id, active, signal, name) {
+      if (!name) throw new WorkflowError('Refresh the ward inventory before changing this ward.')
+      return saveWard('/wards/' + pathId(id), 'PUT', { name, active }, signal, id)
+    },
+    async saveBed({ id, wardId, label, version: savedVersion }, signal) {
+      if (id && !version(savedVersion)) throw new WorkflowError('Refresh the ward inventory before editing this bed.')
+      const row = await httpJson(manage, id ? '/beds/' + pathId(id) : '/wards/' + pathId(wardId) + '/beds', {
+        method: id ? 'PUT' : 'POST', signal,
+        ...jsonBody(id ? { wardId: pathId(wardId), label, version: savedVersion } : { label }),
+      })
+      assertResponse(validBed(row) && (!id || row.id === id))
+    },
+    async removeBed(id, signal) {
+      await httpResponse(manage, '/beds/' + pathId(id), { method: 'DELETE', signal })
+    },
+    setStatus(id, next, reason, signal) { return changeStatus(status, id, next, reason, signal) },
+    finishCleaning(id, signal) { return changeStatus(cleaning, id, 'AVAILABLE', '', signal) },
   }
 }

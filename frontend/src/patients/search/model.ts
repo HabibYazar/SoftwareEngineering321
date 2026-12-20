@@ -13,6 +13,29 @@ export interface PatientSearchService {
 
 export const patientNameLimit = 150
 
+function nameTokens(value: string) {
+  return value.trim().split(/\s+/u).filter(Boolean)
+}
+
+// The current PostgreSQL name search returns all substring matches. Every token-prefix
+// match must also contain this anchor; applying the prefix filter to that response is complete.
+export function patientPrefixSearch(value: string) {
+  const parts = nameTokens(value).sort((a, b) => b.length - a.length)
+  const prefixes = parts.map(part => part.toLocaleLowerCase('tr-TR'))
+  return {
+    anchor: parts[0] ?? '',
+    matches(patient: Pick<Patient, 'firstName' | 'lastName'>) {
+      const tokens = nameTokens(`${patient.firstName} ${patient.lastName}`.toLocaleLowerCase('tr-TR'))
+      return prefixes.every(prefix => {
+        const match = tokens.findIndex(token => token.startsWith(prefix))
+        if (match === -1) return false
+        tokens.splice(match, 1)
+        return true
+      })
+    },
+  }
+}
+
 // Tek mod her istekte yalnızca bir parametre üretir. Kimlik metin kalır ve baştaki sıfırlar korunur.
 export function validatePatientQuery(mode: SearchMode, input: string): { query: PatientQuery } | { error: string } {
   const value = input.trim()

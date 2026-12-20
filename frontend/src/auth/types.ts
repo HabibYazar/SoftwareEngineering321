@@ -1,5 +1,10 @@
-export const roles = ['Administrator', 'Receptionist', 'Physician', 'Nurse', 'PatientCareAssistant', 'LabTechnician', 'CleaningStaff'] as const
+export const roles = ['Administrator', 'Receptionist', 'Physician', 'Nurse', 'PatientCareAssistant', 'LabTechnician', 'CleaningStaff', 'Doctor'] as const
 export type Role = typeof roles[number]
+export const physicianRoles = ['Physician', 'Doctor'] as const
+
+export function isPhysicianRole(role: Role | null): boolean {
+  return role === 'Physician' || role === 'Doctor'
+}
 export type LoginRequest = { username: string; password: string }
 export type LoginResponse = { accessToken: string; tokenType: 'Bearer'; role: Role; expiresAt: string }
 export interface AuthService {
@@ -22,7 +27,7 @@ export class AuthError extends Error {
     this.code = code
   }
 }
-// Java LoginResponse mutlak bitiş zamanı ve yedi tanımlı rolden birini döndürür.
+// Accept only documented role identifiers and leave authorization to the server.
 export function isLoginResponse(value: unknown): value is LoginResponse {
   if (!value || typeof value !== 'object') return false
   const data = value as Record<string, unknown>

@@ -47,7 +47,8 @@ function isReport(value: unknown): value is Report {
       && typeof value.attachment.sha256 === 'string' && typeof value.attachment.size === 'number'))
 }
 
-export function createHttpClinicalRecordsService(request: typeof fetch, noteRead = request, noteWrite = request): ClinicalRecordsService {
+export function createHttpClinicalRecordsService(request: typeof fetch, noteRead = request, noteWrite = request,
+  recordWrite = request): ClinicalRecordsService {
   return {
     async codes(signal) {
       return listOf(await httpJson(request, '/icd10-codes', { signal }), isCode)
@@ -74,7 +75,7 @@ export function createHttpClinicalRecordsService(request: typeof fetch, noteRead
       return data
     },
     async saveHistory(patientId, input, signal) {
-      const data = await httpJson(request, patient(patientId) + '/medical-history', { method: 'PUT', signal, ...jsonBody(input) })
+      const data = await httpJson(recordWrite, patient(patientId) + '/medical-history', { method: 'PUT', signal, ...jsonBody(input) })
       assertResponse(isHistory(data) && data.patientId === patientId)
       return data
     },
@@ -83,7 +84,7 @@ export function createHttpClinicalRecordsService(request: typeof fetch, noteRead
     },
     async saveMedication(patientId, input, previous, signal) {
       const path = patient(patientId) + '/medications' + (previous ? '/' + pathId(previous.id) : '')
-      const data = await httpJson(request, path, {
+      const data = await httpJson(recordWrite, path, {
         method: previous ? 'PUT' : 'POST', signal, ...jsonBody(previous ? { ...input, version: previous.version } : input),
       })
       assertResponse(isMedication(data) && (!previous || previous.id === data.id))
@@ -104,11 +105,11 @@ export function createHttpClinicalRecordsService(request: typeof fetch, noteRead
         // Multipart sınırını tarayıcı ekler. JSON parçasının türü controller ile eşleşir.
         body.set('report', new Blob([JSON.stringify(input)], { type: 'application/json' }))
         body.set('file', file)
-        const data = await httpJson(request, path, { method: 'POST', signal, body })
+        const data = await httpJson(recordWrite, path, { method: 'POST', signal, body })
         assertResponse(isReport(data) && data.attachment)
         return data
       }
-      const data = await httpJson(request, path, { method: 'POST', signal, ...jsonBody(input) })
+      const data = await httpJson(recordWrite, path, { method: 'POST', signal, ...jsonBody(input) })
       assertResponse(isReport(data))
       return data
     },

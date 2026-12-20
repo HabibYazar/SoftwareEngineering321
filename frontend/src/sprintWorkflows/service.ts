@@ -1,8 +1,11 @@
 import { createHttpWorkingHoursService } from '../admin/hours/httpWorkingHoursService'
+import { createHttpShiftService } from '../admin/shifts/httpShiftService'
+import { createHttpAdmissionsService } from '../admissions/httpAdmissionsService'
 import { createHttpAppointmentService } from '../appointments/httpAppointmentService'
 import { createAuthorizedRequest } from '../auth/authorizedRequest'
 import { hasSessionExpired, type AuthSession } from '../auth/session'
-import type { Permission } from '../auth/permissions'
+import { hasPermission, type Permission } from '../auth/permissions'
+import { isPhysicianRole } from '../auth/types'
 import { mockEnabled } from '../auth/service'
 import { createHttpClinicalRecordsService } from '../clinicalRecords/httpClinicalRecordsService'
 import { createHttpEncounterService } from '../examinations/httpEncounterService'
@@ -10,7 +13,7 @@ import { createLabOrderHttpClient } from '../laboratory/httpLabOrders'
 import { createHttpPatientSearchService } from '../patients/search/httpSearchService'
 import type { SprintServices } from './model'
 import { sprintMode } from './mode'
-import { createHttpWardService } from '../wards/httpWardService'
+import { createHttpWardInventory, createHttpWardService } from '../wards/httpWardService'
 
 const unavailable: SprintServices = {
   mode: 'unavailable', appointments: null, clinical: null, examinations: null, encounters: null, hours: null, laboratory: null, wards: null,
@@ -48,18 +51,28 @@ export async function createSprintServiceFactory(session: AuthSession): Promise<
     const directoryRequest = authorized('viewDoctors')
     const ownSchedule = authorized('viewOwnSchedule')
     const clinicalRead = authorized('viewClinicalHistory')
+    const wardRead = authorized('viewWardDemo')
+    const wardManage = authorized('manageWardInventory')
+    const mayManageWards = hasPermission(active.role, 'manageWardInventory')
+    const wards = createHttpWardService(wardRead)
+    const hours = createHttpWorkingHoursService(directoryRequest, authorized('manageWorkingHours'))
     return {
       ...unavailable,
       mode: 'http',
-      appointments: createHttpAppointmentService(active.role === 'Physician' ? ownSchedule : authorized('manageAppointments'), {
+      appointments: createHttpAppointmentService(isPhysicianRole(active.role) ? ownSchedule : authorized('manageAppointments'), {
         patientSearch: createHttpPatientSearchService(authorized('searchPatients')), accessToken: active.accessToken,
         staff: createHttpStaffService(directoryRequest), departments: createHttpDepartmentService(directoryRequest),
       }),
-      clinical: createHttpClinicalRecordsService(ownSchedule, clinicalRead, authorized('editClinicalNote')),
-      encounters: createHttpEncounterService(ownSchedule, clinicalRead),
-      hours: createHttpWorkingHoursService(directoryRequest, authorized('manageWorkingHours')),
+      clinical: createHttpClinicalRecordsService(clinicalRead, clinicalRead,
+        authorized('editClinicalNote'), authorized('editClinicalRecords')),
+      encounters: createHttpEncounterService(authorized('manageExaminations'), clinicalRead),
+      hours,
       labOrders: createLabOrderHttpClient(authorized('requestLabTests'), authorized('enterLabResults'), authorized('viewLabResults')),
-      wards: createHttpWardService(authorized('viewWardDemo')),
+      wards,
+      admissions: createHttpAdmissionsService(authorized('viewAdmissions'), authorized('manageAdmissions'), wards),
+      wardInventory: createHttpWardInventory({ read: mayManageWards ? wardManage : wardRead, manage: wardManage,
+        status: authorized('manageWardStatus'), cleaning: authorized('completeBedCleaning'), includeClosed: mayManageWards }),
+      shifts: createHttpShiftService(authorized('managePhysicianShifts'), hours.doctors),
     }
   }
 }

@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import type { DateCalendar } from './DateCalendar'
 import { localDateValue, type DateBounds } from './dateOnly'
-import { Button } from './ui'
+import { Button, CloseButton } from './ui'
 import './dateField.css'
 
 interface DateFieldProps extends DateBounds {
@@ -65,15 +65,17 @@ export function DateField({ id, name, label, value, min, max, today = localDateV
     {error && <span id={fieldId + '-error'} className="field-error">{error}</span>}
     <dialog id={dialogId} ref={dialog} className="hms-date-dialog" aria-labelledby={dialogId + '-heading'}
       onClose={() => { setOpen(false); trigger.current?.focus() }}>
-      <h2 id={dialogId + '-heading'}>{label}</h2>
+      <div className="popup-heading">
+        <h2 id={dialogId + '-heading'}>{label}</h2>
+        <CloseButton lang="tr" label="Takvimi kapat" onClick={() => dialog.current?.close()} />
+      </div>
       {open && <>
         {Calendar ? <Calendar value={value} today={today} min={min} max={max} select={commit} />
           : failed ? <p role="alert" lang="tr">Takvim yüklenemedi. Kapatıp tarihi klavyeyle girebilirsiniz.</p>
             : <p role="status" lang="tr">Takvim yükleniyor…</p>}
-        <div className="hms-date-dialog-actions" lang="tr">
-          {!required && (value || input.current?.validity.badInput) && <Button variant="tertiary" onClick={() => commit('')}>Tarihi temizle</Button>}
-          <Button variant="secondary" onClick={() => dialog.current?.close()}>Kapat</Button>
-        </div>
+        {!required && (value || input.current?.validity.badInput) && <div className="hms-date-dialog-actions" lang="tr">
+          <Button variant="tertiary" onClick={() => commit('')}>Tarihi temizle</Button>
+        </div>}
       </>}
     </dialog>
   </div>
