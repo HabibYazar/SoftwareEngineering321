@@ -1,3 +1,5 @@
+import { language, toggleLanguage } from '../i18n'
+import { t } from '../i18n'
 import type { MouseEvent, ReactNode } from 'react'
 import { homePath, roleLabels } from '../auth/routing'
 import type { Role } from '../auth/types'
@@ -7,6 +9,7 @@ import { Sidebar } from './Sidebar'
 import { Icon } from './ui'
 
 interface AppLayoutProps {
+  directoryAccess?: boolean
   role: Role | null
   route: string
   busy: boolean
@@ -35,16 +38,18 @@ export function AppLayout({ children, navigation, onNavigate, ...sidebar }: AppL
     <a className="skip-link" href="#main-content" onClick={event => {
       event.preventDefault()
       document.getElementById('main-content')?.focus()
-    }}>Skip to main content</a>
+    }}>{t("Skip to main content")}</a>
     <Sidebar {...sidebar} />
     <header className="workspace-bar">
       {role && <div className="workspace-context">
-        {route === workspace ? <><Icon name="home" /> <strong>Home</strong></> : <a href={'#' + workspace}><Icon name="home" /> Home</a>}
+        {route === workspace ? <><Icon name="home" /> <strong>{t("Home")}</strong></> : <a href={'#' + workspace}><Icon name="home" /> {t("Home")}</a>}
         {route !== workspace && <span aria-hidden="true">/</span>}
-        {route !== workspace && <strong>{roleLabels[role]} workspace</strong>}
+        {route !== workspace && <strong>{t(roleLabels[role])} {t("workspace")}</strong>}
       </div>}
       <div className="workspace-tools">
         {showHistory && <NavigationControls {...navigation} />}
+        <button type="button" className="button button--secondary" data-language={language} onClick={toggleLanguage}
+          aria-label={language==='en'?'Türkçe':'English'}>{language==='en'?'TR':'EN'}</button>
         <ThemeToggle />
       </div>
     </header>

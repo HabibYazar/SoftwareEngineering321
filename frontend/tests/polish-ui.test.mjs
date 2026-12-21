@@ -9,6 +9,7 @@ import { syntheticTurkishNationalId } from './fixtures/turkishNationalId.mjs'
 
 // TSX bileşenleri kurulu Vite dönüştürücüsüyle yüklenir. HTTP dinleyicisi, proxy ve HMR açılmaz.
 const vite = await createServer({
+  cacheDir: 'node_modules/.vite-polish-ui',
   configFile: false, envFile: false, plugins: [react()],
   server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   optimizeDeps: { noDiscovery: true, include: [] },

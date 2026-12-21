@@ -11,6 +11,7 @@ import { formatDateOnly } from '../src/components/dateOnly.ts'
 import { formatHospitalDate } from '../src/appointments/model.ts'
 
 const vite = await createServer({
+  cacheDir: 'node_modules/.vite-turkish-calendar-phone',
   configFile: false, envFile: false, plugins: [react()],
   server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   optimizeDeps: { noDiscovery: true, include: [] },

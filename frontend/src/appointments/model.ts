@@ -52,7 +52,8 @@ export function formatHospitalDate(instant: string | Date) {
 }
 
 export function slotTime(slot: Slot) {
-  return slot.startsAt.slice(11, 16) + '–' + slot.endsAt.slice(11, 16)
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' })
+  return clock.format(new Date(slot.startsAt)) + '–' + clock.format(new Date(slot.endsAt))
 }
 
 export function chronological(a: Slot, b: Slot) {

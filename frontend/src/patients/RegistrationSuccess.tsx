@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { Ref } from 'react'
 import { patientEditPath, patientSearchPath } from '../auth/routing'
 import { Alert, Button, Card, Icon } from '../components/ui'
@@ -9,17 +10,17 @@ export function RegistrationSuccess({ patient, canEdit, noticeRef, onRegisterAno
 }) {
   return <Card className="registration-success">
     <div ref={noticeRef} tabIndex={-1}>
-      <Alert>Patient registered successfully.</Alert>
+      <Alert>{t("Patient registered successfully.")}</Alert>
       <div className="registration-summary">
         <span className="doctor-icon"><Icon name="check" /></span>
         <div><h2>{patient.firstName} {patient.lastName}</h2>
-          <p className="muted">Condition level: {patient.conditionLevel.toLowerCase()}</p></div>
+          <p className="muted">{t("Condition level:")} {patient.conditionLevel.toLowerCase()}</p></div>
       </div>
     </div>
     <div className="registration-actions">
-      {canEdit && <a className="button button--primary" href={'#' + patientEditPath(patient.id)}>Edit Profile</a>}
-      <Button variant="secondary" onClick={onRegisterAnother}>Register Another Patient</Button>
-      <a className="button button--secondary" href={'#' + patientSearchPath}>Search Patients</a>
+      {canEdit && <a className="button button--primary" href={'#' + patientEditPath(patient.id)}>{t("Edit Profile")}</a>}
+      <Button variant="secondary" onClick={onRegisterAnother}>{t("Register Another Patient")}</Button>
+      <a className="button button--secondary" href={'#' + patientSearchPath}>{t("Search Patients")}</a>
     </div>
   </Card>
 }

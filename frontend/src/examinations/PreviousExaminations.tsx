@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useCallback, useState } from 'react'
 import { formatHospitalDate, statusLabel, type ScheduleItem } from '../appointments/model'
 import type { ClinicalNote, ClinicalRecordsService } from '../clinicalRecords/model'
@@ -25,8 +26,8 @@ export function PreviousExaminations({ history, clinical, patientId, refreshDisa
   history: ReturnType<typeof useRefreshableResource<PastExamination[]>>; refreshDisabled?: boolean
   scheduledVisits?: ScheduleItem[]
 }) {
-  return <Card className="sprint-stack"><div className="admin-heading-row"><h2>Previous examinations</h2>
-    <RefreshControl label="Refresh history" pending={history.state.status === 'loading'} refreshing={history.refreshing}
+  return <Card className="sprint-stack"><div className="admin-heading-row"><h2>{t("Previous examinations")}</h2>
+    <RefreshControl label={t("Refresh history")} pending={history.state.status === 'loading'} refreshing={history.refreshing}
       lastSuccess={history.lastSuccess} disabled={refreshDisabled} onRefresh={history.refresh} /></div>
     <Resource resource={history.display} loading="Loading past examinations…" retryDisabled={refreshDisabled}>{rows =>
       <ExaminationHistoryEntries rows={rows} clinical={clinical} patientId={patientId} scheduledVisits={scheduledVisits}
@@ -46,7 +47,7 @@ export function ExaminationHistoryEntries({ rows, clinical, patientId, scheduled
       return <HistoricalExamination key={row.id} entry={row} clinical={clinical} patientId={patientId} visitDate={visitDate}
         laboratory={laboratory} demo={demo} />
     })
-    : <p role="status">No previous examinations for this patient.</p>
+    : <p role="status">{t("No previous examinations for this patient.")}</p>
 }
 
 const visitTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' })
@@ -61,17 +62,17 @@ function HistoricalExamination({ entry, clinical, patientId, visitDate, laborato
   const note = useResource(open && entry.hasClinicalNote && !entry.note ? load : null)
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>{visitDate ? <time dateTime={visitDate}>{formatHospitalDate(visitDate)} {visitTime.format(new Date(visitDate))}</time>
-      : 'Visit date unavailable'} · {entry.clinicianName} · {entry.diagnosis || 'No diagnosis recorded'}
-      {entry.icd10Code && ' (' + entry.icd10Code + ')'} · {statusLabel[entry.status]} · {entry.hasClinicalNote ? 'Note available' : 'No note'}</summary>
+      : 'Visit date unavailable'} · {entry.clinicianName} · {t(entry.diagnosis || 'No diagnosis recorded')}
+      {entry.icd10Code && ' (' + entry.icd10Code + ')'} · {t(statusLabel[entry.status])} · {t(entry.hasClinicalNote ? 'Note available' : 'No note')}</summary>
     {entry.note ? <HistoricalNote note={entry.note} /> : entry.hasClinicalNote
       ? <Resource resource={note} loading="Loading the examination note…">{data => <HistoricalNote note={data} />}</Resource>
-      : <p>No examination note recorded.</p>}
+      : <p>{t("No examination note recorded.")}</p>}
     {open && (laboratory ? <ExaminationLaboratory service={laboratory} encounterId={entry.id}
       patientId={patientId} active={false} demo={!!demo} /> : laboratory === null && !demo && <UnavailableExaminationLaboratory />)}
   </details>
 }
 
 export function HistoricalNote({ note }: { note: ClinicalNote }) {
-  return <dl className="sprint-multiline"><dt>Complaint</dt><dd>{note.complaint}</dd><dt>Findings</dt><dd>{note.findings}</dd>
-    <dt>Diagnosis</dt><dd>{note.diagnosis}{note.icd10Code && ' (' + note.icd10Code + ')'}</dd></dl>
+  return <dl className="sprint-multiline"><dt>{t("Complaint")}</dt><dd>{note.complaint}</dd><dt>{t("Findings")}</dt><dd>{note.findings}</dd>
+    <dt>{t("Diagnosis")}</dt><dd>{note.diagnosis}{note.icd10Code && ' (' + note.icd10Code + ')'}</dd></dl>
 }

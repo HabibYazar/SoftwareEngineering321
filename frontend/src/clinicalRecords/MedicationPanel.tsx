@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useCallback, useState, type FormEvent } from 'react'
 import { hospitalDate } from '../appointments/model'
 import { DateField } from '../components/DateField'
@@ -16,26 +17,26 @@ export function MedicationPanel({ service, patientId, demo, onDraft }: {
   const load = useCallback((signal: AbortSignal) => service.medications(patientId, signal), [service, patientId])
   const list = useResource(load)
   const [editing, setEditing] = useState<Medication | null | undefined>()
-  return <Card className="sprint-stack medication-panel"><div className="admin-heading-row"><h2 id="medications-heading">Medications</h2>
+  return <Card className="sprint-stack medication-panel"><div className="admin-heading-row"><h2 id="medications-heading">{t("Medications")}</h2>
     <Button variant="secondary" disabled={list.state.status !== 'success' || editing !== undefined}
-      onClick={() => setEditing(null)}>Add medication</Button></div>
+      onClick={() => setEditing(null)}>{t("Add medication")}</Button></div>
     <Resource resource={list} loading="Loading medications…">{rows => rows.length ? <>
       {(['CURRENT', 'PAST'] as const).map(status => {
         const group = rows.filter(item => item.status === status)
         const title = status === 'CURRENT' ? 'Current medications' : 'Past medications'
-        return <div key={status}><h3 id={'medications-' + status}>{title}</h3>
+        return <div key={status}><h3 id={'medications-' + status}>{t(title)}</h3>
           {group.length ? <ul className="clinical-card-list" aria-labelledby={'medications-' + status}>
             {group.map(item => <li key={item.id}><div><strong>{item.name}</strong>{item.dosage && <p>{item.dosage}</p>}
-              <p className="muted"><time dateTime={item.startDate}>{formatDateOnly(item.startDate)}</time> to {' '}
+              <p className="muted"><time dateTime={item.startDate}>{formatDateOnly(item.startDate)}</time> {t("to")} {' '}
                 {item.endDate ? <time dateTime={item.endDate}>{formatDateOnly(item.endDate)}</time> : 'ongoing'}</p>
               {item.notes && <p className="sprint-multiline">{item.notes}</p>}</div>
-              <Button variant="secondary" disabled={editing !== undefined} aria-label={'Edit ' + item.name}
-                onClick={() => setEditing(item)}>Edit</Button></li>)}
+              <Button variant="secondary" disabled={editing !== undefined} aria-label={t('Edit ' + item.name)}
+                onClick={() => setEditing(item)}>{t("Edit")}</Button></li>)}
           </ul>
-            : <p className="muted">No {status.toLowerCase()} medications recorded.</p>}
+            : <p className="muted">{t("No")} {status.toLowerCase()} {t("medications recorded.")}</p>}
         </div>
       })}
-    </> : <p role="status">No medications recorded.</p>}</Resource>
+    </> : <p role="status">{t("No medications recorded.")}</p>}</Resource>
     {editing !== undefined && <MedicationForm key={editing?.id ?? 'new'} initial={editing} demo={demo} onDraft={onDraft} save={(input, signal) =>
       service.saveMedication(patientId, input, editing ?? undefined, signal)} close={() => setEditing(undefined)}
       saved={() => { setEditing(undefined); list.retry() }}
@@ -70,23 +71,23 @@ function MedicationForm({ initial, save, close, saved, reload, demo, onDraft }: 
   }
 
   return <form className="admin-filters" onSubmit={submit} noValidate>
-    <TextField label="Medication name" required maxLength={200} value={draft.name} disabled={action.busy}
+    <TextField label={t("Medication name")} required maxLength={200} value={draft.name} disabled={action.busy}
       error={fields.name || action.fieldError('name')} onChange={event => change('name', event.target.value)} />
-    <TextField label="Dosage" maxLength={200} value={draft.dosage ?? ''} disabled={action.busy}
+    <TextField label={t("Dosage")} maxLength={200} value={draft.dosage ?? ''} disabled={action.busy}
       error={fields.dosage || action.fieldError('dosage')} onChange={event => change('dosage', event.target.value)} />
-    <DateField label="Start date" required min={earliestClinicalDate} max={today} today={today} value={draft.startDate} disabled={action.busy}
+    <DateField label={t("Start date")} required min={earliestClinicalDate} max={today} today={today} value={draft.startDate} disabled={action.busy}
       error={fields.startDate || action.fieldError('startDate')} onValueChange={value => change('startDate', value)} />
-    <DateField name="endDate" label="End date" min={isDateOnly(draft.startDate) ? draft.startDate : undefined} max={medicationEndLimit(today)}
+    <DateField name="endDate" label={t("End date")} min={isDateOnly(draft.startDate) ? draft.startDate : undefined} max={medicationEndLimit(today)}
       today={today} value={draft.endDate ?? ''} disabled={action.busy}
       error={fields.endDate || action.fieldError('endDate')} onValueChange={value => change('endDate', value)} />
-    <TextArea label="Medication notes" maxLength={1000} value={draft.notes ?? ''} disabled={action.busy}
+    <TextArea label={t("Medication notes")} maxLength={1000} value={draft.notes ?? ''} disabled={action.busy}
       error={fields.notes || action.fieldError('notes')} onChange={event => change('notes', event.target.value)} />
-    <div className="admin-actions"><Button type="submit" disabled={action.busy} loading={action.busy}>Save medication</Button>
-      <Button variant="secondary" disabled={action.busy} onClick={close}>Discard medication edits</Button>
+    <div className="admin-actions"><Button type="submit" disabled={action.busy} loading={action.busy}>{t("Save medication")}</Button>
+      <Button variant="secondary" disabled={action.busy} onClick={close}>{t("Discard medication edits")}</Button>
       {action.error?.code === 'CONCURRENT_UPDATE' && <Button variant="secondary" onClick={() => {
         confirm({ title: 'Reload medications?', description: 'Your unsaved medication edits will be discarded.',
           action: 'Reload medications', danger: true }, reload)
-      }}>Reload medications</Button>}
+      }}>{t("Reload medications")}</Button>}
     </div>
   </form>
 }

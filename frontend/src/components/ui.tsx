@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 
 const icons = {
@@ -40,7 +41,7 @@ export function Button({ className = '', variant = 'primary', type = 'button', l
 export function CloseButton({ label, onClick, lang }: {
   label: string; onClick: () => void; lang?: string
 }) {
-  return <Button variant="tertiary" className="close-button" aria-label={label} lang={lang} onClick={onClick}>
+  return <Button variant="tertiary" className="close-button" aria-label={t(label)} lang={lang} onClick={onClick}>
     <Icon name="close" />
   </Button>
 }
@@ -52,20 +53,20 @@ export function TextField({ label, hint, error, id, className = '', ...props }:
   const fieldId = id ?? generatedId
   const describedBy = [props['aria-describedby'], hint ? `${fieldId}-hint` : '', error ? `${fieldId}-error` : ''].filter(Boolean).join(' ')
   return <div className="field">
-    <label htmlFor={fieldId}>{label}</label>
+    <label htmlFor={fieldId}>{t(label)}</label>
     <input {...props} id={fieldId} className={`text-field ${className}`}
       aria-invalid={error ? true : undefined} aria-describedby={describedBy || undefined} />
-    {hint && <span id={`${fieldId}-hint`} className="field-hint">{hint}</span>}
-    {error && <span id={`${fieldId}-error`} className="field-error">{error}</span>}
+    {hint && <span id={`${fieldId}-hint`} className="field-hint">{t(hint)}</span>}
+    {error && <span id={`${fieldId}-error`} className="field-error">{t(error)}</span>}
   </div>
 }
 
 // Kart ortak yüzeyi sağlar ve çağıran bileşen kendi içeriğini yerleştirir.
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`card ${className}`}>{children}</div>
+  return <div className={`card ${className}`}>{t(children)}</div>
 }
 
 // Hatalar hemen duyurulur. Bilgi ve uyarı mesajları konuşmayı kesmeden okunur.
 export function Alert({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'error' | 'warning' }) {
-  return <div className={`alert alert--${tone}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</div>
+  return <div className={`alert alert--${tone}`} role={tone === 'error' ? 'alert' : 'status'}>{t(children)}</div>
 }

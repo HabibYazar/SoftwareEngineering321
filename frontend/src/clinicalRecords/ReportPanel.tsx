@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { hospitalDate } from '../appointments/model'
 import { DateField } from '../components/DateField'
@@ -63,47 +64,47 @@ export function ReportPanel({ service, patientId, demo, demoPdf, onDraft }: {
     })
   }
 
-  return <Card className="sprint-stack"><h2 id="reports-heading">Medical reports</h2>
+  return <Card className="sprint-stack"><h2 id="reports-heading">{t("Medical reports")}</h2>
     <Resource resource={reports} loading="Loading medical reports…">{rows => rows.length
       ? <ul className="clinical-card-list" aria-labelledby="reports-heading">
-        {rows.map(row => <li key={row.id}><div><strong>{row.title}</strong> <span className="status-chip">{labels[row.type]}</span>
+        {rows.map(row => <li key={row.id}><div><strong>{row.title}</strong> <span className="status-chip">{t(labels[row.type])}</span>
           <p className="muted"><time dateTime={row.reportDate}>{formatDateOnly(row.reportDate)}</time> · {row.authorName}</p>
           {row.attachment && <p>{row.attachment.fileName}</p>}</div>
-          <Button variant="secondary" aria-label={'View ' + row.title} onClick={() => { setSelected(row.id); download.clear() }}>View report</Button>
+          <Button variant="secondary" aria-label={t('View ' + row.title)} onClick={() => { setSelected(row.id); download.clear() }}>{t("View report")}</Button>
         </li>)}
-      </ul> : <p role="status">No reports recorded.</p>}</Resource>
+      </ul> : <p role="status">{t("No reports recorded.")}</p>}</Resource>
     <Resource resource={detail} loading="Loading report details…">{report => <div className="sprint-stack">
       <h3>{report.title}</h3>
       {report.content && <p className="sprint-multiline">{report.content}</p>}
       <div className="admin-actions">{report.attachment && <Button variant="secondary" disabled={download.busy}
-        onClick={() => downloadPdf(report)}>Download PDF</Button>}
-      <Button variant="tertiary" onClick={() => { setSelected(null); download.clear() }}>Close report</Button></div>
+        onClick={() => downloadPdf(report)}>{t("Download PDF")}</Button>}
+      <Button variant="tertiary" onClick={() => { setSelected(null); download.clear() }}>{t("Close report")}</Button></div>
     </div>}</Resource>
-    <h3>Create a report</h3>
+    <h3>{t("Create a report")}</h3>
     <form className="sprint-stack" onSubmit={submit} noValidate>
       <div className="admin-filters">
-        <SelectField label="Report type" value={draft.type} disabled={action.busy} error={fields.type || action.fieldError('type')}
+        <SelectField label={t("Report type")} value={draft.type} disabled={action.busy} error={fields.type || action.fieldError('type')}
           onChange={event => change('type', event.target.value as ReportInput['type'])}>
-          {reportTypes.map(type => <option key={type} value={type}>{labels[type]}</option>)}
+          {reportTypes.map(type => <option key={type} value={type}>{t(labels[type])}</option>)}
         </SelectField>
-        <TextField label="Report title" required maxLength={200} value={draft.title} disabled={action.busy}
+        <TextField label={t("Report title")} required maxLength={200} value={draft.title} disabled={action.busy}
           error={fields.title || action.fieldError('title')} onChange={event => change('title', event.target.value)} />
-        <DateField label="Report date" min={earliestClinicalDate} max={today} today={today} required value={draft.reportDate} disabled={action.busy}
+        <DateField label={t("Report date")} min={earliestClinicalDate} max={today} today={today} required value={draft.reportDate} disabled={action.busy}
           error={fields.reportDate || action.fieldError('reportDate')} onValueChange={value => change('reportDate', value)} />
       </div>
-      <TextArea label="Report text" rows={4} maxLength={10000} value={draft.content} disabled={action.busy}
-        hint="Enter report text or attach a PDF." error={fields.content || action.fieldError('content')}
+      <TextArea label={t("Report text")} rows={4} maxLength={10000} value={draft.content} disabled={action.busy}
+        hint={t("Enter report text or attach a PDF.")} error={fields.content || action.fieldError('content')}
         onChange={event => change('content', event.target.value)} />
-      {!demo && <TextField id="report-pdf" label="PDF attachment" type="file" accept=".pdf,application/pdf" disabled={action.busy}
-        hint="Up to 5 MiB." error={fields.file || action.fieldError('file')} onChange={event => {
+      {!demo && <TextField id="report-pdf" label={t("PDF attachment")} type="file" accept=".pdf,application/pdf" disabled={action.busy}
+        hint={t("Up to 5 MiB.")} error={fields.file || action.fieldError('file')} onChange={event => {
           fileInput.current = event.currentTarget
           setFile(event.currentTarget.files?.[0]); setFields({}); action.clear()
         }} />}
       <div className="admin-actions">
-        {demoPdf && <Button variant="secondary" disabled={action.busy} onClick={() => { setFile(demoPdf()); setFields({}); action.clear() }}>Select synthetic PDF</Button>}
-        {file && <><span role="status">Selected {file.name}</span>
-          <Button variant="tertiary" disabled={action.busy} onClick={clearFile}>Remove attachment</Button></>}
-        <Button type="submit" disabled={action.busy} loading={action.busy}>Save report</Button>
+        {demoPdf && <Button variant="secondary" disabled={action.busy} onClick={() => { setFile(demoPdf()); setFields({}); action.clear() }}>{t("Select synthetic PDF")}</Button>}
+        {file && <><span role="status">{t("Selected")} {file.name}</span>
+          <Button variant="tertiary" disabled={action.busy} onClick={clearFile}>{t("Remove attachment")}</Button></>}
+        <Button type="submit" disabled={action.busy} loading={action.busy}>{t("Save report")}</Button>
       </div>
     </form>
   </Card>

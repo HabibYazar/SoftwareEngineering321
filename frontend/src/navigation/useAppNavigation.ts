@@ -5,7 +5,7 @@ import { createAppHistory, type NavigationSnapshot } from './history'
 
 // Hash adresleri korunur. History API'ye yalnızca dahili rota ve konum işareti yazılır.
 export function useAppNavigation(role: Role | null, confirmBrowserLeave: () => boolean,
-  requestLeave: (continueNavigation: () => void) => void, cancelConfirmation?: () => void) {
+  requestLeave: (continueNavigation: () => void) => void, cancelConfirmation?: () => void, directoryAccess = false) {
   const browserGuard = useRef(confirmBrowserLeave)
   useLayoutEffect(() => { browserGuard.current = confirmBrowserLeave }, [confirmBrowserLeave])
   const [history] = useState(() => createAppHistory({
@@ -15,26 +15,26 @@ export function useAppNavigation(role: Role | null, confirmBrowserLeave: () => b
     go: delta => window.history.go(delta),
   }, () => browserGuard.current()))
   const [position, setPosition] = useState<NavigationSnapshot>(() => ({
-    path: resolvePath(window.location.hash.slice(1), role),
+    path: resolvePath(window.location.hash.slice(1), role, directoryAccess),
     canGoBack: false,
     canGoForward: false,
   }))
 
   useLayoutEffect(() => {
     // Yetki değişimi ve geçmiş dönüşü, sayfa çizilmeden önce rotayı tekrar doğrular.
-    const sync = () => setPosition(history.sync(role))
+    const sync = () => setPosition(history.sync(role, directoryAccess))
     sync()
     const events = ['popstate', 'hashchange', 'pageshow'] as const
     const syncBrowser = () => { cancelConfirmation?.(); sync() }
     events.forEach(event => window.addEventListener(event, syncBrowser))
     return () => events.forEach(event => window.removeEventListener(event, syncBrowser))
-  }, [history, role, cancelConfirmation])
+  }, [history, role, cancelConfirmation, directoryAccess])
 
   return {
     ...position,
-    path: resolvePath(position.path, role),
+    path: resolvePath(position.path, role, directoryAccess),
     navigate: (path: string) => {
-      if (path !== position.path && resolvePath(path, role) === path) {
+      if (path !== position.path && resolvePath(path, role, directoryAccess) === path) {
         requestLeave(() => setPosition(history.navigate(path, true)))
       }
     },

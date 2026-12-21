@@ -11,6 +11,7 @@ type SignedInSession = LoginResponse & { username?: string }
 
 interface SessionSnapshot {
   session: SignedInSession | null
+  directoryAccess?: boolean
   notice: string
 }
 
@@ -67,6 +68,11 @@ export function createAuthSession(storage: SessionStorageAccess | null = null, s
 
   return {
     synthetic,
+    setDirectoryAccess(expected: SignedInSession, allowed: boolean) {
+      if (snapshot.session !== expected || snapshot.directoryAccess === allowed) return
+      snapshot = { ...snapshot, directoryAccess: allowed }
+      listeners.forEach(listener => listener())
+    },
     getSnapshot: () => snapshot,
     getAccessToken: () => snapshot.session?.accessToken ?? null,
     subscribe(listener: () => void) {

@@ -1,3 +1,4 @@
+import { t, dateLocale } from '../i18n'
 import { useCallback, useLayoutEffect, useState, type FormEvent } from 'react'
 import type { ScheduleItem } from '../appointments/model'
 import { useResource } from '../components/useResource'
@@ -20,7 +21,7 @@ export function ClinicalNoteEditor(props: Props & { encounterId: string }) {
   const load = useCallback((signal: AbortSignal) => service.note(encounterId, row.patientId, signal), [service, row.patientId, encounterId])
   // Muayene tamamlandığında son kaydedilen notu salt okunur olarak yeniden alırız.
   const note = useResource(load, row.status === 'COMPLETED' ? 1 : 0)
-  return <Card><h2>Examination note and diagnosis</h2>
+  return <Card><h2>{t("Examination note and diagnosis")}</h2>
     <Resource resource={note} loading="Loading the examination note…">{initial =>
       <NoteForm key={row.status} {...props} initial={initial} />}</Resource>
   </Card>
@@ -78,31 +79,31 @@ export function NoteForm({ row, encounterId, service, onDirtyChange, onSavingCha
     })
   }
 
-  if (readOnly && !updated && !changed && !action.error) return <p role="status">No note was recorded for this examination.</p>
+  if (readOnly && !updated && !changed && !action.error) return <p role="status">{t("No note was recorded for this examination.")}</p>
   return <form className="sprint-stack" onSubmit={submit} noValidate>
-    {readOnly && <Alert>This examination note is read-only.</Alert>}
-    {readOnly && changed && <Alert>Your unsaved edits are still shown. Discard edits to return to the last saved note.</Alert>}
-    <TextArea label="Complaint" rows={3} maxLength={2000} required value={draft.complaint} readOnly={readOnly} disabled={disabled}
+    {readOnly && <Alert>{t("This examination note is read-only.")}</Alert>}
+    {readOnly && changed && <Alert>{t("Your unsaved edits are still shown. Discard edits to return to the last saved note.")}</Alert>}
+    <TextArea label={t("Complaint")} rows={3} maxLength={2000} required value={draft.complaint} readOnly={readOnly} disabled={disabled}
       error={fields.complaint || action.fieldError('complaint')} onChange={event => setField('complaint', event.target.value)} />
-    <TextArea label="Findings" rows={4} maxLength={4000} required value={draft.findings} readOnly={readOnly} disabled={disabled}
+    <TextArea label={t("Findings")} rows={4} maxLength={4000} required value={draft.findings} readOnly={readOnly} disabled={disabled}
       error={fields.findings || action.fieldError('findings')} onChange={event => setField('findings', event.target.value)} />
     {!readOnly ? <>
       <Resource resource={codes} loading="Loading ICD-10 codes…">{list =>
-        <SelectField label="ICD-10 code" value={draft.icd10Code} disabled={disabled}
+        <SelectField label={t("ICD-10 code")} value={draft.icd10Code} disabled={disabled}
           error={fields.icd10Code || action.fieldError('icd10Code')} onChange={event => setField('icd10Code', event.target.value)}>
-          <option value="">No code selected</option>
-          {draft.icd10Code && !list.some(item => item.code === draft.icd10Code) && <option value={draft.icd10Code}>{draft.icd10Code} (unavailable)</option>}
+          <option value="">{t("No code selected")}</option>
+          {draft.icd10Code && !list.some(item => item.code === draft.icd10Code) && <option value={draft.icd10Code}>{draft.icd10Code} {t("(unavailable)")}</option>}
           {list.map(item => <option key={item.code} value={item.code}>{item.code} · {item.title}</option>)}
         </SelectField>}</Resource>
       {codes.state.status === 'error' && draft.icd10Code && <Button variant="secondary" disabled={disabled}
-        onClick={() => setField('icd10Code', '')}>Clear ICD-10 selection</Button>}
-    </> : draft.icd10Code && <p>ICD-10 code {draft.icd10Code}</p>}
-    <TextArea label="Diagnosis" rows={3} maxLength={1000} value={draft.diagnosis} readOnly={readOnly} disabled={disabled}
-      hint={readOnly ? undefined : 'Enter a diagnosis or select an ICD-10 code.'}
+        onClick={() => setField('icd10Code', '')}>{t("Clear ICD-10 selection")}</Button>}
+    </> : draft.icd10Code && <p>{t("ICD-10 code")} {draft.icd10Code}</p>}
+    <TextArea label={t("Diagnosis")} rows={3} maxLength={1000} value={draft.diagnosis} readOnly={readOnly} disabled={disabled}
+      hint={t(readOnly ? undefined : 'Enter a diagnosis or select an ICD-10 code.')}
       error={fields.diagnosis || action.fieldError('diagnosis')} onChange={event => setField('diagnosis', event.target.value)} />
-    {updated && <p className="muted">Last saved <time dateTime={updated}>{new Date(updated).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' })}</time> (hospital time)</p>}
+    {updated && <p className="muted">{t("Last saved")} <time dateTime={updated}>{t(new Date(updated).toLocaleString(dateLocale(), { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' }))}</time> {t("· Türkiye Time (UTC+03:00)")}</p>}
     {(!readOnly || changed) && <div className="admin-actions">
-      {!readOnly && <Button type="submit" disabled={disabled || !changed} loading={action.busy}>Save examination note</Button>}
-      <Button variant="secondary" disabled={disabled || !changed} onClick={() => { setDraft(baseline); setFields({}); action.clear() }}>Discard edits</Button></div>}
+      {!readOnly && <Button type="submit" disabled={disabled || !changed} loading={action.busy}>{t("Save examination note")}</Button>}
+      <Button variant="secondary" disabled={disabled || !changed} onClick={() => { setDraft(baseline); setFields({}); action.clear() }}>{t("Discard edits")}</Button></div>}
   </form>
 }

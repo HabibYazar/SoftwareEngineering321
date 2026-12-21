@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useId, type CSSProperties } from 'react'
 
 export interface Metric { label: string; value: number }
@@ -18,12 +19,12 @@ export function MetricChart({ title, metrics, distribution = false }: {
   }) : []
 
   return <section className="metric-chart" aria-labelledby={heading}>
-    <h3 id={heading}>{title}</h3>
+    <h3 id={heading}>{t(title)}</h3>
     {distribution && segments.length > 0 && <div className="metric-donut" aria-hidden="true"
       style={{ backgroundImage: `conic-gradient(${segments.join(', ')})` }}><span>{total}</span></div>}
     <ul className="metric-bars">
       {metrics.map(({ label, value }, index) => <li key={label}>
-        <div><span>{label}</span><strong>{value}</strong></div>
+        <div><span>{t(label)}</span><strong>{value}</strong></div>
         <span className="metric-track" aria-hidden="true"><span style={{
           '--metric-size': `${value / largest * 100}%`, '--metric-color': color(index),
         } as CSSProperties} /></span>

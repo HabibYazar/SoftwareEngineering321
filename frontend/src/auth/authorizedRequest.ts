@@ -12,7 +12,10 @@ export function createAuthorizedRequest(session: AuthSession, permission: Permis
       session.expire(snapshot)
       return new Response(null, { status: 401 })
     }
-    if (!hasPermission(active.role, permission)) return new Response(null, { status: 403 })
+    const directoryRead = permission === 'viewDoctors' && snapshot.directoryAccess
+      && (init?.method ?? 'GET') === 'GET' && typeof input === 'string'
+      && /^\/api\/v1\/(staff|departments)(\?|$)/.test(input)
+    if (!directoryRead && !hasPermission(active.role, permission)) return new Response(null, { status: 403 })
     if (session.synthetic) return new Response(null, { status: 403 })
 
     const headers = new Headers(init?.headers)
@@ -25,6 +28,7 @@ export function createAuthorizedRequest(session: AuthSession, permission: Permis
     const response = await request(input, { ...init, headers })
     // Yetki reddi oturumu kapatmaz. İptal edilmiş istek de oturumu değiştiremez.
     if (response.status === 401 && !init?.signal?.aborted) session.expire(snapshot)
+    if (directoryRead && response.status === 403 && !init?.signal?.aborted) session.setDirectoryAccess(active, false)
     return response
   }
 }

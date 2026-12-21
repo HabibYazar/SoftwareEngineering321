@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
 import { hasPermission } from '../../auth/permissions'
@@ -61,10 +62,10 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
     && hasPermission(role, 'viewClinicalHistory') ? sprint.encounters ?? sprint.examinations : null
   const historyAction = historyService && sprint?.clinical && <>
     <Button variant="secondary" aria-expanded={historyOpen}
-      onClick={() => setHistoryOpen(open => !open)}>{historyOpen ? 'Hide previous examinations' : 'Show previous examinations'}</Button>
+      onClick={() => setHistoryOpen(open => !open)}>{t(historyOpen ? 'Hide previous examinations' : 'Show previous examinations')}</Button>
     {props.mode === 'view' && <Button variant="secondary" aria-expanded={clinicalOpen}
       onClick={() => { setClinicalOpened(true); setClinicalOpen(open => !open) }}>
-      {clinicalOpen ? 'Hide clinical records' : 'Show clinical records'}
+      {t(clinicalOpen ? 'Hide clinical records' : 'Show clinical records')}
     </Button>}
   </>
 
@@ -77,25 +78,25 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
 
   return <section className="intro registration patient-profile" aria-labelledby="page-title">
     <div className="page-heading">
-      <h1 id="page-title" tabIndex={-1}>{props.mode === 'edit' ? 'Edit patient profile' : 'View patient profile'}</h1>
+      <h1 id="page-title" tabIndex={-1}>{t(props.mode === 'edit' ? 'Edit patient profile' : 'View patient profile')}</h1>
     </div>
-    {patientProfileMockEnabled && <Alert tone="warning">{props.mode === 'edit' ? 'Demo profile editing is active.' : 'Demo profile viewing is active.'} Records are synthetic and temporary.</Alert>}
+    {patientProfileMockEnabled && <Alert tone="warning">{t(props.mode === 'edit' ? 'Demo profile editing is active.' : 'Demo profile viewing is active.')} {t("Records are synthetic and temporary.")}</Alert>}
     {props.mode === 'edit' && !props.service.canUpdate && <Alert tone="warning">{new PatientProfileError('unavailable').message}</Alert>}
     {record.status === 'success' && !error && <Card className="patient-identity">
       <span className="feature-icon"><Icon name="patient" /></span>
       <div><h2>{record.data.firstName} {record.data.lastName}</h2>
-        <p>T.C. Kimlik No <bdi>{record.data.nationalId}</bdi></p>
+        <p>{t("T.C. Kimlik No")} <bdi>{record.data.nationalId}</bdi></p>
       </div>
       <span className="status-chip">{record.data.conditionLevel}</span>
     </Card>}
     <Card className={props.mode === 'edit' && record.status === 'success' && !error ? 'form-surface' : undefined}>
       {error ? <div className="profile-actions">
-        <Alert tone="error">{error.message}</Alert>
+        <Alert tone="error">{t(error.message)}</Alert>
         <div className="profile-buttons">
-          {(error.code === 'network' || error.code === 'server') && <Button onClick={retry}>Try again</Button>}
-          <SearchLink>Back to search</SearchLink>
+          {(error.code === 'network' || error.code === 'server') && <Button onClick={retry}>{t("Try again")}</Button>}
+          <SearchLink>{t("Back to search")}</SearchLink>
         </div>
-      </div> : record.status === 'loading' ? <p className="resource-loading" role="status">Loading patient profile…</p>
+      </div> : record.status === 'loading' ? <p className="resource-loading" role="status">{t("Loading patient profile…")}</p>
         : record.status === 'success' && (props.mode === 'edit'
           ? <ProfileForm {...props} initial={record.data} historyAction={historyAction} />
           : <ReadOnlyPatientDetails patient={record.data} historyAction={historyAction} />)}
@@ -115,35 +116,35 @@ function PhoneText({ value }: { value: string }) {
 }
 
 function ReadOnlyField({ label, children }: { label: string; children: ReactNode }) {
-  return <div><dt>{label}</dt><dd>{children}</dd></div>
+  return <div><dt>{t(label)}</dt><dd>{children}</dd></div>
 }
 
 export function ReadOnlyPatientDetails({ patient, historyAction }: { patient: Patient; historyAction?: ReactNode }) {
   const relative = patient.relativeInformation
   return <div className="profile-actions profile-read-only">
-    <Alert>Read-only profile</Alert>
+    <Alert>{t("Read-only profile")}</Alert>
     <section aria-labelledby="profile-details-title">
-      <h2 id="profile-details-title">Patient details</h2>
+      <h2 id="profile-details-title">{t("Patient details")}</h2>
       <dl className="registration-fields">
-        <ReadOnlyField label="First name">{patient.firstName}</ReadOnlyField>
-        <ReadOnlyField label="Last name">{patient.lastName}</ReadOnlyField>
-        <ReadOnlyField label="T.C. Kimlik No">{patient.nationalId}</ReadOnlyField>
-        <ReadOnlyField label="Date of birth"><time dateTime={patient.dateOfBirth}>{formatDateOnly(patient.dateOfBirth)}</time></ReadOnlyField>
-        <ReadOnlyField label="Gender">{patient.gender}</ReadOnlyField>
-        <ReadOnlyField label="Phone number"><PhoneText value={patient.phone} /></ReadOnlyField>
-        <div className="registration-wide"><dt>Address</dt><dd>{patient.address}</dd></div>
-        <ReadOnlyField label="Condition level">{patient.conditionLevel.toLowerCase()}</ReadOnlyField>
+        <ReadOnlyField label={t("First name")}>{patient.firstName}</ReadOnlyField>
+        <ReadOnlyField label={t("Last name")}>{patient.lastName}</ReadOnlyField>
+        <ReadOnlyField label={t("T.C. Kimlik No")}>{patient.nationalId}</ReadOnlyField>
+        <ReadOnlyField label={t("Date of birth")}><time dateTime={patient.dateOfBirth}>{formatDateOnly(patient.dateOfBirth)}</time></ReadOnlyField>
+        <ReadOnlyField label={t("Gender")}>{patient.gender}</ReadOnlyField>
+        <ReadOnlyField label={t("Phone number")}><PhoneText value={patient.phone} /></ReadOnlyField>
+        <div className="registration-wide"><dt>{t("Address")}</dt><dd>{patient.address}</dd></div>
+        <ReadOnlyField label={t("Condition level")}>{patient.conditionLevel.toLowerCase()}</ReadOnlyField>
       </dl>
     </section>
     {relative && <section aria-labelledby="profile-relative-title">
-      <h2 id="profile-relative-title">Relative contact</h2>
+      <h2 id="profile-relative-title">{t("Relative contact")}</h2>
       <dl className="registration-fields">
-        <ReadOnlyField label="Relative’s full name">{relative.fullName}</ReadOnlyField>
-        <ReadOnlyField label="Relationship">{relative.relationship}</ReadOnlyField>
-        <ReadOnlyField label="Relative’s phone number"><PhoneText value={relative.phone} /></ReadOnlyField>
+        <ReadOnlyField label={t("Relative’s full name")}>{relative.fullName}</ReadOnlyField>
+        <ReadOnlyField label={t("Relationship")}>{relative.relationship}</ReadOnlyField>
+        <ReadOnlyField label={t("Relative’s phone number")}><PhoneText value={relative.phone} /></ReadOnlyField>
       </dl>
     </section>}
-    <div className="profile-buttons"><SearchLink>Back to search</SearchLink>{historyAction}</div>
+    <div className="profile-buttons"><SearchLink>{t("Back to search")}</SearchLink>{historyAction}</div>
   </div>
 }
 
@@ -229,11 +230,11 @@ function ProfileForm({ initial, service, onDirtyChange, onSaved, historyAction }
     onPhoneChange: updatePhone, savedPhones: { phone: patient.phone, relativePhone: patient.relativeInformation?.phone } }
   return <>
     {feedback && <div ref={notice} tabIndex={-1} className="registration-feedback">
-      <Alert tone={feedback.tone}>{feedback.message}</Alert>
+      <Alert tone={feedback.tone}>{t(feedback.message)}</Alert>
     </div>}
     <form ref={form} className="registration-form" autoComplete="off" noValidate onSubmit={submit} aria-busy={saving}>
       <PatientDetailFields {...fields} identity={<dl className="profile-identity">
-        <dt>T.C. Kimlik No (read only)</dt>
+        <dt>{t("T.C. Kimlik No (read only)")}</dt>
         <dd>{patient.nationalId}</dd>
       </dl>} />
       {/* Mevcut yakın yalnızca açıkça kaldırma seçilirse güncellemeden çıkarılır. */}
@@ -243,15 +244,15 @@ function ProfileForm({ initial, service, onDirtyChange, onSaved, historyAction }
             setIncludeRelative(hasRelative ? !event.target.checked : event.target.checked)
             setFeedback(null)
           }} />
-        {hasRelative ? 'Remove relative contact' : 'Add relative contact (optional)'}
+        {t(hasRelative ? 'Remove relative contact' : 'Add relative contact (optional)')}
       </label>}
-      {!advanced && hasRelative && !includeRelative && <p className="muted">Saving will remove this relative contact.</p>}
+      {!advanced && hasRelative && !includeRelative && <p className="muted">{t("Saving will remove this relative contact.")}</p>}
       {(advanced || includeRelative) && <PatientRelativeFields {...fields} advanced={advanced} />}
       <div className="registration-actions profile-buttons">
-        <Button type="submit" disabled={disabled || !changed} loading={saving}>{saving ? 'Saving…' : 'Save changes'}</Button>
-        <SearchLink>{feedback?.tone === 'info' || !service.canUpdate ? 'Back to search' : 'Cancel'}</SearchLink>
+        <Button type="submit" disabled={disabled || !changed} loading={saving}>{t(saving ? 'Saving…' : 'Save changes')}</Button>
+        <SearchLink>{t(feedback?.tone === 'info' || !service.canUpdate ? 'Back to search' : 'Cancel')}</SearchLink>
         {historyAction}
-        <span className="sr-only" role="status">{saving ? 'Saving patient profile.' : ''}</span>
+        <span className="sr-only" role="status">{t(saving ? 'Saving patient profile.' : '')}</span>
       </div>
     </form>
   </>

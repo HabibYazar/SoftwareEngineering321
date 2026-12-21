@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { Button, Icon } from './ui'
 
 interface NavigationControlsProps {
@@ -12,11 +13,11 @@ interface NavigationControlsProps {
 
 // Sayfa eylemleri doğal düğme kullanır. Devre dışı eylemler tıklama veya klavyeyle çalışmaz.
 export function NavigationControls({ canGoBack, canGoForward, onBack, onForward, onRefresh, refreshDisabled, refreshing }: NavigationControlsProps) {
-  return <nav className="page-navigation" aria-label="Page navigation">
-    <Button variant="tertiary" disabled={!canGoBack} onClick={onBack}><Icon name="back" /> Back</Button>
-    <Button variant="tertiary" disabled={!canGoForward} onClick={onForward}><Icon name="arrow" /> Forward</Button>
+  return <nav className="page-navigation" aria-label={t("Page navigation")}>
+    <Button variant="tertiary" disabled={!canGoBack} onClick={onBack}><Icon name="back" /> {t("Back")}</Button>
+    <Button variant="tertiary" disabled={!canGoForward} onClick={onForward}><Icon name="arrow" /> {t("Forward")}</Button>
     <Button variant="tertiary" disabled={!onRefresh || refreshDisabled || refreshing} loading={refreshing} onClick={onRefresh}>
-      {!refreshing && <Icon name="refresh" />}{refreshing ? 'Refreshing…' : 'Refresh'}
+      {!refreshing && <Icon name="refresh" />}{t(refreshing ? 'Refreshing…' : 'Refresh')}
     </Button>
   </nav>
 }

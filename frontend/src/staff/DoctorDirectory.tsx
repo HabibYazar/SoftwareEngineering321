@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useCallback, useEffect, useState } from 'react'
 import { useReportRefresh, type RefreshReport } from '../components/refreshFeedback'
 import { MetricChart } from '../components/MetricChart'
@@ -18,15 +19,15 @@ function DepartmentSelector({ departments, selected, onSelect }: {
       variant="secondary" className="department-button" aria-pressed={selected === department}
       onClick={() => onSelect(department)}>
       <Icon name={department === null ? 'all' : 'department'} />
-      <span>{department ?? 'All Departments'}</span>
+      <span>{t(department ?? 'All Departments')}</span>
     </Button>)}
   </div>
 }
 
 function DirectoryFailure({ message, retry }: { message: string; retry?: () => void }) {
   return <div className="result-state">
-    <Alert tone="error">{message}</Alert>
-    {retry && <Button variant="secondary" onClick={retry}>Try again</Button>}
+    <Alert tone="error">{t(message)}</Alert>
+    {retry && <Button variant="secondary" onClick={retry}>{t("Try again")}</Button>}
   </div>
 }
 
@@ -83,47 +84,50 @@ export function DoctorDirectory({ directory, refreshVersion, reportRefresh }: {
   const departmentError = departmentState.status === 'error' ? departmentState.error : null
   const canRetryDoctors = !(doctorError instanceof StaffError && ['access', 'unavailable'].includes(doctorError.code))
   const canRetryDepartments = !(departmentError instanceof DepartmentError && ['access', 'unavailable'].includes(departmentError.code))
-  const overview = modes.staff === 'http' && selected === null && !query.trim() && results.lastSuccess
+  const overview = selected === null && !query.trim() && results.lastSuccess
   const doctorCounts = new Map(names.map(name => [name, 0]))
   if (overview) for (const clinician of overview.data) doctorCounts.set(clinician.department, (doctorCounts.get(clinician.department) ?? 0) + 1)
 
   return <section className="intro directory" aria-labelledby="page-title">
     <div className="page-heading">
-      <h1 id="page-title" tabIndex={-1}>Find a doctor</h1>
-      <p className="muted">Browse doctors by department or search by name.</p>
+      <h1 id="page-title" tabIndex={-1}>{t("Find a doctor")}</h1>
+      <p className="muted">{t("Browse doctors by department or search by name.")}</p>
     </div>
-    {modes.staff === 'mock' && <Alert tone="warning">Demo directory. All doctor names are synthetic.</Alert>}
+    {modes.staff === 'mock' && <Alert tone="warning">{t("Demo directory. All doctor names are synthetic.")}</Alert>}
     {modes.preview && <Alert tone="warning">
-      Development HTTP preview. Endpoint availability depends on the local backend.
+      {t("Development HTTP preview. Endpoint availability depends on the local backend.")}
       {modes.departments === 'pr251' && ' The temporary PR #251 response adapter is enabled.'}
     </Alert>}
     <Card className="directory-filter">
       <section aria-labelledby="department-heading">
-        <h2 id="department-heading">Departments</h2>
-        {departmentState.status === 'loading' && <p className="muted resource-loading" role="status">Loading departments…</p>}
+        <h2 id="department-heading">{t("Departments")}</h2>
+        {departmentState.status === 'loading' && <p className="muted resource-loading" role="status">{t("Loading departments…")}</p>}
         {departmentState.status === 'error' && <DirectoryFailure
-          message={departmentError instanceof DepartmentError ? departmentError.message : 'Unable to load departments.'}
+          message={t(departmentError instanceof DepartmentError ? departmentError.message : 'Unable to load departments.')}
           retry={canRetryDepartments ? departmentRequest.retry : undefined} />}
-        {canonical && canonical.length === 0 && <p className="muted" role="status">No departments are available.</p>}
-        {departmentState.status === 'error' && names.length > 0 && <p className="muted">Showing departments from doctor results.</p>}
+        {canonical && canonical.length === 0 && <p className="muted" role="status">{t("No departments are available.")}</p>}
+        {departmentState.status === 'error' && names.length > 0 && <p className="muted">{t("Showing departments from doctor results.")}</p>}
         <DepartmentSelector departments={names} selected={selected} onSelect={setSelection} />
       </section>
     </Card>
     <section className="directory-results" aria-labelledby="results-heading">
       <div className="results-heading">
-        <h2 id="results-heading" tabIndex={-1}>{selected ?? 'All doctors'}</h2>
-        <TextField label="Search by name" type="search" value={query}
+        <h2 id="results-heading" tabIndex={-1}>{t(selected ?? (query.trim() ? 'Search results' : 'All departments'))}</h2>
+        <TextField label={t("Search by name")} type="search" value={query}
           onChange={event => setQuery(event.target.value)} />
       </div>
-      {results.state.status === 'loading' && <p className="result-state muted resource-loading" role="status">Loading doctors…</p>}
+      {results.state.status === 'loading' && <p className="result-state muted resource-loading" role="status">{t("Loading doctors…")}</p>}
       {results.state.status === 'error' && <DirectoryFailure
-        message={doctorError instanceof StaffError ? doctorError.message : 'Unable to load doctors.'}
+        message={t(doctorError instanceof StaffError ? doctorError.message : 'Unable to load doctors.')}
         retry={canRetryDoctors ? results.retry : undefined} />}
       {overview ? <Card className="sprint-stack">
-        <h2>Directory overview</h2>
-        <p><strong>{overview.data.length}</strong> doctors in the directory{canonical ? <> · <strong>{canonical.length}</strong> active departments</> : null}</p>
-        <MetricChart title={canonical ? 'Doctors by department' : 'Departments represented in the directory'}
-          metrics={[...doctorCounts].map(([label, value]) => ({ label, value }))} distribution />
+        <h2>{t("Directory overview")}</h2>
+        <p><strong>{overview.data.length}</strong> {t("doctors in the directory")}{canonical ? <> · <strong>{canonical.length}</strong> {t("active departments")}</> : null}</p>
+        {canonical && canonical.length > 0 && <label className="coverage">{t("Departments with doctors")}
+          <meter min={0} max={canonical.length} value={canonical.filter(item => doctorCounts.get(item.name)).length} />
+          {canonical.filter(item => doctorCounts.get(item.name)).length} / {canonical.length}</label>}
+        <MetricChart title={t(canonical ? 'Doctors by department' : 'Departments represented in the directory')}
+          metrics={[...doctorCounts].map(([label, value]) => ({ label, value }))} />
       </Card> : results.lastSuccess && <DoctorResults clinicians={results.lastSuccess.data} department={selected} query={query} />}
     </section>
   </section>

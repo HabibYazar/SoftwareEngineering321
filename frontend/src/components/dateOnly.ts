@@ -28,6 +28,8 @@ export function localDateValue(date = new Date()) {
 
 // Türkiye'de tarihler GG.AA.YYYY biçiminde gösterilir. API ve form değerleri YYYY-AA-GG olarak kalır.
 export function formatDateOnly(value: string) {
+  if (typeof document !== 'undefined' && document.documentElement.lang === 'en' && isDateOnly(value))
+    return new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',dateStyle:'medium'}).format(new Date(value+'T12:00:00Z'))
   return isDateOnly(value) ? value.slice(8, 10) + '.' + value.slice(5, 7) + '.' + value.slice(0, 4) : value
 }
 

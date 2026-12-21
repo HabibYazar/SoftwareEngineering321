@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useLayoutEffect, useRef } from 'react'
 import { workflowMessage } from '../sprintWorkflows/http'
 import { useFeedback, type Announce } from './FeedbackProvider'
@@ -34,9 +35,9 @@ export function useRefreshableResource<T>(load: ((signal: AbortSignal) => Promis
     if (outcome === null || outcome === 'pending') return
     const announce = manual.current?.announce
     manual.current = null
-    if (outcome === 'success') announce?.('success', prefix + label + ' refreshed.')
+    if (outcome === 'success') announce?.('success', prefix + t(label) + ' · ' + t('Page data refreshed.'))
     if (outcome === 'error' && state.status === 'error') {
-      announce?.('error', prefix + 'Could not refresh ' + label.toLowerCase() + '. ' + workflowMessage(state.error))
+      announce?.('error', prefix + t('Could not refresh') + ' · ' + t(label) + '. ' + t(workflowMessage(state.error)))
     }
   }, [label, outcome, prefix, state])
 
@@ -71,8 +72,8 @@ export function RefreshControl({ label, pending, refreshing, lastSuccess, onRefr
 
   return <div className="refresh-feedback">
     <Button variant="secondary" disabled={blocked} loading={refreshing}
-      onClick={onRefresh}>{refreshing ? 'Refreshing…' : label}</Button>
-    {lastSuccess && <small className="muted">Last updated <time dateTime={new Date(lastSuccess.timestamp).toISOString()}>
-      {hospitalTime.format(lastSuccess.timestamp)}</time> (hospital time)</small>}
+      onClick={onRefresh}>{t(refreshing ? 'Refreshing…' : label)}</Button>
+    {lastSuccess && <small className="muted">{t("Last updated")} <time dateTime={new Date(lastSuccess.timestamp).toISOString()}>
+      {hospitalTime.format(lastSuccess.timestamp)}</time> {t("· Türkiye Time (UTC+03:00)")}</small>}
   </div>
 }

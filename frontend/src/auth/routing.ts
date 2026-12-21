@@ -118,8 +118,8 @@ export const workflowRoutes = [
   label: string; heading: string; description: string }[]
 
 // Menü ve kartlara yalnızca geçerli oturumun açabileceği ekranlar gider.
-export function listWorkflowRoutes(role: Role | null) {
-  return workflowRoutes.filter(route => hasPermission(role, route.permission))
+export function listWorkflowRoutes(role: Role | null, directoryAccess = false) {
+  return workflowRoutes.filter(route => hasPermission(role, route.permission) || (role && directoryAccess && route.path === doctorsPath))
 }
 
 const administratorNavigation = [
@@ -129,8 +129,8 @@ const administratorNavigation = [
   { label: 'Staff and oversight', paths: [doctorsPath, staffManagementPath, workingHoursPath, physicianShiftsPath, auditLogsPath] },
 ]
 
-export function listWorkflowGroups(role: Role | null) {
-  const routes = listWorkflowRoutes(role)
+export function listWorkflowGroups(role: Role | null, directoryAccess = false) {
+  const routes = listWorkflowRoutes(role, directoryAccess)
   if (role !== 'Administrator') return routes.length ? [{ label: 'Tools', routes }] : []
   return administratorNavigation.map(({ label, paths }) => ({
     label, routes: paths.flatMap(path => routes.filter(route => route.path === path)),
@@ -142,9 +142,9 @@ export function homePath(role: Role): string {
 }
 
 // Bilinmeyen adresler ve başka bir rolün çalışma alanı varsayılan olarak kapalıdır.
-export function canAccessRoute(path: string, role: Role | null): boolean {
+export function canAccessRoute(path: string, role: Role | null, directoryAccess = false): boolean {
   if (role === null || !roles.includes(role)) return path === '/login'
-  if (path === homePath(role)) return true
+  if (path === homePath(role) || (directoryAccess && path === doctorsPath)) return true
   const profile = readPatientProfilePath(path)
   if (profile) return hasPermission(role, profile.mode === 'edit' ? 'editPatients' : 'viewPatientProfiles')
   const workflow = workflowRoutes.find(route => route.path === path)
@@ -152,7 +152,7 @@ export function canAccessRoute(path: string, role: Role | null): boolean {
 }
 
 // Doğrudan adres, gezinme geçmişi ve ekran koruması aynı izin denetimine başvurur.
-export function resolvePath(path: string, role: Role | null): string {
-  if (canAccessRoute(path, role)) return path
+export function resolvePath(path: string, role: Role | null, directoryAccess = false): string {
+  if (canAccessRoute(path, role, directoryAccess)) return path
   return role !== null && roles.includes(role) ? homePath(role) : '/login'
 }

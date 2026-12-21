@@ -16,6 +16,7 @@ import { createMockSprintServices } from '../src/sprintWorkflows/mockSprintServi
 import { sprintMode } from '../src/sprintWorkflows/mode.ts'
 
 const vite = await createServer({
+  cacheDir: 'node_modules/.vite-examination-integration',
   configFile: false, envFile: false, envPrefix: [], plugins: [react()],
   server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   optimizeDeps: { noDiscovery: true, include: [] },

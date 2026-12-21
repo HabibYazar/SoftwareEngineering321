@@ -5,7 +5,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { headerRefreshForScope } from '../src/components/refresh.ts'
 
-const vite = await createServer({ server: { middlewareMode: true, watch: null }, appType: 'custom' })
+const vite = await createServer({
+  cacheDir: 'node_modules/.vite-refresh-controls',
+  optimizeDeps: { noDiscovery: true, include: [] },
+  server: { middlewareMode: true, watch: null }, appType: 'custom',
+})
 after(() => vite.close())
 const { NavigationControls } = await vite.ssrLoadModule('/src/components/NavigationControls.tsx')
 const { RefreshControl } = await vite.ssrLoadModule('/src/components/refreshFeedback.tsx')

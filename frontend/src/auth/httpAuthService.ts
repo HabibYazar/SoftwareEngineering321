@@ -19,7 +19,10 @@ export async function verifyRestoredHttpSession(session: AuthSession, request: t
       ? response.headers.get('Content-Type')?.split(';', 1)[0].trim() === 'application/json'
       : response.status === 403 && (await readApiProblem(response, signal))?.code === 'ACCESS_DENIED'
     void response.body?.cancel().catch(() => {})
-    if (valid && !signal.aborted && !hasSessionExpired(active)) return
+    if (valid && !signal.aborted && !hasSessionExpired(active)) {
+      session.setDirectoryAccess(active, response.status === 200)
+      return
+    }
   } catch { /* Do not expose protected pages if verification is unavailable. */ }
   session.expire(snapshot)
 }

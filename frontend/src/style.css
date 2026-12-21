@@ -541,3 +541,73 @@ footer { margin-top: var(--space-8); color: var(--muted); font-size: 0.875rem; }
   border-color: var(--accent); background: var(--accent-soft); color: var(--accent);
 }
 .sidebar-nav-group { display: grid; min-inline-size: 0; gap: inherit; }
+
+/* Compact workspace and drill-downs */
+.workspace-content { --card-padding: clamp(.85rem, 1.4vw, 1.25rem); }
+.workspace-content h1 { font-size: clamp(1.5rem, 2.1vw, 2rem); line-height: 1.2; letter-spacing: -.025em; }
+.workspace-content .page-heading p { margin-block: .35rem 0; }
+.workspace .workspace-hero { min-height: 0; padding: 1.1rem 1.4rem; }
+.workspace .hero-mark { width: 3.5rem; height: 3.5rem; }
+.workspace .workspace-link { min-height: 0; gap: .4rem; padding: 1rem; }
+.workspace .workspace-link .feature-icon { width: 2.25rem; height: 2.25rem; }
+.workspace-dialog { width: min(36rem, 94vw); max-height: 85dvh; border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); background: var(--surface); padding: 1.25rem; overflow-wrap: anywhere; }
+.workspace-dialog::backdrop { background: rgb(6 20 41 / .6); }
+.workspace-dialog dl div { display: grid; grid-template-columns: 35% 1fr; padding-block: .7rem; border-bottom: 1px solid var(--border); }
+.workspace-dialog dt { color: var(--muted); }
+.workspace-dialog dd { margin: 0; }
+.overview-summary, .coverage { display: flex; align-items: center; gap: .85rem; flex-wrap: wrap; }
+.mini-metrics { display: grid; flex: 1 1 25rem; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+.mini-metrics meter, .coverage meter { width: 100%; display: block; flex: 1 1 6rem; }
+.coverage { background: var(--accent-soft); padding: .7rem; border-radius: var(--control-radius); }
+.directory .metric-bars { grid-template-columns: repeat(auto-fit,minmax(min(14rem,100%),1fr)); gap: .8rem 1.3rem; }
+.directory .metric-chart { padding: 0; }
+.directory .sprint-stack { gap: .75rem; }
+.directory .sprint-stack > :is(h2,p) { margin: 0; }
+.directory .department-grid { gap: .3rem; }
+.directory .department-button { min-height: 2.35rem; padding-block: .35rem; }
+.directory .results-heading { padding: .7rem; }
+@media (min-width: 68rem) {
+  .directory .department-grid { max-height: 45vh; overflow-y: auto; padding: .25rem; }
+  .directory .metric-bars { max-height: 29vh; overflow-y: auto; padding-inline-end: .5rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .metric-track span { transform-origin: left; animation: show-metric .35s ease-out; }
+}
+@keyframes show-metric { from { transform: scaleX(0); } }
+.patient-result-heading h3, .clinical-patient-heading h2, .patient-banner, .patient-identity h2 { font-size: 1.4rem; overflow-wrap: anywhere; }
+.clinical-patient-heading, .patient-banner, .admin-edit-card { border-inline-start: .3rem solid var(--accent); background: linear-gradient(115deg,var(--accent-soft),var(--surface)); padding: 1rem; }
+.physician-timeline .daily-timeline li { border-inline-start: .22rem solid var(--accent); background: var(--inset); }
+.physician-timeline .daily-timeline .physician-schedule-cancelled { border-color: var(--muted); }
+.daily-timeline time { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
+.doctor-roster, .inventory-beds, .admin-page .staff-card-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(18rem,100%),1fr)); gap: .75rem; align-items: start; }
+.doctor-roster { max-height: 42vh; overflow-y: auto; padding: .6rem; }
+.doctor-roster .button { justify-content: start; text-align: start; }
+.staff-identity-card summary, .hours-day summary { cursor: pointer; }
+.staff-identity-card summary::marker { color: var(--accent); }
+.staff-identity-card[open], .staff-identity-card:hover { border-color: var(--accent); }
+.role-permission-group ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(19rem,100%),1fr)); gap: .45rem; }
+.role-permission-control:has(:checked) { background: color-mix(in srgb,var(--success) 8%,var(--surface)); }
+.bed-choices { grid-column: 1 / -1; border: 0; min-width: 0; padding: .5rem; }
+.bed-choices button { margin: .25rem; border-color: var(--success); }
+.bed-choices button[aria-pressed=true] { background: var(--accent-soft); outline: 2px solid var(--accent); }
+.ward-canvas { position: relative; min-height: 9rem; padding: .5rem; background: var(--inset); }
+.ward-drawing { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+.ward-drawing line, .ward-drawing rect { vector-effect: non-scaling-stroke; stroke: var(--accent); stroke-width: 3; fill: none; }
+.ward-drawing rect { stroke-dasharray: 6 3; }
+.workspace-content:has(> .directory) { padding-block: 1.5rem; }
+.ward-plan-grid li[data-wide=true] { grid-column: span 2; }
+.ward-plan-grid [data-bed] button, .inventory-beds li[data-bed] { border-inline-start: .4rem solid var(--error); }
+.ward-plan-grid [data-bed=AVAILABLE] button, .inventory-beds li[data-bed=AVAILABLE] { border-color: var(--success); }
+.ward-plan-grid [data-bed=CLEANING] button { border-inline-start-style: dashed; }
+.ward-plan-grid [data-bed=OUT_OF_SERVICE] button { border-inline-start-style: double; }
+.ward-plan-grid [data-bed=AVAILABLE] strong::before { content: '✓ '; }
+.ward-plan-grid [data-bed=OCCUPIED] strong::before { content: '● '; }
+.ward-plan-grid [data-bed=CLEANING] strong::before { content: '↻ '; }
+.ward-plan-grid [data-bed=OUT_OF_SERVICE] strong::before { content: '× '; }
+
+.plan-dialog { width: min(94vw, 72rem); max-height: 90dvh; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 1rem; }
+.plan-dialog::backdrop { background: #07182999; }
+.plan-dialog .admin-actions { display:flex; flex-wrap:wrap; gap:.6rem; margin-block:1rem; }
+.plan-dialog input[type=range] { display:block; max-width:100%; }
+.ward-plan-item:disabled { opacity: 1; cursor: default; }

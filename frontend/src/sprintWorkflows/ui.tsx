@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { useFeedback } from '../components/FeedbackProvider'
 import { Alert, Button } from '../components/ui'
@@ -8,8 +9,8 @@ export function WorkflowPage({ title, description, demo, children }: {
   title: string; description: string; demo: boolean; children: ReactNode
 }) {
   return <section className="intro admin-page sprint-workflow" aria-labelledby="page-title">
-    <div className="page-heading"><h1 id="page-title" tabIndex={-1}>{title}</h1><p className="muted">{description}</p></div>
-    {demo && <Alert tone="warning">Demo mode. Synthetic data is held in this tab and clears on reload.</Alert>}
+    <div className="page-heading"><h1 id="page-title" tabIndex={-1}>{t(title)}</h1><p className="muted">{t(description)}</p></div>
+    {demo && <Alert tone="warning">{t("Demo mode. Synthetic data is held in this tab and clears on reload.")}</Alert>}
     {children}
   </section>
 }
@@ -18,20 +19,20 @@ export function Resource<T>({ resource, children, loading = 'Loading…', retryD
   resource: ReturnType<typeof useResource<T>>; children: (data: T) => ReactNode; loading?: string; retryDisabled?: boolean
 }) {
   const { state, retry } = resource
-  if (state.status === 'loading') return <p className="resource-loading" role="status">{loading}</p>
+  if (state.status === 'loading') return <p className="resource-loading" role="status">{t(loading)}</p>
   if (state.status === 'error') return <div className="admin-feedback">
     <Alert tone="error">{workflowMessage(state.error)}</Alert>
-    <Button variant="secondary" disabled={retryDisabled} onClick={retry}>Try again</Button>
+    <Button variant="secondary" disabled={retryDisabled} onClick={retry}>{t("Try again")}</Button>
   </div>
   return state.status === 'success' ? children(state.data) : null
 }
 
 export function SelectField({ label, error, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; error?: string }) {
   const id = useId()
-  return <div className="field"><label htmlFor={id}>{label}</label>
+  return <div className="field"><label htmlFor={id}>{t(label)}</label>
     <select {...props} className="text-field" id={id} aria-invalid={!!error || undefined}
       aria-describedby={error ? id + '-error' : undefined}>{children}</select>
-    {error && <span className="field-error" id={id + '-error'}>{error}</span>}
+    {error && <span className="field-error" id={id + '-error'}>{t(error)}</span>}
   </div>
 }
 
@@ -39,11 +40,11 @@ export function TextArea({ label, error, hint, ...props }: TextareaHTMLAttribute
   label: string; error?: string; hint?: string
 }) {
   const id = useId()
-  return <div className="field"><label htmlFor={id}>{label}</label>
+  return <div className="field"><label htmlFor={id}>{t(label)}</label>
     <textarea {...props} className="text-field" id={id} aria-invalid={!!error || undefined}
       aria-describedby={[hint && id + '-hint', error && id + '-error'].filter(Boolean).join(' ') || undefined} />
-    {hint && <span className="field-hint" id={id + '-hint'}>{hint}</span>}
-    {error && <span className="field-error" id={id + '-error'}>{error}</span>}
+    {hint && <span className="field-hint" id={id + '-hint'}>{t(hint)}</span>}
+    {error && <span className="field-error" id={id + '-error'}>{t(error)}</span>}
   </div>
 }
 

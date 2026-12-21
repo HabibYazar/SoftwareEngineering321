@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import { hasPermission } from '../../auth/permissions'
 import { patientEditPath, patientViewPath } from '../../auth/routing'
 import type { Role } from '../../auth/types'
@@ -20,15 +21,15 @@ export function PatientResultList({ patients, role }: { patients: SearchRecord[]
           <span className="doctor-icon"><Icon name="staff" /></span>
           <div>
             <h3>{patient.firstName} {patient.lastName}</h3>
-            <p className="muted">Condition level: {patient.conditionLevel.toLowerCase()}</p>
+            <p className="muted">{t("Condition level:")} {patient.conditionLevel.toLowerCase()}</p>
           </div>
         </div>
-        {patient.nationalId && <p className="muted">T.C. Kimlik No <span>{patient.nationalId}</span></p>}
+        {patient.nationalId && <p className="muted">{t("T.C. Kimlik No")} <span>{patient.nationalId}</span></p>}
         {canView && <div className="admin-actions">
           <a className="button button--tertiary" href={'#' + profilePath(patient.id)}
-            aria-label={profileLabel + ': ' + patient.firstName + ' ' + patient.lastName}>{profileLabel} <Icon name="arrow" /></a>
+            aria-label={profileLabel + ': ' + patient.firstName + ' ' + patient.lastName}>{t(profileLabel)} <Icon name="arrow" /></a>
           {canOpenClinical && <a className="button button--secondary" href={'#' + patientViewPath(patient.id)}
-            aria-label={'Clinical records: ' + patient.firstName + ' ' + patient.lastName}>Clinical records</a>}
+            aria-label={t('Clinical records: ' + patient.firstName + ' ' + patient.lastName)}>{t("Clinical records")}</a>}
         </div>}
       </Card>
     </li>)}

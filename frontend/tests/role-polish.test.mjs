@@ -14,6 +14,7 @@ import { createHttpPatientSearchService } from '../src/patients/search/httpSearc
 import { createMockSprintServices } from '../src/sprintWorkflows/mockSprintServices.ts'
 
 const viteConfig = {
+  cacheDir: 'node_modules/.vite-role-polish',
   configFile: false, envFile: false, plugins: [react()],
   server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   optimizeDeps: { noDiscovery: true, include: [] },

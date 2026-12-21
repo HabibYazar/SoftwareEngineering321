@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+import { InventoryChart } from '../analytics/Charts'
 import { useCallback, useState, type FormEvent } from 'react'
 import { wardOccupancyPath } from '../auth/routing'
 import { useFeedback } from '../components/FeedbackProvider'
@@ -13,14 +15,14 @@ type Draft = { type: 'ward'; id?: string; active?: boolean; value: string }
 type StatusDraft = { bed: InventoryBed; status: ManualBedStatus; reason: string }
 
 export function WardInventoryPage({ canManage, ...props }: Props & { canManage: boolean }) {
-  return <WorkflowPage title="Ward and bed management" description="Review ward inventory, manage beds and update bed status." demo={props.demo}>
+  return <WorkflowPage title={t("Ward and bed management")} description={t("Review ward inventory, manage beds and update bed status.")} demo={props.demo}>
     {props.service ? <WardInventory service={props.service} demo={props.demo} canManage={canManage} registerHeader={props.registerHeader} />
-      : <Card className="sprint-stack"><h2>Ward inventory</h2>
-        <Alert>Ward and bed management is unavailable. The server currently provides the occupancy census only.</Alert>
-        <p><a href={'#' + wardOccupancyPath}>View ward occupancy</a></p>
+      : <Card className="sprint-stack"><h2>{t("Ward inventory")}</h2>
+        <Alert>{t("Ward and bed management is unavailable. The server currently provides the occupancy census only.")}</Alert>
+        <p><a href={'#' + wardOccupancyPath}>{t("View ward occupancy")}</a></p>
         <div className="admin-actions">
-          {canManage && <><Button disabled>Add ward</Button><Button disabled>Add bed</Button></>}
-          <Button disabled>Change bed status</Button>
+          {canManage && <><Button disabled>{t("Add ward")}</Button><Button disabled>{t("Add bed")}</Button></>}
+          <Button disabled>{t("Change bed status")}</Button>
         </div>
       </Card>}
   </WorkflowPage>
@@ -28,6 +30,7 @@ export function WardInventoryPage({ canManage, ...props }: Props & { canManage: 
 
 function WardInventory({ service, demo, canManage, registerHeader }: Required<Pick<Props, 'service' | 'demo'>>
   & Pick<Props, 'registerHeader'> & { canManage: boolean }) {
+  const [filter, setFilter] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [status, setStatus] = useState<StatusDraft | null>(null)
   const [error, setError] = useState('')
@@ -60,7 +63,7 @@ function WardInventory({ service, demo, canManage, registerHeader }: Required<Pi
     if (value.status === 'OUT_OF_SERVICE' && !value.reason.trim()) {
       setError('Enter the reason this bed is out of service.'); return
     }
-    confirm({ title: 'Change bed status?', description: value.bed.label + ' will be marked ' + bedStatusLabels[value.status] + '.',
+    confirm({ title: 'Change bed status?', description: value.bed.label + ' → ' + t(bedStatusLabels[value.status]) + '.',
       action: 'Change status' }, () => void action.run(signal => service.setStatus(value.bed.id, value.status, value.reason, signal), () => {
       setStatus(null); inventory.retry(); return prefix + 'Bed status updated.'
     }))
@@ -72,39 +75,43 @@ function WardInventory({ service, demo, canManage, registerHeader }: Required<Pi
     setDraft(null); setError(''); setStatus({ bed, status: bed.status, reason: bed.reason ?? '' })
   }
   return <>
-    <RefreshControl label="Refresh ward inventory" pending={inventory.state.status === 'loading'} refreshing={inventory.refreshing}
+    <RefreshControl label={t("Refresh ward inventory")} pending={inventory.state.status === 'loading'} refreshing={inventory.refreshing}
       lastSuccess={inventory.lastSuccess} disabled={action.busy} onRefresh={inventory.refresh} registerHeader={registerHeader} />
     <Resource resource={inventory.display} loading="Loading ward inventory…">{wards => <>
+      <InventoryChart beds={wards.flatMap(ward=>ward.beds)}/>
       {canManage && <div className="admin-actions">
-        <Button disabled={blocked} onClick={() => startEdit({ type: 'ward', value: '' })}>Add ward</Button>
-        <Button disabled={blocked || !wards.length} onClick={() => startEdit({ type: 'bed', wardId: '', value: '' })}>Add bed</Button>
+        <Button disabled={blocked} onClick={() => startEdit({ type: 'ward', value: '' })}>{t("Add ward")}</Button>
+        <Button disabled={blocked || !wards.length} onClick={() => startEdit({ type: 'bed', wardId: '', value: '' })}>{t("Add bed")}</Button>
       </div>}
-      {draft && <Card><h2>{draft.id ? 'Edit ' : 'Add '}{draft.type}</h2>
+      {draft && <Card><h2>{t(draft.id ? 'Edit ' : 'Add ')}{draft.type}</h2>
         <form className="admin-filters" onSubmit={save} noValidate>
-          <TextField label={draft.type === 'ward' ? 'Ward name' : 'Bed label'} required
-            maxLength={draft.type === 'ward' ? 120 : 40} value={draft.value} error={error}
+          <TextField label={t(draft.type === 'ward' ? 'Ward name' : 'Bed label')} required
+            maxLength={draft.type === 'ward' ? 120 : 40} value={draft.value} error={t(error)}
             onChange={event => { setDraft({ ...draft, value: event.target.value }); setError('') }} />
-          {draft.type === 'bed' && <SelectField label="Ward" required value={draft.wardId} onChange={event =>
+          {draft.type === 'bed' && <SelectField label={t("Ward")} required value={draft.wardId} onChange={event =>
             setDraft({ ...draft, wardId: event.target.value })}>
-            <option value="">Select a ward</option>{wards.map(ward => <option key={ward.id} value={ward.id}>{ward.name}</option>)}
+            <option value="">{t("Select a ward")}</option>{wards.map(ward => <option key={ward.id} value={ward.id}>{ward.name}</option>)}
           </SelectField>}
-          <div className="admin-actions"><Button type="submit" disabled={blocked}>Save {draft.type}</Button>
-            <Button variant="secondary" disabled={action.busy} onClick={() => setDraft(null)}>Cancel</Button></div>
+          <div className="admin-actions"><Button type="submit" disabled={blocked}>{t("Save")} {draft.type}</Button>
+            <Button variant="secondary" disabled={action.busy} onClick={() => setDraft(null)}>{t("Cancel")}</Button></div>
         </form>
       </Card>}
-      {status && <Card><h2>Change status for {status.bed.label}</h2>
+      {status && <Card><h2>{t("Change status for")} {status.bed.label}</h2>
         <form className="admin-filters" noValidate onSubmit={changeStatus}>
-          <SelectField label="Bed status" value={status.status} onChange={event => {
+          <SelectField label={t("Bed status")} value={status.status} onChange={event => {
             setStatus({ ...status, status: event.target.value as ManualBedStatus }); setError('')
-          }}>{manualBedStatuses.map(item => <option key={item} value={item}>{bedStatusLabels[item]}</option>)}</SelectField>
-          {status.status === 'OUT_OF_SERVICE' && <TextField label="Reason" required maxLength={500} error={error} value={status.reason}
+          }}>{manualBedStatuses.map(item => <option key={item} value={item}>{t(bedStatusLabels[item])}</option>)}</SelectField>
+          {status.status === 'OUT_OF_SERVICE' && <TextField label={t("Reason")} required maxLength={500} error={t(error)} value={status.reason}
             onChange={event => { setStatus({ ...status, reason: event.target.value }); setError('') }} />}
-          <div className="admin-actions"><Button type="submit" disabled={blocked}>Apply bed status</Button>
-            <Button variant="secondary" disabled={action.busy} onClick={() => setStatus(null)}>Cancel</Button></div>
+          <div className="admin-actions"><Button type="submit" disabled={blocked}>{t("Apply bed status")}</Button>
+            <Button variant="secondary" disabled={action.busy} onClick={() => setStatus(null)}>{t("Cancel")}</Button></div>
         </form>
       </Card>}
-      {!wards.length && <p role="status">No wards in the inventory.</p>}
-      {wards.map(ward => <WardCard key={ward.id} ward={ward} blocked={blocked}
+      {!wards.length && <p role="status">{t("No wards in the inventory.")}</p>}
+      <label className="field">{t("Filter wards by name, bed or status")}
+        <input className="text-field" type="search" value={filter} onChange={e => setFilter(e.target.value)} /></label>
+      {wards.filter(ward => [ward.name, ...ward.beds.flatMap(bed => [bed.label, bedStatusLabels[bed.status], t(bedStatusLabels[bed.status])])]
+        .some(value => value.toLocaleLowerCase('tr').includes(filter.trim().toLocaleLowerCase('tr')))).map(ward => <WardCard key={ward.id} ward={ward} blocked={blocked}
         canManage={canManage} onEditWard={() => startEdit({ type: 'ward', id: ward.id, value: ward.name, active: ward.active })}
         onEditBed={bed => startEdit({ type: 'bed', id: bed.id, value: bed.label, wardId: ward.id, version: bed.version })}
         onStatus={startStatus} onActivate={() => {
@@ -114,7 +121,7 @@ function WardInventory({ service, demo, canManage, registerHeader }: Required<Pi
               inventory.retry(); return prefix + 'Ward status updated.'
             }))
         }} onRemoveBed={bed => {
-          confirm({ title: 'Remove bed?', description: 'Remove ' + bed.label + ' from ' + ward.name + '.', action: 'Remove bed', danger: true },
+          confirm({ title: 'Remove bed?', description: t('Remove') + ' · ' + bed.label + ' · ' + ward.name + '.', action: 'Remove bed', danger: true },
             () => void action.run(signal => service.removeBed(bed.id, signal), () => {
               inventory.retry(); return prefix + 'Bed removed.'
             }))
@@ -128,30 +135,30 @@ function WardCard({ ward, blocked, canManage, onEditWard, onEditBed, onStatus, o
   onEditBed: (bed: InventoryBed) => void; onStatus: (bed: InventoryBed) => void; onRemoveBed: (bed: InventoryBed) => void
 }) {
   return <Card className="sprint-stack"><div className="admin-heading-row"><h2>{ward.name}</h2>
-    <span className="status-chip">{ward.active ? 'Active' : 'Closed'}</span></div>
+    <span className="status-chip">{t(ward.active ? 'Active' : 'Closed')}</span></div>
     {canManage && <div className="admin-actions">
-      <Button variant="secondary" disabled={blocked} onClick={onEditWard}>Rename ward</Button>
-      <Button variant="secondary" disabled={blocked} onClick={onActivate}>{ward.active ? 'Close ward' : 'Reopen ward'}</Button>
+      <Button variant="secondary" disabled={blocked} onClick={onEditWard}>{t("Rename ward")}</Button>
+      <Button variant="secondary" disabled={blocked} onClick={onActivate}>{t(ward.active ? 'Close ward' : 'Reopen ward')}</Button>
     </div>}
-    {ward.beds.length ? <ul className="clinical-card-list">{ward.beds.map(bed => <li key={bed.id}>
-      <div><strong>{bed.label}</strong><p>{bedStatusLabels[bed.status]}</p>{bed.reason && <p>{bed.reason}</p>}</div>
+    {ward.beds.length ? <ul className="clinical-card-list inventory-beds">{ward.beds.map(bed => <li key={bed.id} data-bed={bed.status}>
+      <div><strong>{bed.label}</strong><p>{t(bedStatusLabels[bed.status])}</p>{bed.reason && <p>{bed.reason}</p>}</div>
       <div className="admin-actions">
-        <Button variant="secondary" disabled={blocked || bed.status === 'OCCUPIED'} onClick={() => onStatus(bed)}>Change status</Button>
+        <Button variant="secondary" disabled={blocked || bed.status === 'OCCUPIED'} onClick={() => onStatus(bed)}>{t("Change status")}</Button>
         {canManage && <>
-          <Button variant="secondary" disabled={blocked} onClick={() => onEditBed(bed)}>Edit or move</Button>
-          <Button variant="danger" disabled={blocked || bed.status === 'OCCUPIED'} onClick={() => onRemoveBed(bed)}>Remove</Button>
+          <Button variant="secondary" disabled={blocked} onClick={() => onEditBed(bed)}>{t("Edit or move")}</Button>
+          <Button variant="danger" disabled={blocked || bed.status === 'OCCUPIED'} onClick={() => onRemoveBed(bed)}>{t("Remove")}</Button>
         </>}
       </div>
-    </li>)}</ul> : <p role="status">No beds allocated to this ward.</p>}
+    </li>)}</ul> : <p role="status">{t("No beds allocated to this ward.")}</p>}
   </Card>
 }
 
 export function BedCleaningPage(props: Props) {
-  return <WorkflowPage title="Bed cleaning" description="Review beds waiting for cleaning and mark them available." demo={props.demo}>
+  return <WorkflowPage title={t("Bed cleaning")} description={t("Review beds waiting for cleaning and mark them available.")} demo={props.demo}>
     {props.service ? <CleaningQueue service={props.service} demo={props.demo} registerHeader={props.registerHeader} />
-      : <Card className="sprint-stack"><h2>Beds waiting for cleaning</h2>
-        <Alert>The cleaning queue and status updates require the bed management API.</Alert>
-        <div><Button disabled>Mark as available</Button></div>
+      : <Card className="sprint-stack"><h2>{t("Beds waiting for cleaning")}</h2>
+        <Alert>{t("The cleaning queue and status updates require the bed management API.")}</Alert>
+        <div><Button disabled>{t("Mark as available")}</Button></div>
       </Card>}
   </WorkflowPage>
 }
@@ -161,18 +168,18 @@ function CleaningQueue({ service, demo, registerHeader }: Required<Pick<Props, '
   const queue = useRefreshableResource(load, 'Bed cleaning queue', demo)
   const action = useAction()
   const { confirm } = useFeedback()
-  return <Card className="sprint-stack"><h2>Beds waiting for cleaning</h2>
-    <RefreshControl label="Refresh cleaning queue" pending={queue.state.status === 'loading'} refreshing={queue.refreshing}
+  return <Card className="sprint-stack"><h2>{t("Beds waiting for cleaning")}</h2>
+    <RefreshControl label={t("Refresh cleaning queue")} pending={queue.state.status === 'loading'} refreshing={queue.refreshing}
       lastSuccess={queue.lastSuccess} disabled={action.busy} onRefresh={queue.refresh} registerHeader={registerHeader} />
     <Resource resource={queue.display} loading="Loading beds waiting for cleaning…">{beds => beds.length
       ? <ul className="clinical-card-list">{beds.map(bed => <li key={bed.id}>
-        <div><strong>{bed.label}</strong><p>{bed.wardName} · Cleaning</p></div>
+        <div><strong>{bed.label}</strong><p>{bed.wardName} {t("· Cleaning")}</p></div>
         <Button variant="secondary" disabled={action.busy || queue.state.status !== 'success'} onClick={() => {
           confirm({ title: 'Mark bed available?', description: bed.wardName + ' · ' + bed.label, action: 'Mark as available' },
             () => void action.run(signal => service.finishCleaning(bed.id, signal), () => {
               queue.retry(); return (demo ? 'Demo: ' : '') + 'Bed marked available.'
             }))
-        }}>Mark as available</Button>
-      </li>)}</ul> : <p role="status">No beds are waiting for cleaning.</p>}</Resource>
+        }}>{t("Mark as available")}</Button>
+      </li>)}</ul> : <p role="status">{t("No beds are waiting for cleaning.")}</p>}</Resource>
   </Card>
 }

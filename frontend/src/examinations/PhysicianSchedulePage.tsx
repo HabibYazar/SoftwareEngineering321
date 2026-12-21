@@ -1,3 +1,6 @@
+import { t } from '../i18n'
+import { DayAvailability, ShiftChart, Chart } from '../analytics/Charts'
+import { counts } from '../analytics/metrics'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { hospitalDate, isFutureAppointmentDay, slotTime, statusLabel, type AppointmentService, type AppointmentStatus, type ScheduleItem } from '../appointments/model'
 import { DailyTimeline } from '../appointments/DailyTimeline'
@@ -29,12 +32,12 @@ const ignoreDraft = () => {}
 
 export function PhysicianSchedulePage(props: ScheduleProps) {
   const demo = props.services.mode === 'demo'
-  return <WorkflowPage title="Physician schedule" description={props.selectClinician
+  return <WorkflowPage title={t("Physician schedule")} description={t(props.selectClinician
     ? 'Select a doctor and date to review appointments and clinical records.'
-    : 'Review your own appointments and open patient clinical records.'} demo={demo}>
+    : 'Review your own appointments and open patient clinical records.')} demo={demo}>
     {props.services.appointments
       ? <Schedule service={props.services.appointments} {...props} />
-      : <Alert>The schedule service is unavailable for this sign-in.</Alert>}
+      : <Alert>{t("The schedule service is unavailable for this sign-in.")}</Alert>}
   </WorkflowPage>
 }
 
@@ -142,10 +145,14 @@ function Schedule({ service, services, onDirtyChange, onNoteSavingChange, reques
   }
 
   return <div className="physician-workspace" data-record-open={!!row}>
-    <Card className="sprint-stack physician-timeline"><div className="admin-heading-row"><h2 id="daily-schedule">Appointments for {formatDateOnly(date)}</h2>
-      <RefreshControl label="Refresh schedule" pending={schedule.state.status === 'loading'} refreshing={schedule.refreshing}
-        lastSuccess={schedule.lastSuccess} disabled={pending || !canLoad} registerHeader={registerHeader} onRefresh={() => {
+    <Card className="sprint-stack physician-timeline"><div className="admin-heading-row"><h2 id="daily-schedule">{t("Appointments for")} {formatDateOnly(date)}</h2>
+      <RefreshControl label={t("Refresh schedule")} pending={schedule.state.status === 'loading' || departments.state.status === 'loading' || doctors.state.status === 'loading'} refreshing={schedule.refreshing}
+        lastSuccess={schedule.lastSuccess} disabled={pending} registerHeader={registerHeader} onRefresh={() => {
           if (!action.pending() && !pendingNoteSave.current) requestLeave(() => {
+            if (selectClinician) {
+              departments.retry()
+              if (department) doctors.retry()
+            }
             if (schedule.refresh()) setSelected(null)
           })
         }} />
@@ -153,46 +160,50 @@ function Schedule({ service, services, onDirtyChange, onNoteSavingChange, reques
       <div className="admin-filters">
         {selectClinician && <>
           <Resource resource={departments} loading="Loading departments…">{items =>
-            <SelectField label="Department" value={department} disabled={pending} onChange={event => {
+            <SelectField label={t("Department")} value={department} disabled={pending} onChange={event => {
               const next = event.target.value
               requestLeave(() => { setSelected(null); setClinician(''); setDepartment(next); action.clear() })
-            }}><option value="">Select a department</option>
+            }}><option value="">{t("Select a department")}</option>
               {items.map(item => <option key={item.id} value={item.name}>{item.name}</option>)}
             </SelectField>}
           </Resource>
           <Resource resource={doctors} loading="Loading doctors…">{items =>
-            <SelectField label="Doctor" value={clinician} disabled={pending} onChange={event => {
+            <SelectField label={t("Doctor")} value={clinician} disabled={pending} onChange={event => {
               const next = event.target.value
               requestLeave(() => { setSelected(null); setClinician(next); action.clear() })
-            }}><option value="">Select a doctor</option>
+            }}><option value="">{t("Select a doctor")}</option>
               {items.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}
             </SelectField>}
           </Resource>
         </>}
-        <DateField label="Schedule date" value={dateInput} today={today} required disabled={pending}
-          error={!isDateOnly(dateInput) ? 'Enter a valid schedule date.' : undefined} onValueChange={changeDate} />
+        <DateField label={t("Schedule date")} value={dateInput} today={today} required disabled={pending}
+          error={t(!isDateOnly(dateInput) ? 'Enter a valid schedule date.' : undefined)} onValueChange={changeDate} />
         <div className="admin-actions">
-          <Button variant="secondary" disabled={pending || !previousDay} onClick={() => previousDay && changeDate(previousDay)}>Previous day</Button>
-          <Button variant="secondary" disabled={pending || !nextDay} onClick={() => nextDay && changeDate(nextDay)}>Next day</Button>
+          <Button variant="secondary" disabled={pending || !previousDay} onClick={() => previousDay && changeDate(previousDay)}>{t("Previous day")}</Button>
+          <Button variant="secondary" disabled={pending || !nextDay} onClick={() => nextDay && changeDate(nextDay)}>{t("Next day")}</Button>
         </div>
       </div>
-      {!canLoad && <p className="muted">Select a department and doctor to view the schedule.</p>}
+      {!demo && selectClinician && clinician && <DayAvailability services={services} doctor={clinician} day={date} version={departments.attempt}/>}
+      {!demo && selectClinician && <ShiftChart sprint={services} day={date} doctor={clinician} version={departments.attempt}/>}
+      {schedule.state.status==='success' && <Chart title={t("Appointment status")} kind="stack"
+        items={counts(schedule.state.data.map(item=>statusLabel[item.status]))}/>}
+      {!canLoad && <p className="muted">{t("Select a department and doctor to view the schedule.")}</p>}
       <Resource resource={schedule.display} loading={`Loading appointments for ${formatDateOnly(date)}…`}>{rows => rows.length
         ? <ScheduleTable rows={rows} selectedId={selected?.id} busy={pending || schedule.state.status === 'loading'} onSelect={select} />
-        : <p role="status">You have no appointments on {formatDateOnly(date)}.</p>}</Resource>
+        : <p role="status">{t("You have no appointments on")} {formatDateOnly(date)}.</p>}</Resource>
     </Card>
     {row && <section className="sprint-stack physician-record" aria-labelledby="selected-patient-title">
       <Card className="clinical-patient-heading"><div className="admin-heading-row"><h2 id="selected-patient-title">{row.patientName}</h2>
-        <Button variant="tertiary" disabled={pending} onClick={() => select(null)}>Close record</Button></div>
-        <p><time dateTime={row.startsAt}>{slotTime(row)}</time> · <strong>{statusLabel[row.status]}</strong></p>
-        {!current && <Alert tone="error">This appointment is no longer available in your schedule.</Alert>}
+        <Button variant="tertiary" disabled={pending} onClick={() => select(null)}>{t("Close record")}</Button></div>
+        <p><time dateTime={row.startsAt}>{slotTime(row)}</time> · <strong>{t(statusLabel[row.status])}</strong></p>
+        {!current && <Alert tone="error">{t("This appointment is no longer available in your schedule.")}</Alert>}
         {current && encounters && !waitingForRecovery && !encounterId && (complete || row.status === 'COMPLETED')
-          && <Alert tone="error">The examination could not be verified for this appointment. Refresh the history and try again.</Alert>}
-        {assignedPhysicianActions && complete && noteDirty && !noteSaving && <Alert>Save or discard your note changes before completing the examination.</Alert>}
-        {assignedPhysicianActions && complete && encounterId && !noteDirty && !noteSaving && !savedDiagnosis && <Alert>Save a note with a diagnosis before completing the examination.</Alert>}
-        {assignedPhysicianActions && futureStart && row.status === 'SCHEDULED' && <Alert>This appointment can be started on its scheduled day or later.</Alert>}
+          && <Alert tone="error">{t("The examination could not be verified for this appointment. Refresh the history and try again.")}</Alert>}
+        {assignedPhysicianActions && complete && noteDirty && !noteSaving && <Alert>{t("Save or discard your note changes before completing the examination.")}</Alert>}
+        {assignedPhysicianActions && complete && encounterId && !noteDirty && !noteSaving && !savedDiagnosis && <Alert>{t("Save a note with a diagnosis before completing the examination.")}</Alert>}
+        {assignedPhysicianActions && futureStart && row.status === 'SCHEDULED' && <Alert>{t("This appointment can be started on its scheduled day or later.")}</Alert>}
         {!assignedPhysicianActions && examinationAction(row.status, false) &&
-          <Alert>The server requires the assigned physician to start or complete this examination and save its note.</Alert>}
+          <Alert>{t("The server requires the assigned physician to start or complete this examination and save its note.")}</Alert>}
         <div className="admin-actions">
           {current && (encounters || examinations) && <ExaminationActionButton status={row.status} demo={demo}
             busy={action.busy} disabled={!assignedPhysicianActions || pending || waitingForRecovery || futureStart
@@ -223,9 +234,9 @@ function ReadExaminationNote({ service, encounterId, patientId }: {
 }) {
   const load = useCallback((signal: AbortSignal) => service.note(encounterId, patientId, signal), [service, encounterId, patientId])
   const note = useResource(load)
-  return <Card><h2>Examination note and diagnosis</h2>
+  return <Card><h2>{t("Examination note and diagnosis")}</h2>
     <Resource resource={note} loading="Loading the examination note…">{record => record
-      ? <HistoricalNote note={record} /> : <p>No examination note recorded.</p>}</Resource>
+      ? <HistoricalNote note={record} /> : <p>{t("No examination note recorded.")}</p>}</Resource>
   </Card>
 }
 export function ScheduleTable({ rows, selectedId, busy, onSelect }: {
@@ -233,8 +244,8 @@ export function ScheduleTable({ rows, selectedId, busy, onSelect }: {
 }) {
   return <DailyTimeline rows={rows} labelledBy="daily-schedule" selectedId={selectedId} actions={row =>
     <Button variant="secondary" disabled={busy || selectedId === row.id}
-      aria-label={'Open clinical record for ' + row.patientName} onClick={() => onSelect(row)}>
-      {selectedId === row.id ? 'Selected' : 'Open record'}
+      aria-label={t('Open clinical record for ' + row.patientName)} onClick={() => onSelect(row)}>
+      {t(selectedId === row.id ? 'Selected' : 'Open record')}
     </Button>} />
 }
 
@@ -243,6 +254,6 @@ export function ExaminationActionButton({ status, busy, disabled, demo = true, o
 }) {
   const action = examinationAction(status, demo)
   return action ? <Button disabled={busy || disabled} loading={busy} onClick={onClick}>
-    {action === 'start' ? 'Start examination' : 'Complete examination'}
+    {t(action === 'start' ? 'Start examination' : 'Complete examination')}
   </Button> : null
 }

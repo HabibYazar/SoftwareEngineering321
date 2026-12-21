@@ -1,3 +1,5 @@
+import { language, toggleLanguage } from '../i18n'
+import { t } from '../i18n'
 import { useId, useRef, useState } from 'react'
 import type { DateCalendar } from './DateCalendar'
 import { localDateValue, type DateBounds } from './dateOnly'
@@ -9,6 +11,7 @@ interface DateFieldProps extends DateBounds {
   name?: string
   label: string
   value: string
+  unavailableDates?: readonly string[]
   today?: string
   required?: boolean
   disabled?: boolean
@@ -18,7 +21,7 @@ interface DateFieldProps extends DateBounds {
 }
 
 export function DateField({ id, name, label, value, min, max, today = localDateValue(), required,
-  disabled, error, onValueChange, onBlur }: DateFieldProps) {
+  disabled, unavailableDates, error, onValueChange, onBlur }: DateFieldProps) {
   const generatedId = useId()
   const fieldId = id ?? generatedId
   const dialogId = generatedId + '-calendar'
@@ -47,34 +50,36 @@ export function DateField({ id, name, label, value, min, max, today = localDateV
   }
 
   return <div className="field hms-date-field">
-    <label htmlFor={fieldId}>{label}</label>
+    <label htmlFor={fieldId}>{t(label)}</label>
     <div className="hms-date-field-control">
       {/* Yerel giriş klavyeyle düzenlemeyi ve form kısıtlarını korur. Takvimi ayrı düğme açar. */}
-      <input ref={input} id={fieldId} name={name} className="text-field hms-date-input" type="date" lang="tr-TR" value={value}
+      <input ref={input} id={fieldId} name={name} className="text-field hms-date-input" type="date" lang={language} value={value}
         min={min} max={max} required={required} disabled={disabled}
         aria-invalid={error ? true : undefined} aria-describedby={error ? fieldId + '-error' : undefined}
-        onBlur={onBlur} onChange={event => onValueChange(event.currentTarget.value)} />
+        onBlur={onBlur} onChange={event => { if (!unavailableDates?.includes(event.currentTarget.value)) onValueChange(event.currentTarget.value) }} />
       <button ref={trigger} className="button button--secondary hms-date-trigger" type="button"
-        aria-label={'Open calendar for ' + label} aria-haspopup="dialog" aria-expanded={open} aria-controls={dialogId}
+        aria-label={t('Open calendar for') + ' ' + t(label)} aria-haspopup="dialog" aria-expanded={open} aria-controls={dialogId}
         disabled={disabled || unavailable} onClick={openCalendar}>
         <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
           <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4m8-4v4" />
         </svg>
       </button>
     </div>
-    {error && <span id={fieldId + '-error'} className="field-error">{error}</span>}
+    {error && <span id={fieldId + '-error'} className="field-error">{t(error)}</span>}
+    {!!unavailableDates?.length && <small>{t('Verified unavailable dates are disabled. Refresh to recheck.')}</small>}
     <dialog id={dialogId} ref={dialog} className="hms-date-dialog" aria-labelledby={dialogId + '-heading'}
       onClose={() => { setOpen(false); trigger.current?.focus() }}>
       <div className="popup-heading">
-        <h2 id={dialogId + '-heading'}>{label}</h2>
-        <CloseButton lang="tr" label="Takvimi kapat" onClick={() => dialog.current?.close()} />
+        <h2 id={dialogId + '-heading'}>{t(label)}</h2>
+        <button type="button" className="button button--secondary" aria-label={language==='tr'?'English':'Türkçe'} onClick={toggleLanguage}>{language==='tr'?'EN':'TR'}</button>
+        <CloseButton lang={language} label={t("Close calendar")} onClick={() => dialog.current?.close()} />
       </div>
       {open && <>
-        {Calendar ? <Calendar value={value} today={today} min={min} max={max} select={commit} />
-          : failed ? <p role="alert" lang="tr">Takvim yüklenemedi. Kapatıp tarihi klavyeyle girebilirsiniz.</p>
-            : <p role="status" lang="tr">Takvim yükleniyor…</p>}
-        {!required && (value || input.current?.validity.badInput) && <div className="hms-date-dialog-actions" lang="tr">
-          <Button variant="tertiary" onClick={() => commit('')}>Tarihi temizle</Button>
+        {Calendar ? <Calendar locale={language} unavailableDates={unavailableDates} value={value} today={today} min={min} max={max} select={commit} />
+          : failed ? <p role="alert" lang={language}>{t("Calendar unavailable. Close and type the date.")}</p>
+            : <p role="status" lang={language}>{t("Loading calendar…")}</p>}
+        {!required && (value || input.current?.validity.badInput) && <div className="hms-date-dialog-actions" lang={language}>
+          <Button variant="tertiary" onClick={() => commit('')}>{t("Clear date")}</Button>
         </div>}
       </>}
     </dialog>

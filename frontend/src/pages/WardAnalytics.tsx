@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useId, type CSSProperties } from 'react'
 import { wardStatusCounts, type Ward } from '../sprintWorkflows/model'
 import { bedStatusLabels, type BedStatus } from '../wards/inventory'
@@ -22,7 +23,7 @@ export function WardAnalytics({ wards }: { wards: Ward[] }) {
   const total = rows.reduce((sum, ward) => sum + ward.total, 0)
 
   if (!total) return <p className="ward-analytics-empty" role="status">
-    {wards.length ? 'No beds are recorded in active wards.' : 'No active wards are available.'}
+    {t(wards.length ? 'No beds are recorded in active wards.' : 'No active wards are available.')}
   </p>
 
   const count = (status: BedStatus) => rows.reduce((sum, ward) => sum + ward.counts[status], 0)
@@ -38,44 +39,44 @@ export function WardAnalytics({ wards }: { wards: Ward[] }) {
   })
 
   return <div className="ward-analytics">
-    <dl className="ward-statistics" aria-label="Bed capacity summary">
-      <div><dt>Total beds</dt><dd>{countFormat.format(total)}</dd></div>
+    <dl className="ward-statistics" aria-label={t("Bed capacity summary")}>
+      <div><dt>{t("Total beds")}</dt><dd>{countFormat.format(total)}</dd></div>
       {statuses.map(status => <div key={status} data-bed-state={status}>
-        <dt>{bedStatusLabels[status]} beds</dt><dd>{countFormat.format(count(status))}</dd>
+        <dt>{t(bedStatusLabels[status])} {t("beds")}</dt><dd>{countFormat.format(count(status))}</dd>
       </div>)}
-      <div><dt>Occupancy rate</dt><dd>{rateFormat.format(count('OCCUPIED') / total)}</dd>
-        <dd className="ward-rate-detail">Occupied beds ÷ total beds</dd>
+      <div><dt>{t("Occupancy rate")}</dt><dd>{rateFormat.format(count('OCCUPIED') / total)}</dd>
+        <dd className="ward-rate-detail">{t("Occupied beds ÷ total beds")}</dd>
       </div>
     </dl>
     <div className="ward-charts">
       <section className="ward-chart" aria-labelledby={heading + '-wards'}>
-        <h3 id={heading + '-wards'}>Bed capacity by ward</h3>
-        <p className="muted">Bar length shows each ward’s capacity relative to the largest ward.</p>
+        <h3 id={heading + '-wards'}>{t("Bed capacity by ward")}</h3>
+        <p className="muted">{t("Bar length shows each ward’s capacity relative to the largest ward.")}</p>
         <ul className="ward-chart-list">
           {rows.map(ward => <li key={ward.id}>
-            <div className="ward-chart-row"><h4>{ward.name}</h4><span>{countFormat.format(ward.total)} beds</span></div>
+            <div className="ward-chart-row"><h4>{ward.name}</h4><span>{countFormat.format(ward.total)} {t("beds")}</span></div>
             {ward.total > 0 && <div className="ward-bar-track" aria-hidden="true">
               {statuses.filter(status => ward.counts[status] > 0).map(status => <span key={status} data-bed-state={status}
                 style={{ inlineSize: 100 * ward.counts[status] / largestWard + '%' }} />)}
             </div>}
-            <ul className="ward-chart-legend" aria-label={'Bed statuses for ' + ward.name}>
+            <ul className="ward-chart-legend" aria-label={t('Bed statuses for ' + ward.name)}>
               {statuses.map(status => <li key={status} data-bed-state={status}>
-                <span>{bedStatusLabels[status]}</span><strong>{countFormat.format(ward.counts[status])}</strong>
+                <span>{t(bedStatusLabels[status])}</span><strong>{countFormat.format(ward.counts[status])}</strong>
               </li>)}
             </ul>
           </li>)}
         </ul>
       </section>
       <section className="ward-chart" aria-labelledby={heading + '-distribution'}>
-        <h3 id={heading + '-distribution'}>Hospital-wide bed status</h3>
-        <p className="muted">Beds in active wards.</p>
+        <h3 id={heading + '-distribution'}>{t("Hospital-wide bed status")}</h3>
+        <p className="muted">{t("Beds in active wards.")}</p>
         <div className="ward-donut" aria-hidden="true"
           style={{ '--ward-donut-fill': 'conic-gradient(' + segments.join(', ') + ')' } as CSSProperties}>
-          <div><strong>{countFormat.format(total)}</strong><span>Total beds</span></div>
+          <div><strong>{countFormat.format(total)}</strong><span>{t("Total beds")}</span></div>
         </div>
-        <ul className="ward-chart-legend ward-distribution" aria-label="Hospital-wide bed status counts and percentages">
+        <ul className="ward-chart-legend ward-distribution" aria-label={t("Hospital-wide bed status counts and percentages")}>
           {statuses.map(status => <li key={status} data-bed-state={status}>
-            <span>{bedStatusLabels[status]}</span><strong>{countFormat.format(count(status))}</strong>
+            <span>{t(bedStatusLabels[status])}</span><strong>{countFormat.format(count(status))}</strong>
             <span className="muted">{rateFormat.format(count(status) / total)}</span>
           </li>)}
         </ul>

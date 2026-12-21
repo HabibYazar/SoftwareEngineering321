@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useState } from 'react'
 import { Button } from '../components/ui'
 import { MedicalHistoryPanel } from './MedicalHistoryPanel'
@@ -19,10 +20,10 @@ export function ClinicalPanels({ service, patientId, demo, demoPdf, reportDraft 
     <div className="admin-actions">
       <Button variant="secondary" aria-expanded={medications} onClick={() => {
         setMedicationsOpened(true); setMedications(open => !open)
-      }}>{medications ? 'Hide medications' : 'Show medications'}</Button>
+      }}>{t(medications ? 'Hide medications' : 'Show medications')}</Button>
       <Button variant="secondary" aria-expanded={reports} onClick={() => {
         setReportsOpened(true); setReports(open => !open)
-      }}>{reports ? 'Hide medical reports' : 'Show medical reports'}</Button>
+      }}>{t(reports ? 'Hide medical reports' : 'Show medical reports')}</Button>
     </div>
     {medicationsOpened && <div hidden={!medications}><MedicationPanel service={service} patientId={patientId} demo={demo}
       onDraft={reportDraft.medications} /></div>}

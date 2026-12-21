@@ -1,3 +1,4 @@
+import { t, useLanguage } from './i18n'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AdmissionsPage } from './admissions/AdmissionsPage'
 import { AuditLogsPage } from './admin/audit/AuditLogsPage'
@@ -50,7 +51,8 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   patientProfileService: PatientProfileService
   createSprintServices: () => SprintServices
 }) {
-  const { role, username, sessionMarker, isSessionCurrent, busy, logout, renameSignedInUser } = useAuth()
+  const locale = useLanguage()
+  const { role, checkDirectory, directoryAccess, username, sessionMarker, isSessionCurrent, busy, logout, renameSignedInUser } = useAuth()
   const feedback = useFeedback()
   const sprint = useMemo(() => sessionMarker ? createSprintServices() : null, [createSprintServices, sessionMarker])
   // Kayıt ve düzenleme aynı ayrılma denetimini kullanır. Yalnızca açık form uyarı gösterebilir.
@@ -87,7 +89,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
       danger: true,
     }, () => { if (!savingBlocksLeave()) accept() })
   }
-  const { path: route, navigate, back, forward, canGoBack, canGoForward } = useAppNavigation(role, confirmBrowserLeave, requestLeave, feedback.cancelConfirmation)
+  const { path: route, navigate, back, forward, canGoBack, canGoForward } = useAppNavigation(role, confirmBrowserLeave, requestLeave, feedback.cancelConfirmation, directoryAccess)
   const { cancelConfirmation, clearNotice } = feedback
   useLayoutEffect(() => { cancelConfirmation?.(); clearNotice?.() }, [route, cancelConfirmation, clearNotice])
   const [refreshVersion, setRefreshVersion] = useState(0)
@@ -152,8 +154,8 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     const title = profileMode ? (profileMode === 'edit' ? 'Edit patient profile' : 'View patient profile')
       : workflowRoutes.find(workflow => workflow.path === route)?.label
         ?? (role ? roleLabels[role] + ' home' : 'Staff sign in')
-    document.title = title + ' | HMS Community'
-  }, [profileMode, role, route])
+    document.title = t(title) + ' | HMS Community'
+  }, [profileMode, role, route, locale])
 
   // Page controls share their handler with the header. These older screens use the refresh version instead.
   const versionedRefresh = route === doctorsPath || route === auditLogsPath || route === staffManagementPath
@@ -174,7 +176,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     requestLeave(() => void logout())
   }
 
-  return <AppLayout role={role} route={route} busy={busy} onSignOut={signOut}
+  return <AppLayout directoryAccess={directoryAccess} role={role} route={route} busy={busy} onSignOut={signOut}
     onNavigate={navigate} navigation={navigation}>
     {route === '/login' && <LoginPage />}
     {/* Bu ekranların demo durumu, merkezi rota yetkisini değiştirmez. */}
@@ -207,7 +209,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
           registerHeader={registerHeader} onClinicalDraft={setProfileClinicalDraft} />}
     </ProtectedRoute>}
     {sprint && route === appointmentsPath && <ProtectedRoute path={route}>
-      <AppointmentsPage service={sprint.appointments} examinations={sprint.examinations} demo={sprint.mode === 'demo'}
+      <AppointmentsPage directory={directory} service={sprint.appointments} examinations={sprint.examinations} demo={sprint.mode === 'demo'}
         canCheckIn={hasPermission(role, 'checkInPatients')} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
     </ProtectedRoute>}
     {sprint && route === physicianSchedulePath && <ProtectedRoute path={route}>
@@ -240,7 +242,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     {sprint && route === physicianShiftsPath && <ProtectedRoute path={route}>
       <PhysicianShiftsPage service={sprint.shifts} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
-    {role && route === homePath(role) && <WorkspacePage role={role} sprint={sprint} directory={directory} registerHeader={registerHeader} />}
+    {role && route === homePath(role) && <WorkspacePage staff={apiStaff} audit={apiAudit} checkDirectory={checkDirectory} directoryAccess={directoryAccess} role={role} sprint={sprint} directory={directory} registerHeader={registerHeader} />}
   </AppLayout>
 }
 
