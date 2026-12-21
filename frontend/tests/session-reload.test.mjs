@@ -98,23 +98,21 @@ test('demo login works without storage, and sign-out clears the value when remov
   assert.equal(demo(storage).getSnapshot().session, null)
 })
 
-test('HTTP restoration validates the existing token without renewing it and reads the current role permissions', async () => {
-  for (const permissions of [[], ['BED_CLEANING_COMPLETE']]) {
+test('HTTP restoration validates the existing token without renewing it or requiring directory permission', async () => {
+  for (const reply of [Response.json([]), Response.json({ status: 403, code: 'ACCESS_DENIED' }, { status: 403 })]) {
     const storage = tabStorage()
     const login = httpLogin()
     createAuthSession(storage).update(login)
     const page = createAuthSession(storage)
     await verifyRestoredHttpSession(page, async (input, options) => {
-      assert.equal(input, '/api/v1/auth/session')
+      assert.equal(input, '/api/v1/departments')
       assert.equal(options.method ?? 'GET', 'GET')
       assert.equal(options.headers.Authorization, 'Bearer ' + login.accessToken)
       assert.equal(options.cache, 'no-store')
       assert.equal(options.redirect, 'error')
-      return Response.json({ username: 'synthetic.cleaner', role: login.role, expiresAt: login.expiresAt, permissions })
+      return reply
     })
     assert.deepEqual(page.getSnapshot().session, login)
-    // İzinler menü içindir; sekme saklamasına yazılmaz.
-    assert.deepEqual(page.getSnapshot().permissions, permissions)
     assert.deepEqual(JSON.parse(storage.getItem(httpKey)), login)
   }
 })
@@ -126,9 +124,6 @@ test('HTTP restoration refuses revoked, invalid and unverified tokens before the
     async () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } }),
     async () => new Response(null, { status: 503 }),
     async () => { throw new TypeError('offline') },
-    // Belirteç başka bir role aitse (rol değişmiş) oturum geri yüklenmez.
-    async () => Response.json({ username: 'synthetic.cleaner', role: 'Nurse', expiresAt: httpLogin().expiresAt, permissions: [] }),
-    async () => Response.json({ username: 'synthetic.cleaner', role: 'CleaningStaff', expiresAt: httpLogin().expiresAt, permissions: ['bad code'] }),
   ]) {
     const storage = tabStorage()
     createAuthSession(storage).update(httpLogin())

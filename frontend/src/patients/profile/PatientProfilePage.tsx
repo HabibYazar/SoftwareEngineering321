@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
+import { hasPermission } from '../../auth/permissions'
 import { patientSearchPath } from '../../auth/routing'
 import { ClinicalPanels } from '../../clinicalRecords/ClinicalPanels'
 import { useClinicalDrafts, type PanelDraft } from '../../clinicalRecords/usePanelDraft'
@@ -41,7 +42,7 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
   patientId: string | null; sprint?: SprintServices | null; registerHeader?: RegisterHeaderRefresh; onClinicalDraft?: PanelDraft
 }) {
   const load = props.mode === 'edit' ? props.service.load : props.load
-  const { getAccessToken, can } = useAuth()
+  const { getAccessToken, role } = useAuth()
   const read = useCallback((signal: AbortSignal) => load(patientId!, getAccessToken(), signal), [load, patientId, getAccessToken])
   const profile = useRefreshableResource(patientId ? read : null, 'Patient profile', patientProfileMockEnabled)
   const record = profile.state
@@ -57,7 +58,7 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
   const [clinicalOpen, setClinicalOpen] = useState(false)
   const [clinicalOpened, setClinicalOpened] = useState(false)
   const historyService = sprint && (sprint.mode === 'demo') === patientProfileMockEnabled
-    && can('viewClinicalHistory') ? sprint.encounters ?? sprint.examinations : null
+    && hasPermission(role, 'viewClinicalHistory') ? sprint.encounters ?? sprint.examinations : null
   const historyAction = historyService && sprint?.clinical && <>
     <Button variant="secondary" aria-expanded={historyOpen}
       onClick={() => setHistoryOpen(open => !open)}>{historyOpen ? 'Hide previous examinations' : 'Show previous examinations'}</Button>
@@ -76,12 +77,12 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
 
   return <section className="intro registration patient-profile" aria-labelledby="page-title">
     <div className="page-heading">
-      <h1 id="page-title" tabIndex={-1}>{props.mode === 'edit' ? 'Edit patient profile' : 'View patient profile'}</h1>
+      <h1 id="page-title" tabIndex={-1}>{props.mode === 'edit' ? 'Edit Patient Profile' : 'Patient Profile'}</h1>
     </div>
     {patientProfileMockEnabled && <Alert tone="warning">{props.mode === 'edit' ? 'Demo profile editing is active.' : 'Demo profile viewing is active.'} Records are synthetic and temporary.</Alert>}
     {props.mode === 'edit' && !props.service.canUpdate && <Alert tone="warning">{new PatientProfileError('unavailable').message}</Alert>}
     {record.status === 'success' && !error && <Card className="patient-identity">
-      <span className="feature-icon"><Icon name="patient" /></span>
+      <span className="feature-icon"><Icon name="staff" /></span>
       <div><h2>{record.data.firstName} {record.data.lastName}</h2>
         <p>T.C. Kimlik No <bdi>{record.data.nationalId}</bdi></p>
       </div>
@@ -101,10 +102,10 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
     </Card>
     {props.mode === 'view' && patientId && !error && record.status === 'success' && clinicalOpened && historyService && sprint?.clinical
       && <div className="sprint-stack" hidden={!clinicalOpen}><ClinicalPanels service={sprint.clinical} patientId={patientId}
-        canEdit={can('editClinicalRecords')} demo={sprint.mode === 'demo'} demoPdf={sprint.demoPdf} reportDraft={clinicalDraft.report} /></div>}
+        demo={sprint.mode === 'demo'} demoPdf={sprint.demoPdf} reportDraft={clinicalDraft.report} /></div>}
     {patientId && !error && record.status === 'success' && historyOpen && historyService && sprint?.clinical
       && <PatientExaminationHistory service={historyService} clinical={sprint.clinical} patientId={patientId}
-        laboratory={can('viewLabResults') ? sprint.laboratory : null} demo={sprint.mode === 'demo'} />}
+        laboratory={hasPermission(role, 'viewLabResults') ? sprint.laboratory : null} demo={sprint.mode === 'demo'} />}
   </section>
 }
 

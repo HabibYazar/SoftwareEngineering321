@@ -5,7 +5,12 @@
 }
 
 .hms-date-field .hms-date-input::-webkit-calendar-picker-indicator { display: none; }
-.hms-date-field .hms-date-trigger { padding-inline: var(--space-3); }
+.hms-date-trigger { padding-inline: var(--space-3); }
+.birth-date-field { margin: 0; padding: 0; border: 0; }
+.birth-date-field > legend { padding: 0 0 var(--space-1); font-size: 0.875rem; font-weight: 600; }
+.registration-form .birth-date-field { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.registration-form .birth-date-field > legend { padding: 0 0 var(--space-1); border: 0; border-radius: 0; font-size: 0.875rem; font-weight: 600; background: none; color: inherit; }
+.birth-date-control { display: grid; grid-template-columns: minmax(3.25rem, 1fr) minmax(6.5rem, 2.2fr) minmax(4.25rem, 1.3fr) auto; gap: var(--space-2); }
 
 .hms-date-dialog {
   inline-size: min(22rem, calc(100% - 2 * var(--space-3)));
@@ -35,7 +40,7 @@
   --rdp-today-color: var(--accent);
 }
 
-.hms-date-dialog .hms-date-calendar-controls { gap: var(--space-1); }
+.hms-date-dialog .hms-date-calendar-controls { gap: var(--space-2); }
 .hms-date-dialog .hms-date-calendar-select {
   padding-inline: var(--space-1);
   border: 1px solid var(--control-border);

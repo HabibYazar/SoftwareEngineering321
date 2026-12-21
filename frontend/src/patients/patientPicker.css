@@ -1,0 +1,10 @@
+.patient-picker { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: var(--space-3); }
+.patient-picker-search { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr) auto; align-items: start; gap: var(--space-3); }
+/* Düğme, etiket satırı kadar aşağıdan başlar ve girişlerle aynı yüksekliktedir. */
+.patient-picker-search > .button { margin-block-start: calc(0.875rem * 1.5 + var(--space-1)); }
+.patient-picker-result { display: grid; gap: var(--space-1); min-inline-size: 0; }
+@media (max-width: 64rem) { .patient-picker { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 40rem) {
+  .patient-picker-search { grid-template-columns: minmax(0, 1fr) auto; }
+  .patient-picker-search > .field:first-child { grid-column: 1 / -1; }
+}

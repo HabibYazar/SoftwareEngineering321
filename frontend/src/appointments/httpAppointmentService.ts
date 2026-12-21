@@ -3,7 +3,7 @@ import type { StaffService } from '../staff/types.ts'
 import type { PatientSearchService } from '../patients/search/model.ts'
 import { isPatientId } from '../patients/validation.ts'
 import { assertResponse, httpJson, jsonBody, listOf, object, pathId, WorkflowError } from '../sprintWorkflows/http.ts'
-import { chronological, type Appointment, type AppointmentService, type ScheduleItem, type Slot } from './model.ts'
+import { chronological, slotStatusLabel, type Appointment, type AppointmentService, type DaySlot, type ScheduleItem, type Slot } from './model.ts'
 
 const endpoint = '/appointments'
 const realStatuses = ['SCHEDULED', 'IN_EXAMINATION', 'CANCELLED', 'COMPLETED']
@@ -14,6 +14,10 @@ function isSlot(value: unknown): value is Slot {
   const offset = /(?:Z|[+-]\d{2}:\d{2})$/
   return typeof startsAt === 'string' && typeof endsAt === 'string' && offset.test(startsAt) && offset.test(endsAt)
     && Date.parse(startsAt) % 900000 === 0 && Date.parse(endsAt) - Date.parse(startsAt) === 900000
+}
+
+function isDaySlot(value: unknown): value is DaySlot {
+  return object(value) && typeof value.status === 'string' && Object.hasOwn(slotStatusLabel, value.status) && isSlot(value)
 }
 
 function isAppointment(value: unknown): value is Appointment {
@@ -54,9 +58,9 @@ export function createHttpAppointmentService(request: typeof fetch, dependencies
       try { return await dependencies.staff.listClinicians(department, signal) }
       catch (error) { signal.throwIfAborted(); throw new WorkflowError(error instanceof Error ? error.message : 'Unable to load doctors.') }
     },
-    async available(clinicianId, date, signal) {
+    async slots(clinicianId, date, signal) {
       const query = new URLSearchParams({ clinicianId: pathId(clinicianId), date })
-      return listOf(await httpJson(request, endpoint + '/available-slots?' + query, { signal }), isSlot).sort(chronological)
+      return listOf(await httpJson(request, endpoint + '/slots?' + query, { signal }), isDaySlot).sort(chronological)
     },
     async schedule({ clinicianId, date }, signal) {
       const query = new URLSearchParams()

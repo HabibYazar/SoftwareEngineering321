@@ -2,6 +2,8 @@ package org.hmscommunity.security.accounts;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,7 +29,7 @@ public class StaffAccountRepository {
 
     private static final String SELECT = """
             SELECT a.id, a.staff_member_id, a.username, a.status, s.first_name, s.last_name, s.title,
-                   s.display_name, r.code AS role, d.department_id, s.version
+                   s.specialty, a.created_at, s.display_name, r.code AS role, d.department_id, s.version
             FROM user_accounts a
             JOIN staff_members s ON s.id = a.staff_member_id
             JOIN roles r ON r.id = s.role_id
@@ -93,11 +95,11 @@ public class StaffAccountRepository {
     public UUID create(NewStaffAccount account, String passwordHash, AuthenticatedStaff actor) {
         database.bind(actor.accountId(), actor.sessionId());
         UUID staffMemberId = database.jdbc().sql("""
-                INSERT INTO staff_members (role_id, first_name, last_name, title)
-                SELECT id, ?, ?, ? FROM roles WHERE code = ?
+                INSERT INTO staff_members (role_id, first_name, last_name, title, specialty)
+                SELECT id, ?, ?, ?, ? FROM roles WHERE code = ?
                 RETURNING id
                 """)
-            .params(account.firstName(), account.lastName(), account.title(), account.role().apiName())
+            .params(account.firstName(), account.lastName(), account.title(), account.specialty(), account.role().apiName())
             .query(UUID.class).single();
         // Yönetici tarafından belirlenen parola geçicidir: hesap sahibi ilk fırsatta değiştirmelidir.
         return database.jdbc().sql("""
@@ -114,11 +116,11 @@ public class StaffAccountRepository {
         database.bind(actor.accountId(), actor.sessionId());
         return database.jdbc().sql("""
                 UPDATE staff_members
-                SET first_name = ?, last_name = ?, title = ?, role_id = (SELECT id FROM roles WHERE code = ?),
+                SET first_name = ?, last_name = ?, title = ?, specialty = ?, role_id = (SELECT id FROM roles WHERE code = ?),
                     version = version + 1
                 WHERE id = ? AND version = ?
                 """)
-            .params(changes.firstName(), changes.lastName(), changes.title(), changes.role().apiName(), staffMemberId,
+            .params(changes.firstName(), changes.lastName(), changes.title(), changes.specialty(), changes.role().apiName(), staffMemberId,
                 changes.version())
             .update() == 1;
     }
@@ -160,8 +162,9 @@ public class StaffAccountRepository {
     private static StaffAccountView map(ResultSet row, int rowNumber) throws SQLException {
         return new StaffAccountView(row.getObject("id", UUID.class), row.getObject("staff_member_id", UUID.class),
             row.getString("username"), row.getString("first_name"), row.getString("last_name"), row.getString("title"),
-            row.getString("display_name"), StaffRole.fromApiName(row.getString("role")), row.getString("status"),
-            row.getObject("department_id", UUID.class), row.getLong("version"));
+            row.getString("specialty"), row.getString("display_name"), StaffRole.fromApiName(row.getString("role")), row.getString("status"),
+            row.getObject("department_id", UUID.class), row.getObject("created_at", OffsetDateTime.class).toInstant(),
+            row.getLong("version"));
     }
 
     /**
@@ -169,11 +172,12 @@ public class StaffAccountRepository {
      * (doktor dizini ve çalışma saatleri personel kimliğini kullanır). Parola özeti hiçbir zaman dönmez.
      */
     public record StaffAccountView(UUID id, UUID staffMemberId, String username, String firstName, String lastName,
-            String title, String displayName, StaffRole role, String status, UUID departmentId, long version) {
+            String title, String specialty, String displayName, StaffRole role, String status, UUID departmentId, Instant createdAt,
+            long version) {
     }
 
     /** OpenAPI {@code NewStaffAccount}. {@code toString} parolayı içermez (CredentialLoggingTest kuralı). */
-    public record NewStaffAccount(String username, String firstName, String lastName, String title, StaffRole role,
+    public record NewStaffAccount(String username, String firstName, String lastName, String title, String specialty, StaffRole role,
             String password) {
         @Override
         public String toString() {
@@ -183,9 +187,10 @@ public class StaffAccountRepository {
 
     /**
      * OpenAPI {@code StaffAccountChanges}. {@code username} isteğe bağlıdır (#331): verilirse yalnızca Yönetici
-     * değiştirebilir; verilmezse kullanıcı adı değişmez.
+     * değiştirebilir; verilmezse kullanıcı adı değişmez. {@code specialty} verilmezse uzmanlık alanı değişmez, boş
+     * metin alanı temizler.
      */
-    public record StaffAccountChanges(String firstName, String lastName, String title, StaffRole role, Long version,
+    public record StaffAccountChanges(String firstName, String lastName, String title, String specialty, StaffRole role, Long version,
             String username) {
     }
 }

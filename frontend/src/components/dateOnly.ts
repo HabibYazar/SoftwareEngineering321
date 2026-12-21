@@ -1,3 +1,5 @@
+import { formatDay } from './time.ts'
+
 export type DateBounds = { min?: string; max?: string }
 
 export function isDateOnly(value: unknown): value is string {
@@ -26,9 +28,9 @@ export function localDateValue(date = new Date()) {
   return formatParts(date.getFullYear(), date.getMonth() + 1, date.getDate())
 }
 
-// Türkiye'de tarihler GG.AA.YYYY biçiminde gösterilir. API ve form değerleri YYYY-AA-GG olarak kalır.
+// Takvim günü her ekranda aynı biçimde gösterilir: 21 Dec 2026. API ve form değerleri YYYY-AA-GG olarak kalır.
 export function formatDateOnly(value: string) {
-  return isDateOnly(value) ? value.slice(8, 10) + '.' + value.slice(5, 7) + '.' + value.slice(0, 4) : value
+  return isDateOnly(value) ? formatDay(value) : value
 }
 
 export function calendarDay(value: string | undefined) {

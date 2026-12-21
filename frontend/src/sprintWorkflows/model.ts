@@ -4,6 +4,8 @@ import type { ClinicalNote, ClinicalRecordsService } from '../clinicalRecords/mo
 import type { LabOrderHttpClient } from '../laboratory/httpLabOrders.ts'
 import type { BedStatus, WardInventoryService } from '../wards/inventory.ts'
 import type { ShiftService } from '../admin/shifts/model.ts'
+import type { AnalyticsService } from '../analytics/model.ts'
+import type { FacilityService } from '../facility/model.ts'
 
 export interface PastExamination {
   id: string; date: string; clinicianName: string; status: 'IN_EXAMINATION' | 'COMPLETED'
@@ -48,8 +50,8 @@ export interface LaboratoryService {
 }
 export interface Ward {
   id: string; name: string
-  active?: boolean; statusCounts?: Record<BedStatus, number>
-  beds: { id: string; label: string; occupied: boolean; status: BedStatus; reason?: string; version?: number }[]
+  active?: boolean; departmentId?: string; department?: string; statusCounts?: Record<BedStatus, number>
+  beds: { id: string; label: string; occupied: boolean; status: BedStatus; reason?: string; version?: number; room?: string }[]
 }
 export interface WardService { list(signal: AbortSignal): Promise<Ward[]> }
 
@@ -66,6 +68,9 @@ export interface SprintServices {
   wardInventory?: WardInventoryService
   shifts?: ShiftService
   admissions: AdmissionsService | null
+  /** Demo modunda yoktur: yapay veriyle analiz gösterilmez. */
+  analytics?: AnalyticsService
+  facility?: FacilityService
   demoPdf?: () => File
 }
 

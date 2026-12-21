@@ -1,38 +1,123 @@
-import { useCallback } from 'react'
+import { useCallback, type CSSProperties, type ReactNode } from 'react'
+import { bedStates, noDepartment, occupancyTrend, sumBeds, type AnalyticsService, type BedCapacity, type BedCounts } from '../analytics/model'
+import { useRangeResource } from '../analytics/useRangeResource'
+import { bedCapacityPath, wardOccupancyPath } from '../auth/routing'
+import { BedKpis } from '../capacity/BedKpis'
+import { useWardFilter } from '../capacity/useWardFilter'
+import { ChartCard } from '../components/charts/ChartCard'
+import { BarList, ChartEmpty, DonutChart, formatPercent, formatRate, Heatmap, RampLegend } from '../components/charts/Charts'
+import { Pagination, SortHeader, useTable, type Sort } from '../components/DataTable'
 import type { RegisterHeaderRefresh } from '../components/refresh'
-import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
-import { Alert, Card } from '../components/ui'
-import { wardCapacity, wardStatusCounts, type WardService } from '../sprintWorkflows/model'
+import { formatShortDay } from '../components/time'
+import { useResource } from '../components/useResource'
+import { Alert } from '../components/ui'
+import { FacilityMapView } from '../facility/FacilityMapView'
+import { floorTitle, type FacilityService } from '../facility/model'
+import type { WardService } from '../sprintWorkflows/model'
 import { Resource, WorkflowPage } from '../sprintWorkflows/ui'
-import { WardPlan } from './WardPlan'
-import { bedStatusLabels } from './inventory'
+import { bedRows, BedTable } from './BedTable'
 
-export function WardOccupancyPage({ service, demo, registerHeader }: {
-  service: WardService | null; demo: boolean; registerHeader?: RegisterHeaderRefresh
+export function WardOccupancyPage({ service, analytics, facility, demo, registerHeader }: {
+  service: WardService | null; analytics?: AnalyticsService; facility?: FacilityService; demo: boolean; registerHeader?: RegisterHeaderRefresh
 }) {
+  const { data, loading, control, notice } = useRangeResource(analytics?.bedCapacity, 'Ward occupancy', registerHeader)
   const load = useCallback((signal: AbortSignal) => service!.list(signal), [service])
-  const wards = useRefreshableResource(service ? load : null, 'Ward occupancy', demo)
-  return <WorkflowPage title="Ward occupancy" description="Review available and occupied beds by ward." demo={demo}>
-    {!service ? <Alert>Ward occupancy is unavailable. A ward API and approved role permissions are required.</Alert>
-      : <>
-        <RefreshControl label="Refresh occupancy" pending={wards.state.status === 'loading'} refreshing={wards.refreshing}
-          lastSuccess={wards.lastSuccess} onRefresh={wards.refresh} registerHeader={registerHeader} />
-        <Resource resource={wards.display} loading="Loading ward occupancy…">{rows => rows.length ? rows.map(ward => {
-          const capacity = wardCapacity(ward)
-          const counts = wardStatusCounts(ward)
-          return <Card key={ward.id}><h2 id={ward.id}>{ward.name}</h2>
-            <p>Total <strong>{capacity.total}</strong> · Occupied <strong>{capacity.occupied}</strong> · Available <strong>{capacity.available}</strong></p>
-            <p>Cleaning <strong>{counts.CLEANING}</strong>{' · '}Out of service <strong>{counts.OUT_OF_SERVICE}</strong></p>
-            {!demo && <WardPlan ward={ward} />}
-            {ward.beds.length ? <div className="table-scroll" role="region" aria-labelledby={ward.id} tabIndex={0}>
-              <table className="data-table"><thead><tr><th scope="col">Bed</th><th scope="col">Status</th></tr></thead>
-                <tbody>{ward.beds.map(bed => <tr key={bed.id}><th scope="row">{bed.label}</th>
-                  <td><span className="status-chip" data-status={bed.status === 'AVAILABLE' ? 'Success' : undefined}>
-                    {bedStatusLabels[bed.status]}
-                  </span>{bed.reason && <p>{bed.reason}</p>}</td></tr>)}</tbody></table>
-            </div> : <p role="status">No beds allocated to this ward.</p>}
-          </Card>
-        }) : <p role="status">No wards to display.</p>}</Resource>
-      </>}
+  // Yatak listesi, doluluk verisiyle aynı anda yenilenir.
+  const revision = data ? Date.parse(data.generatedAt) : 0
+  const wards = useResource(service && (demo || data) ? load : null, revision)
+  return <WorkflowPage path={wardOccupancyPath} demo={demo} actions={analytics && <>
+    {control}<a className="button button--secondary button--compact" href={'#' + bedCapacityPath}>Capacity analysis</a>
+  </>}>
+    {!service ? <Alert>Ward occupancy is unavailable for this sign-in.</Alert> : <>
+      {notice}
+      {data ? <Occupancy data={data} busy={loading} control={control} facility={facility} revision={revision}
+        beds={ids => <Resource resource={{ ...wards, state: wards.lastSuccess ?? wards.state }} loading="Loading beds…">{rows =>
+          <BedTable beds={bedRows(rows.filter(ward => ids.has(ward.id)))} />}</Resource>} />
+        : demo && <Resource resource={wards} loading="Loading beds…">{rows => <BedTable beds={bedRows(rows)} />}</Resource>}
+    </>}
   </WorkflowPage>
+}
+
+const stacked = (items: { id: string; name: string; beds: BedCounts }[]) => items.filter(item => item.beds.total > 0)
+  .sort((a, b) => (b.beds.occupancyRate ?? 0) - (a.beds.occupancyRate ?? 0))
+  .map(item => ({ key: item.id, label: item.name, detail: formatRate(item.beds.occupancyRate) + ' occupied',
+    parts: bedStates.map(({ key, label, color }) => ({ key, label, color, value: item.beds[key] })) }))
+const stackedTable = (name: string, items: { name: string; beds: BedCounts }[]) => ({ head: [name, ...bedStates.map(state => state.label), 'Total', 'Occupancy'],
+  rows: items.map(item => [item.name, ...bedStates.map(state => item.beds[state.key]), item.beds.total, formatRate(item.beds.occupancyRate)]) })
+const legend = bedStates.map(({ key, label, color }) => ({ key, label, color }))
+
+function Occupancy({ data, busy, control, facility, revision, beds }: {
+  data: BedCapacity; busy: boolean; control: ReactNode; facility?: FacilityService; revision: number; beds: (wardIds: Set<string>) => ReactNode
+}) {
+  const { wards, wardId, setWardId, filtered, filters } = useWardFilter(data)
+  const ids = new Set(wards.map(ward => ward.id))
+  const totals = filtered ? sumBeds(wards.map(ward => ward.beds)) : data.totals
+  const departments = [...new Map(wards.map(ward => [ward.departmentId, ward.department ?? noDepartment])).entries()]
+    .map(([id, name]) => ({ id: id ?? 'none', name, beds: sumBeds(wards.filter(ward => ward.departmentId === id).map(ward => ward.beds)) }))
+  const rooms = data.rooms.filter(room => ids.has(room.wardId))
+  // Süzülmemiş görünümde katların toplamı sunucudan gelir; süzülünce seçilen servislerin odalarından hesaplanır.
+  const floors = data.floors.map(floor => ({ id: floor.id ?? 'none', name: floor.name ? floorTitle(floor) : 'Not on the map',
+    beds: filtered ? sumBeds(rooms.filter(room => room.floorId === floor.id).map(room => room.beds)) : floor.beds })).filter(floor => floor.beds.total > 0)
+  const trends = wards.map(ward => ({ ward, days: occupancyTrend(data, new Set([ward.id])) })).filter(item => item.ward.beds.total > 0)
+  const days = data.trend.map(day => day.date)
+  const bars = (title: string, name: string, items: { id: string; name: string; beds: BedCounts }[]) =>
+    <ChartCard title={title} description="Beds by current status" legend={legend} filters={filters} table={stackedTable(name, items)}>
+      {({ expanded, hidden }) => items.length ? <BarList label={title} expanded={expanded}
+        rows={stacked(items).map(row => ({ ...row, parts: row.parts.filter(part => !hidden.has(part.key)) }))} /> : <ChartEmpty>No beds match.</ChartEmpty>}
+    </ChartCard>
+
+  return <>
+    {filters}
+    <BedKpis beds={totals} busy={busy} />
+    {facility && <section className="card sprint-stack" aria-labelledby="live-map"><h2 id="live-map">Live Hospital Map</h2>
+      <FacilityMapView service={facility} revision={revision} wardId={wardId} onWardChange={setWardId} /></section>}
+    <div className="chart-grid-layout occupancy-charts" aria-busy={busy} style={{ '--columns': 4 } as CSSProperties}>
+      {bars('Occupancy by Ward', 'Ward', wards)}
+      {bars('Occupancy by Department', 'Department', departments)}
+      {bars('Occupancy by Floor', 'Floor', floors)}
+      <ChartCard title="Bed Status Distribution" description="Share of all beds now" legend={legend} filters={filters}
+        table={{ head: ['Status', 'Beds'], rows: bedStates.map(state => [state.label, totals[state.key]]) }}>
+        {({ hidden, toggle }) => totals.total ? <DonutChart label="Beds by status" unit="Beds" hidden={hidden} onToggle={toggle}
+          slices={bedStates.map(({ key, label, color }) => ({ key, label, color, value: totals[key] }))} /> : <ChartEmpty>No beds match.</ChartEmpty>}
+      </ChartCard>
+      <ChartCard title="Occupancy Trend by Ward" description="Occupied beds at the end of each day, percent of the ward" className="chart-full"
+        filters={<>{filters}{control}</>} footer={<RampLegend low="0%" high="100%" />}
+        table={{ head: ['Ward', ...days.map(formatShortDay)], rows: trends.map(({ ward, days: values }) => [ward.name, ...values.map(day => formatRate(day.rate))]) }}>
+        {() => trends.length ? <Heatmap label="Occupancy rate by ward and day" rows={trends.map(item => item.ward.name)} columns={days.map(formatShortDay)}
+          max={100} format={formatPercent} values={trends.flatMap(item => item.days.map(day => day.rate ?? 0))}
+          describe={(row, column) => { const day = trends[row].days[column]; return day.beds ? `${day.occupied} of ${day.beds} beds` : 'No beds' }} />
+          : <ChartEmpty>No beds match.</ChartEmpty>}
+      </ChartCard>
+    </div>
+    <RoomTable rooms={rooms.map(room => ({ ...room, ward: data.wards.find(ward => ward.id === room.wardId)?.name ?? '',
+      floor: floorTitle(data.floors.find(floor => floor.id === room.floorId) ?? { building: null, name: null }) }))} />
+    {beds(ids)}
+  </>
+}
+
+type RoomRow = BedCapacity['rooms'][number] & { ward: string; floor: string }
+type RoomColumn = 'number' | 'ward' | 'floor' | keyof Pick<BedCounts, 'total' | 'available' | 'occupied' | 'cleaning' | 'outOfService'>
+const readRoom = (room: RoomRow, column: RoomColumn) => column === 'number' || column === 'ward' || column === 'floor' ? room[column] : room.beds[column]
+const mostAvailable: Sort<RoomColumn> = { column: 'available', descending: true }
+
+function RoomTable({ rooms }: { rooms: RoomRow[] }) {
+  const table = useTable(rooms, mostAvailable, readRoom)
+  return <section className="table-card" aria-labelledby="room-table">
+    <div className="table-toolbar"><h2 id="room-table">Room Availability</h2>
+      <span className="muted">{rooms.filter(room => room.beds.available > 0).length} of {rooms.length} rooms have an available bed</span></div>
+    <div className="table-scroll" role="region" aria-labelledby="room-table" tabIndex={0}>
+      <table className="data-table"><thead><tr>
+        <SortHeader column="number" sort={table.sort} onSort={table.setSort}>Room</SortHeader>
+        <SortHeader column="ward" sort={table.sort} onSort={table.setSort}>Ward</SortHeader>
+        <SortHeader column="floor" sort={table.sort} onSort={table.setSort}>Floor</SortHeader>
+        <SortHeader column="total" align="end" sort={table.sort} onSort={table.setSort}>Beds</SortHeader>
+        {bedStates.map(state => <SortHeader key={state.key} column={state.key} align="end" sort={table.sort} onSort={table.setSort}>{state.label}</SortHeader>)}
+      </tr></thead><tbody>{table.rows.map(room => <tr key={room.id}>
+        <th scope="row">{room.number}</th><td>{room.ward}</td><td>{room.floor}</td><td data-align="end">{room.beds.total}</td>
+        {bedStates.map(state => <td key={state.key} data-align="end">{room.beds[state.key]}</td>)}
+      </tr>)}</tbody></table>
+      {!rooms.length && <p className="table-empty" role="status">No rooms are drawn on the hospital map for this selection.</p>}
+    </div>
+    {rooms.length > 10 && <Pagination {...table.pagination} />}
+  </section>
 }

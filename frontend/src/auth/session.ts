@@ -12,10 +12,6 @@ type SignedInSession = LoginResponse & { username?: string }
 interface SessionSnapshot {
   session: SignedInSession | null
   notice: string
-  /** Aynı girişin görüntüleri aynı numarayı taşır; izin listesi değişince numara değişmez. */
-  signIn: number
-  /** Rolün sunucudan okunan izin kodları. Sekme saklamasına yazılmaz; yenilemeden sonra yeniden okunur. */
-  permissions?: readonly string[]
 }
 
 // Sekme saklaması yalnızca kimlik doğrulama alanlarını içerir; parola veya ekran verisi yazılmaz.
@@ -56,12 +52,11 @@ export function createAuthSession(storage: SessionStorageAccess | null = null, s
     return null
   }
 
-  let snapshot: SessionSnapshot = { session: restoreSession(), notice: '', signIn: 0 }
+  let snapshot: SessionSnapshot = { session: restoreSession(), notice: '' }
   const listeners = new Set<() => void>()
-  const deniedListeners = new Set<() => void>()
 
-  function publish(session: SignedInSession | null, notice: string, permissions?: readonly string[]) {
-    snapshot = { session, notice, signIn: snapshot.signIn + 1, permissions: session ? permissions : undefined }
+  function publish(session: SignedInSession | null, notice: string) {
+    snapshot = { session, notice }
     const stored = synthetic && demoOriginalUsername && session?.username
       ? { ...session, username: demoOriginalUsername(session.username) } : session
     if (storage && stored && canPersist(stored)) {
@@ -78,23 +73,7 @@ export function createAuthSession(storage: SessionStorageAccess | null = null, s
       listeners.add(listener)
       return () => { listeners.delete(listener) }
     },
-    update(session: SignedInSession | null, notice = '', permissions?: readonly string[]) { publish(session, notice, permissions) },
-    // Oturum nesnesi aynı kalır: açık formlar ve servisler korunur, yalnızca yetkiye bağlı görünüm yenilenir.
-    setPermissions(expected: SignedInSession, permissions: readonly string[]) {
-      const current = snapshot.permissions
-      if (snapshot.session !== expected || (current?.length === permissions.length
-        && permissions.every((code, index) => code === current[index]))) return
-      snapshot = { ...snapshot, permissions: [...permissions] }
-      listeners.forEach(listener => listener())
-    },
-    // Sunucu bir isteği yetki nedeniyle reddederse izin listesi eskimiş olabilir.
-    onDenied(listener: () => void) {
-      deniedListeners.add(listener)
-      return () => { deniedListeners.delete(listener) }
-    },
-    reportDenied(requestSnapshot: SessionSnapshot) {
-      if (snapshot.session && snapshot.signIn === requestSnapshot.signIn) deniedListeners.forEach(listener => listener())
-    },
+    update(session: SignedInSession | null, notice = '') { publish(session, notice) },
     renameUsername(expected: SignedInSession | null, previous: string, next: string) {
       const active = snapshot.session
       const name = normalizeUsername(next)
@@ -102,12 +81,12 @@ export function createAuthSession(storage: SessionStorageAccess | null = null, s
         || !validUsername.test(name)) return false
       // The server preserves the authenticated session when its username changes.
       active.username = name
-      publish(active, snapshot.notice, snapshot.permissions)
+      publish(active, snapshot.notice)
       return true
     },
     // Önceki oturumdan geç dönen 401, yeni girişin belirtecini silemez.
     expire(requestSnapshot: SessionSnapshot) {
-      if (snapshot.signIn === requestSnapshot.signIn && snapshot.session) {
+      if (snapshot === requestSnapshot && snapshot.session) {
         publish(null, 'Your session has expired. Sign in again.')
       }
     },

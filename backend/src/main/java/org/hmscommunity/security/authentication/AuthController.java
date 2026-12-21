@@ -2,7 +2,6 @@ package org.hmscommunity.security.authentication;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * US-01 (#118) kimlik doğrulama uç noktaları; sözleşme {@code api/openapi.yaml} içindeki
- * {@code loginStaff}, {@code logoutStaff} ve {@code getCurrentSession} işlemleridir.
+ * {@code loginStaff} ve {@code logoutStaff} işlemleridir.
  */
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -32,11 +31,5 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(StaffAuthenticationToken authentication) {
         authenticationService.logout(authentication);
-    }
-
-    /** US-02/US-05: arayüz menüsünü ve sayfalarını rolün o anki izinlerinden kurar; işlem yalnızca okur. */
-    @GetMapping("/session")
-    public CurrentSession session(StaffAuthenticationToken authentication) {
-        return authenticationService.currentSession(authentication);
     }
 }

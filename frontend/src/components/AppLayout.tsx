@@ -1,15 +1,12 @@
 import type { MouseEvent, ReactNode } from 'react'
-import { homePath, roleLabels } from '../auth/routing'
-import type { GrantedCodes } from '../auth/permissions'
+import { categoryOfPath, homePath, readPatientProfilePath, workflowRoutes } from '../auth/routing'
 import type { Role } from '../auth/types'
 import { ThemeToggle } from '../theme/ThemeToggle'
 import { NavigationControls } from './NavigationControls'
 import { Sidebar } from './Sidebar'
-import { Icon } from './ui'
 
 interface AppLayoutProps {
   role: Role | null
-  granted?: GrantedCodes
   route: string
   busy: boolean
   onSignOut: () => void
@@ -31,6 +28,8 @@ export function AppLayout({ children, navigation, onNavigate, ...sidebar }: AppL
 
   const { role, route } = sidebar
   const workspace = role && homePath(role)
+  const category = categoryOfPath(route)
+  const page = readPatientProfilePath(route) ? 'Patient Profile' : workflowRoutes.find(workflow => workflow.path === route)?.label
   const showHistory = role || navigation.canGoBack || navigation.canGoForward || navigation.onRefresh
 
   return <div className={`shell${role ? '' : ' shell--guest'}`} onClick={handleLinkClick}>
@@ -41,9 +40,9 @@ export function AppLayout({ children, navigation, onNavigate, ...sidebar }: AppL
     <Sidebar {...sidebar} />
     <header className="workspace-bar">
       {role && <div className="workspace-context">
-        {route === workspace ? <><Icon name="home" /> <strong>Home</strong></> : <a href={'#' + workspace}><Icon name="home" /> Home</a>}
-        {route !== workspace && <span aria-hidden="true">/</span>}
-        {route !== workspace && <strong>{roleLabels[role]} workspace</strong>}
+        {route === workspace ? <strong>Home</strong> : <a href={'#' + workspace}>Home</a>}
+        {category && <><span aria-hidden="true">/</span><span>{category.label}</span></>}
+        {page && <><span aria-hidden="true">/</span><strong>{page}</strong></>}
       </div>}
       <div className="workspace-tools">
         {showHistory && <NavigationControls {...navigation} />}

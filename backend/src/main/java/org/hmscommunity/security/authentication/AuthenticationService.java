@@ -2,7 +2,6 @@ package org.hmscommunity.security.authentication;
 
 import java.util.Optional;
 import java.util.UUID;
-import org.hmscommunity.security.AuthenticatedStaff;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -56,12 +55,5 @@ public class AuthenticationService {
     /** Geçerli oturumu iptal eder; aynı token sonraki isteklerde HTTP 401 alır. */
     public void logout(StaffAuthenticationToken authentication) {
         accessTokens.revoke(authentication.sessionId());
-    }
-
-    /** İsteği yetkilendiren oturum ve rolün matristeki güncel izinleri. */
-    public CurrentSession currentSession(StaffAuthenticationToken authentication) {
-        AuthenticatedStaff staff = authentication.getPrincipal();
-        return new CurrentSession(staff.username(), staff.role(), authentication.expiresAt(),
-            sessions.permissionCodes(staff.accountId()));
     }
 }

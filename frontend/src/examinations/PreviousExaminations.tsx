@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react'
-import { formatHospitalDate, statusLabel, type ScheduleItem } from '../appointments/model'
+import { statusLabel, type ScheduleItem } from '../appointments/model'
 import type { ClinicalNote, ClinicalRecordsService } from '../clinicalRecords/model'
 import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
+import { formatDateTime } from '../components/time'
 import { useResource } from '../components/useResource'
 import { Card } from '../components/ui'
 import { ExaminationLaboratory, UnavailableExaminationLaboratory } from '../laboratory/LaboratoryPages'
@@ -49,8 +50,6 @@ export function ExaminationHistoryEntries({ rows, clinical, patientId, scheduled
     : <p role="status">No previous examinations for this patient.</p>
 }
 
-const visitTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' })
-
 function HistoricalExamination({ entry, clinical, patientId, visitDate, laboratory, demo }: HistoryProps & { entry: PastExamination; visitDate?: string }) {
   const [open, setOpen] = useState(false)
   const load = useCallback(async (signal: AbortSignal) => {
@@ -60,7 +59,7 @@ function HistoricalExamination({ entry, clinical, patientId, visitDate, laborato
   }, [clinical, entry.id, patientId])
   const note = useResource(open && entry.hasClinicalNote && !entry.note ? load : null)
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{visitDate ? <time dateTime={visitDate}>{formatHospitalDate(visitDate)} {visitTime.format(new Date(visitDate))}</time>
+    <summary>{visitDate ? <time dateTime={visitDate}>{formatDateTime(visitDate)}</time>
       : 'Visit date unavailable'} · {entry.clinicianName} · {entry.diagnosis || 'No diagnosis recorded'}
       {entry.icd10Code && ' (' + entry.icd10Code + ')'} · {statusLabel[entry.status]} · {entry.hasClinicalNote ? 'Note available' : 'No note'}</summary>
     {entry.note ? <HistoricalNote note={entry.note} /> : entry.hasClinicalNote

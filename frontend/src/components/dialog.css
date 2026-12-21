@@ -1,0 +1,26 @@
+.app-dialog {
+  box-sizing: border-box;
+  inline-size: min(40rem, calc(100vw - 2rem));
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 2rem);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-raised);
+  overflow: auto;
+}
+.app-dialog::backdrop { background: rgb(5 13 28 / 55%); }
+.app-dialog .popup-heading h2 { margin: 0; }
+.app-dialog .popup-heading p { margin: 0.125rem 0 0; font-size: 0.875rem; }
+/* Ayrıntı paneli sağ kenarda açılır; liste görünür kalır. */
+.app-drawer { inline-size: min(30rem, 100vw); block-size: 100dvh; max-block-size: none; margin: 0 0 0 auto; border-radius: var(--radius) 0 0 var(--radius); }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); margin-block-start: var(--space-4); }
+.detail-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; font-size: 0.875rem; }
+.detail-list dt { color: var(--muted); }
+.detail-list dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 30rem) {
+  .detail-list { grid-template-columns: minmax(0, 1fr); gap: 0 0; }
+  .detail-list dd { margin-block-end: var(--space-2); }
+}

@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.hmscommunity.security.StaffRole;
@@ -217,40 +216,6 @@ class PostgresStaffAccountApiTest extends PostgresIntegrationTest {
         assertThat(auditEventsSinceTestStart("ROLE_PERMISSION_REVOKED")).hasSize(1);
     }
 
-    /** US-05: arayüzün menüsü bu listeden kurulur; açık oturum değişikliği yeniden giriş yapmadan görür. */
-    @Test
-    void openSessionSeesGrantedAndRevokedPermissionsWithoutSigningInAgain() throws Exception {
-        String nurse = login(StaffRole.NURSE);
-        assertThat(sessionPermissions(nurse)).doesNotContain("DOCTOR_DIRECTORY_VIEW").contains("WARD_OCCUPANCY_VIEW");
-
-        perform(put("/api/v1/role-permissions/Nurse/DOCTOR_DIRECTORY_VIEW")).andExpect(status().isNoContent());
-        try {
-            assertThat(sessionPermissions(nurse)).contains("DOCTOR_DIRECTORY_VIEW", "WARD_OCCUPANCY_VIEW");
-        } finally {
-            perform(delete("/api/v1/role-permissions/Nurse/DOCTOR_DIRECTORY_VIEW")).andExpect(status().isNoContent());
-        }
-        assertThat(sessionPermissions(nurse)).doesNotContain("DOCTOR_DIRECTORY_VIEW");
-    }
-
-    /** Backend'in henüz korumadığı izinler (laboratuvar, check-in) de listelenir; yönetici kataloğun tamamını alır. */
-    @Test
-    void sessionListsTheWholeCatalogueOfTheRole() throws Exception {
-        List<String> catalogue = database().admin().sql("SELECT code FROM permissions ORDER BY id")
-            .query(String.class).list();
-
-        assertThat(sessionPermissions(admin)).containsExactlyElementsOf(catalogue)
-            .contains("LAB_WORKLIST_VIEW", "APPOINTMENT_CHECK_IN");
-        for (StaffRole role : StaffRole.values()) {
-            if (role != StaffRole.ADMINISTRATOR) {
-                assertThat(sessionPermissions(login(role))).as(role.apiName())
-                    .containsExactlyElementsOf(database().admin().sql("""
-                            SELECT p.code FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
-                            JOIN roles r ON r.id = rp.role_id WHERE r.code = ? ORDER BY p.id
-                            """).param(role.apiName()).query(String.class).list());
-            }
-        }
-    }
-
     @Test
     void departmentsAreAddedOnceCaseInsensitively() throws Exception {
         String name = "Sentetik Bölüm " + suffix();
@@ -282,12 +247,6 @@ class PostgresStaffAccountApiTest extends PostgresIntegrationTest {
             post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON).content(json(Map.of("name", "X " + suffix())))}) {
             mvc.perform(request.header(HttpHeaders.AUTHORIZATION, bearer(token))).andExpect(status().isForbidden());
         }
-    }
-
-    private List<String> sessionPermissions(String token) throws Exception {
-        JsonNode session = parse(mvc.perform(get("/api/v1/auth/session").header(HttpHeaders.AUTHORIZATION, bearer(token)))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
-        return List.of(JSON.convertValue(session.get("permissions"), String[].class));
     }
 
     private ResultActions create(String username, String role) throws Exception {

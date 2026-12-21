@@ -3,6 +3,7 @@ package org.hmscommunity.security.audit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hmscommunity.testsupport.ApiTestSupport.bearer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -14,6 +15,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import org.hmscommunity.security.StaffRole;
 import org.hmscommunity.testsupport.PostgresIntegrationTest;
 import org.hmscommunity.testsupport.RequiresPostgres;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
@@ -109,6 +112,84 @@ class PostgresAuditLogApiTest extends PostgresIntegrationTest {
         assertThat(actions.get(0).get("description").asText()).isEqualTo("Successful sign-in");
     }
 
+    @Test
+    void filtersAreCombinedAndResultsCanBeSorted() throws Exception {
+        login(StaffRole.NURSE);
+        String admin = login(StaffRole.ADMINISTRATOR);
+        String today = LocalDate.now(ZoneId.of("Europe/Istanbul")).toString();
+
+        JsonNode page = getJson(admin, get("/api/v1/audit-events").param("role", "Nurse").param("module", "AUTH")
+            .param("result", "SUCCESS").param("query", "test.nurse").param("from", today)
+            .param("sort", "occurredAt,asc").param("limit", "20"));
+
+        assertThat(page.get("items")).isNotEmpty();
+        List<Instant> times = new ArrayList<>();
+        page.get("items").forEach(event -> {
+            assertThat(event.get("actorRole").asText()).isEqualTo("Nurse");
+            assertThat(event.get("category").asText()).isEqualTo("AUTH");
+            assertThat(event.get("result").asText()).isEqualTo("SUCCESS");
+            assertThat(event.get("description").asText()).isNotBlank();
+            times.add(Instant.parse(event.get("occurredAt").asText()));
+        });
+        assertThat(times).isSorted();
+        assertThat(getJson(admin, get("/api/v1/audit-entity-types")).toString()).contains("\"PATIENT\"", "\"HOSPITAL_ROOM\"");
+        for (String[] invalid : new String[][] {{"role", "Boss"}, {"module", "x"}, {"entityType", "x"}, {"result", "OK"},
+                {"sort", "details,asc"}, {"query", "q".repeat(101)}}) {
+            mvc.perform(get("/api/v1/audit-events").param(invalid[0], invalid[1]).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void detailShowsChangesAndTheViewIsAudited() throws Exception {
+        String admin = login(StaffRole.ADMINISTRATOR);
+        UUID ward = createWard(admin, "Denetim ");
+        long eventId = getJson(admin, get("/api/v1/audit-events").param("query", ward.toString())).get("items").get(0).get("id").asLong();
+
+        JsonNode detail = getJson(admin, get("/api/v1/audit-events/" + eventId));
+
+        assertThat(detail.get("entityId").asText()).isEqualTo(ward.toString());
+        assertThat(detail.get("entityType").asText()).isEqualTo("HOSPITAL_WARD");
+        assertThat(detail.get("changes").size() + detail.get("fields").size() + detail.get("information").size()).isPositive();
+        assertThat(detail.has("details")).as("raw details are not returned").isFalse();
+        assertThat(auditEventsSinceTestStart("AUDIT_LOG_VIEWED")).hasSize(2);
+        mvc.perform(get("/api/v1/audit-events/999999999999").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void exportContainsFilteredOrSelectedEventsAndIsAudited() throws Exception {
+        String admin = login(StaffRole.ADMINISTRATOR);
+        createWard(admin, "Dışa aktarma ");
+        JsonNode page = getJson(admin, get("/api/v1/audit-events").param("entityType", "HOSPITAL_WARD").param("limit", "500"));
+
+        JsonNode filtered = getJson(admin, get("/api/v1/audit-events/export").param("entityType", "HOSPITAL_WARD"));
+        assertThat(filtered.get("count").asLong()).isEqualTo(page.get("total").asLong());
+        assertThat(filtered.get("events").get(0).get("occurredAtLocal").asText()).endsWith("(UTC+03:00)");
+
+        String selected = page.get("items").get(0).get("id").asText();
+        JsonNode one = getJson(admin, get("/api/v1/audit-events/export").param("ids", selected).param("format", "json"));
+        assertThat(one.get("count").asInt()).isEqualTo(1);
+        assertThat(one.get("events").get(0).get("id").asText()).isEqualTo(selected);
+
+        var response = mvc.perform(get("/api/v1/audit-events/export").param("format", "xlsx").param("entityType", "HOSPITAL_WARD")
+            .header(HttpHeaders.AUTHORIZATION, bearer(admin))).andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(response.getContentType()).isEqualTo("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        assertThat(response.getHeader(HttpHeaders.CONTENT_DISPOSITION)).matches("attachment; filename=\"audit-log-\\d{8}-\\d{6}\\.xlsx\"");
+        assertThat(new String(response.getContentAsByteArray(), 0, 2, StandardCharsets.US_ASCII)).as("zip container").isEqualTo("PK");
+
+        assertThat(auditEventsSinceTestStart("AUDIT_LOG_EXPORTED")).hasSize(3);
+        mvc.perform(get("/api/v1/audit-events/export").param("format", "csv").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isBadRequest());
+    }
+
+    private UUID createWard(String admin, String prefix) throws Exception {
+        String body = mvc.perform(post("/api/v1/wards").header(HttpHeaders.AUTHORIZATION, bearer(admin)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"" + prefix + UUID.randomUUID().toString().substring(0, 8) + "\"}"))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return UUID.fromString(JSON.readTree(body).get("id").asText());
+    }
+
     @ParameterizedTest
     @EnumSource(value = StaffRole.class, names = "ADMINISTRATOR", mode = EnumSource.Mode.EXCLUDE)
     void onlyAdministratorsCanReadTheAuditLog(StaffRole role) throws Exception {
@@ -116,8 +197,10 @@ class PostgresAuditLogApiTest extends PostgresIntegrationTest {
 
         mvc.perform(get("/api/v1/audit-events").header(HttpHeaders.AUTHORIZATION, bearer(token)))
             .andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/audit-actions").header(HttpHeaders.AUTHORIZATION, bearer(token)))
-            .andExpect(status().isForbidden());
+        for (String path : List.of("/api/v1/audit-actions", "/api/v1/audit-entity-types", "/api/v1/audit-events/1",
+                "/api/v1/audit-events/export")) {
+            mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(token))).andExpect(status().isForbidden());
+        }
     }
 
     private JsonNode getJson(String token, MockHttpServletRequestBuilder request) throws Exception {

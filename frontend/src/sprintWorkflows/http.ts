@@ -11,6 +11,10 @@ const messages: Record<string, string> = {
   ADMISSION_STATE_CONFLICT: 'This admission has changed. Refresh the admissions list before retrying.',
   BED_STATUS_CONFLICT: 'The bed or ward is no longer eligible for that change. Refresh and try again.',
   BED_HAS_HISTORY: 'This bed has admission history and cannot be removed.',
+  FLOOR_NOT_EMPTY: 'Remove every element from this floor before deleting it.',
+  FLOOR_NOT_FOUND: 'This floor no longer exists. Reload the map.',
+  MAP_PLACEMENT_CONFLICT: 'A bed can only stand in a room of its own ward. Reload the map and try again.',
+  AUDIT_EVENT_NOT_FOUND: 'This audit event was not found.',
   LAB_REQUEST_STATE_CONFLICT: 'This request has changed. Refresh the laboratory list before retrying.',
   SHIFT_OVERLAP: 'This shift overlaps another shift for the same physician.',
   SHIFT_STAFF_NOT_PHYSICIAN: 'Shifts can only be assigned to Physician or Doctor staff.',
@@ -83,7 +87,7 @@ export function object(value: unknown): value is Record<string, unknown> {
 
 export async function httpResponse(request: typeof fetch, path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers)
-  headers.set('Accept', 'application/json, application/problem+json, application/pdf')
+  if (!headers.has('Accept')) headers.set('Accept', 'application/json, application/problem+json, application/pdf')
   const timeout = AbortSignal.timeout(15000)
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
   let response: Response

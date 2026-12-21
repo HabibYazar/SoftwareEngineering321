@@ -19,7 +19,7 @@ export function createHttpShiftService(request: typeof fetch, doctors: ShiftServ
   return {
     doctors,
     async list(signal, window) {
-      const query = window ? '?' + new URLSearchParams(window) : ''
+      const query = window ? '?' + new URLSearchParams(window as Record<string, string>) : ''
       const rows = listOf(await httpJson(request, '/shifts' + query, { signal }), isShift)
       assertResponse(new Set(rows.map(row => row.id)).size === rows.length)
       return rows.map(row => ({ id: row.id, clinicianId: row.physicianId, clinicianName: row.physicianName, type: row.shiftType,

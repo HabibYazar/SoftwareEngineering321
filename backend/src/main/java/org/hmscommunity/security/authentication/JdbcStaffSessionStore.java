@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -66,14 +65,6 @@ class JdbcStaffSessionStore implements StaffSessionStore {
                 row.getObject("expires_at", OffsetDateTime.class).toInstant(),
                 permissions(row)))
             .optional();
-    }
-
-    @Override
-    public List<String> permissionCodes(UUID accountId) {
-        return jdbc.sql("SELECT p.code FROM permissions p WHERE has_permission(?, p.code) ORDER BY p.id")
-            .param(accountId)
-            .query(String.class)
-            .list();
     }
 
     @Override

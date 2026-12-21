@@ -12,7 +12,7 @@ export function createAuthorizedRequest(session: AuthSession, permission: Permis
       session.expire(snapshot)
       return new Response(null, { status: 401 })
     }
-    if (!hasPermission(active.role, permission, snapshot.permissions)) return new Response(null, { status: 403 })
+    if (!hasPermission(active.role, permission)) return new Response(null, { status: 403 })
     if (session.synthetic) return new Response(null, { status: 403 })
 
     const headers = new Headers(init?.headers)
@@ -25,7 +25,6 @@ export function createAuthorizedRequest(session: AuthSession, permission: Permis
     const response = await request(input, { ...init, headers })
     // Yetki reddi oturumu kapatmaz. İptal edilmiş istek de oturumu değiştiremez.
     if (response.status === 401 && !init?.signal?.aborted) session.expire(snapshot)
-    if (response.status === 403) session.reportDenied(snapshot)
     return response
   }
 }

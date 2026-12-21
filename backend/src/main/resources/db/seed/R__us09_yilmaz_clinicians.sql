@@ -33,7 +33,7 @@ INSERT INTO staff_members (id, role_id, first_name, last_name, title)
 SELECT v.id, r.id, v.first_name, v.last_name, v.title
 FROM physician_role r
 CROSS JOIN (VALUES
-    ('5f595750-b5aa-cbd5-123a-22bb1d220247'::uuid, 'Halil', 'KURMACA', 'Uzm. Dr.'),
+    ('5f595750-b5aa-cbd5-123a-22bb1d220247'::uuid, 'Habib', 'YAZAR', 'Uzm. Prof.'),
     ('0f7987a0-b28a-5b35-953b-8caa4d250d57'::uuid, 'Ahmet', 'ÇELİK', 'Dr. Öğr. Üyesi'),
     ('5e9932f6-df68-53b3-9309-af1f46930de0'::uuid, 'Mehmet', 'YILDIRIM', 'Uzm. Dr.'),
     ('21e2a9c9-04a7-51cd-bb50-8652e2278c37'::uuid, 'Ayşe', 'ÖZDEMİR', 'Doç. Dr.'),
@@ -61,14 +61,6 @@ CROSS JOIN (VALUES
     ('57b4000a-ec3d-535c-9a7d-7ab8b397e066'::uuid, 'Gökhan', 'YILMAZ', 'Doç. Dr.')
 ) AS v(id, first_name, last_name, title)
 ON CONFLICT (id) DO NOTHING;
-
--- The first physician carried a team member's name and an academic title that does not exist.
--- Rows above are never overwritten, so databases seeded earlier are corrected here. A record that
--- an administrator has renamed since then stays as it is.
-UPDATE staff_members
-   SET first_name = 'Halil', last_name = 'KURMACA', title = 'Uzm. Dr.'
- WHERE id = '5f595750-b5aa-cbd5-123a-22bb1d220247'
-   AND first_name = 'Habib' AND last_name = 'YAZAR';
 
 -- Resolve department IDs by name because the existing demo seed
 -- may already contain departments with different UUIDs.

@@ -1,5 +1,6 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { roleLabels } from '../../auth/routing'
+import { auditLogsPath, roleLabels } from '../../auth/routing'
+import { PageHeading } from '../../components/PageHeading'
 import { DateField } from '../../components/DateField'
 import { calendarDateValue, isDateOnly } from '../../components/dateOnly'
 import { useReportRefresh, type RefreshReport } from '../../components/refreshFeedback'
@@ -42,10 +43,7 @@ export function AuditLogsPage({ service, refreshVersion, reportRefresh }: {
   }
 
   return <section className="intro admin-page" aria-labelledby="page-title">
-    <div className="page-heading">
-      <h1 id="page-title" tabIndex={-1}>Audit logs</h1>
-      <p className="muted">Review activity by actor, action or date.</p>
-    </div>
+    <PageHeading path={auditLogsPath} />
     {service ? <>
       <Alert tone="warning">DEMO MODE — SYNTHETIC AUDIT EVENTS</Alert>
       <Card>
