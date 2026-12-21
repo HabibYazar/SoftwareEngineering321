@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { RolePermissionEditor, staffRoleLabel } from './RolePermissionEditor'
+import type { Permission } from '../auth/permissions'
 import { isPhysicianRole, roles, type Role } from '../auth/types'
 import { normalizeUsername, usernameHint, validUsername } from '../auth/username'
 import { hospitalDate } from '../appointments/model'
@@ -7,6 +8,7 @@ import { Alert, Button, Card, TextField } from '../components/ui'
 import { useFeedback } from '../components/FeedbackProvider'
 import { useReportRefresh, type RefreshReport } from '../components/refreshFeedback'
 import { DateField } from '../components/DateField'
+import { MissingPermission } from '../components/MissingPermission'
 import { useResource } from '../components/useResource'
 import { WorkflowError, workflowFieldMessage, workflowMessage } from '../sprintWorkflows/http'
 import { useAction } from '../sprintWorkflows/ui'
@@ -90,8 +92,10 @@ export function HttpAuditLogsPage({ service, refreshVersion, reportRefresh }: {
 type StaffDraft = ApiNewStaff & { id?: string; version?: number; originalUsername?: string; originalRole?: Role }
 const initialDraft: StaffDraft = { username: '', firstName: '', lastName: '', title: '', role: 'Receptionist', password: '' }
 
-export function HttpStaffManagementPage({ service, username, refreshVersion, reportRefresh, onRenameSelf }: {
+// Hesaplar, departmanlar ve izin matrisi ayrı izinlerdir; her bölüm yalnızca kendi izni varsa yüklenir ve gösterilir.
+export function HttpStaffManagementPage({ service, username, can, canRename, onPermissionsChange, refreshVersion, reportRefresh, onRenameSelf }: {
   service: ApiStaffService; username: string | null; refreshVersion: number; reportRefresh?: RefreshReport
+  can: (permission: Permission) => boolean; canRename: boolean; onPermissionsChange?: () => void
   onRenameSelf?: (previous: string, next: string) => void
 }) {
   const [draft, setDraft] = useState<StaffDraft | null>(null)
@@ -110,16 +114,21 @@ export function HttpStaffManagementPage({ service, username, refreshVersion, rep
   const loadAccounts = useCallback((signal: AbortSignal) => service.list(signal), [service])
   const loadDepartments = useCallback((signal: AbortSignal) => service.departments(signal), [service])
   const loadMatrix = useCallback((signal: AbortSignal) => service.matrix(signal), [service])
-  const accountResource = useResource(loadAccounts, refreshVersion)
-  const departmentResource = useResource(loadDepartments, refreshVersion)
-  const matrixResource = useResource(loadMatrix, refreshVersion)
+  const mayManageAccounts = can('manageDemoStaff')
+  const mayManageDepartments = can('manageDepartments')
+  const mayManageMatrix = can('manageRolePermissions')
+  const mayListDepartments = can('viewDoctors')
+  const accountResource = useResource(mayManageAccounts ? loadAccounts : null, refreshVersion)
+  const departmentResource = useResource(mayListDepartments && (mayManageAccounts || mayManageDepartments) ? loadDepartments : null, refreshVersion)
+  const matrixResource = useResource(mayManageMatrix ? loadMatrix : null, refreshVersion)
   const statuses = [accountResource.state.status, departmentResource.state.status, matrixResource.state.status]
   useReportRefresh(reportRefresh, refreshVersion, action.busy || statuses.includes('loading') ? 'loading'
     : statuses.includes('error') ? 'error' : 'success')
   const busy = action.busy || accountResource.state.status !== 'success'
   const departments = departmentResource.lastSuccess?.data
   const matrix = matrixResource.lastSuccess?.data
-  const distinctDoctor = matrix?.roles.some(item => item.role === 'Doctor') ?? false
+  // Matrisi göremeyen hesap için ayrı Doctor rolü (V21) varsayılır.
+  const distinctDoctor = matrix?.roles.some(item => item.role === 'Doctor') ?? !mayManageMatrix
   const selectableRoles = roles.filter(role => role !== 'Doctor' || distinctDoctor || draft?.role === 'Doctor')
   const labelRole = (role: Role) => staffRoleLabel(role, distinctDoctor)
   const accountsData = accountResource.lastSuccess?.data
@@ -195,7 +204,9 @@ export function HttpStaffManagementPage({ service, username, refreshVersion, rep
                 {account.status === 'ACTIVE' ? 'Active' : account.status === 'DEACTIVATED' ? 'Deactivated' : 'Unknown'}
               </span>
             </header>
-            {isPhysicianRole(account.role) && <label className="field">Department
+            {isPhysicianRole(account.role) && !mayManageDepartments && mayListDepartments && <p>Department:{' '}
+              {account.departmentId ? departments?.find(item => item.id === account.departmentId)?.name ?? 'Unavailable' : 'Unassigned'}</p>}
+            {isPhysicianRole(account.role) && mayManageDepartments && mayListDepartments && <label className="field">Department
               <select className="text-field" aria-label={'Department for ' + account.username}
                 value={account.departmentId ?? ''} disabled={busy || departmentResource.state.status !== 'success'} onChange={event => {
                   const id = event.target.value || null
@@ -227,8 +238,9 @@ export function HttpStaffManagementPage({ service, username, refreshVersion, rep
       {draft && <Card className="admin-edit-card">
         <h2 ref={editorHeading} tabIndex={-1}>{draft.id ? 'Edit staff account' : 'Create staff account'}</h2>
         <form className="admin-filters" onSubmit={save} autoComplete="off">
-          <TextField label="Username" required maxLength={50} disabled={busy}
-            autoCapitalize="none" spellCheck={false} error={usernameError} hint={usernameHint}
+          <TextField label="Username" required maxLength={50} disabled={busy || (!!draft.id && !canRename)}
+            autoCapitalize="none" spellCheck={false} error={usernameError}
+            hint={draft.id && !canRename ? 'Only an Administrator can change a username.' : usernameHint}
             value={draft.username} onChange={event => { setUsernameError(''); setDraft({ ...draft, username: event.target.value }) }} />
           <TextField label="First name" required maxLength={100} disabled={busy} value={draft.firstName}
             onChange={event => setDraft({ ...draft, firstName: event.target.value })} />
@@ -241,7 +253,7 @@ export function HttpStaffManagementPage({ service, username, refreshVersion, rep
             onChange={event => setDraft({ ...draft, role: event.target.value as Role })}>
             {selectableRoles.map(role => <option key={role} value={role}>{labelRole(role)}</option>)}
           </select>{lockRole && <p className="field-hint" id="real-staff-role-hint">{username
-            ? 'Your Administrator role is locked while signed in.' : 'Sign in again to enable role changes.'}</p>}</div>
+            ? 'Your own role is locked while signed in.' : 'Sign in again to enable role changes.'}</p>}</div>
           {!draft.id && <TextField label="Temporary password (12–72 bytes)" type="password" autoComplete="new-password"
             required minLength={12} maxLength={72} disabled={busy} value={draft.password}
             onChange={event => setDraft({ ...draft, password: event.target.value })} />}
@@ -269,9 +281,10 @@ export function HttpStaffManagementPage({ service, username, refreshVersion, rep
         </form>
       </Card>}
     </>}
+    {mayManageDepartments && !mayListDepartments && <MissingPermission permissions={['viewDoctors']} subject="Managing departments" />}
     {departmentResource.state.status === 'loading' && <p role="status">Loading departments…</p>}
     {departmentResource.state.status === 'error' && <Alert tone="error">Departments could not be loaded. {workflowMessage(departmentResource.state.error)}</Alert>}
-    {departments && <Card className="live-departments-card">
+    {departments && mayManageDepartments && <Card className="live-departments-card">
         <h2>Departments</h2>
         <form className="admin-filters live-department-form" onSubmit={event => {
           event.preventDefault()
@@ -299,7 +312,8 @@ export function HttpStaffManagementPage({ service, username, refreshVersion, rep
         const label = enabled ? 'Grant' : 'Revoke'
         confirm({ title: label + ' role permission?', description: label + ' ' + code + ' for ' + labelRole(role) + '.',
           action: label + ' permission', danger: !enabled },
-          () => void operate(signal => service.setRolePermission(role, code, enabled, signal), 'Role permissions updated.'))
+          () => void operate(signal => service.setRolePermission(role, code, enabled, signal), 'Role permissions updated.')
+            .then(saved => { if (saved) onPermissionsChange?.() }))
       }} />}
   </section>
 }

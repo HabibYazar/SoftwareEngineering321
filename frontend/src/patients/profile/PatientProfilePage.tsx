@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
-import { hasPermission } from '../../auth/permissions'
 import { patientSearchPath } from '../../auth/routing'
 import { ClinicalPanels } from '../../clinicalRecords/ClinicalPanels'
 import { useClinicalDrafts, type PanelDraft } from '../../clinicalRecords/usePanelDraft'
@@ -42,7 +41,7 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
   patientId: string | null; sprint?: SprintServices | null; registerHeader?: RegisterHeaderRefresh; onClinicalDraft?: PanelDraft
 }) {
   const load = props.mode === 'edit' ? props.service.load : props.load
-  const { getAccessToken, role } = useAuth()
+  const { getAccessToken, can } = useAuth()
   const read = useCallback((signal: AbortSignal) => load(patientId!, getAccessToken(), signal), [load, patientId, getAccessToken])
   const profile = useRefreshableResource(patientId ? read : null, 'Patient profile', patientProfileMockEnabled)
   const record = profile.state
@@ -58,7 +57,7 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
   const [clinicalOpen, setClinicalOpen] = useState(false)
   const [clinicalOpened, setClinicalOpened] = useState(false)
   const historyService = sprint && (sprint.mode === 'demo') === patientProfileMockEnabled
-    && hasPermission(role, 'viewClinicalHistory') ? sprint.encounters ?? sprint.examinations : null
+    && can('viewClinicalHistory') ? sprint.encounters ?? sprint.examinations : null
   const historyAction = historyService && sprint?.clinical && <>
     <Button variant="secondary" aria-expanded={historyOpen}
       onClick={() => setHistoryOpen(open => !open)}>{historyOpen ? 'Hide previous examinations' : 'Show previous examinations'}</Button>
@@ -102,10 +101,10 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
     </Card>
     {props.mode === 'view' && patientId && !error && record.status === 'success' && clinicalOpened && historyService && sprint?.clinical
       && <div className="sprint-stack" hidden={!clinicalOpen}><ClinicalPanels service={sprint.clinical} patientId={patientId}
-        demo={sprint.mode === 'demo'} demoPdf={sprint.demoPdf} reportDraft={clinicalDraft.report} /></div>}
+        canEdit={can('editClinicalRecords')} demo={sprint.mode === 'demo'} demoPdf={sprint.demoPdf} reportDraft={clinicalDraft.report} /></div>}
     {patientId && !error && record.status === 'success' && historyOpen && historyService && sprint?.clinical
       && <PatientExaminationHistory service={historyService} clinical={sprint.clinical} patientId={patientId}
-        laboratory={hasPermission(role, 'viewLabResults') ? sprint.laboratory : null} demo={sprint.mode === 'demo'} />}
+        laboratory={can('viewLabResults') ? sprint.laboratory : null} demo={sprint.mode === 'demo'} />}
   </section>
 }
 

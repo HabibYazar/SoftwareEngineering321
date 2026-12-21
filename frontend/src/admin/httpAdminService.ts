@@ -63,10 +63,12 @@ const auditEntry = (value: unknown): value is ApiAuditEntry => object(value)
 export function createHttpAdminServices(session: AuthSession): { apiAudit: ApiAuditService; apiStaff: ApiStaffService } {
   const audit = createAuthorizedRequest(session, 'viewAuditLogs')
   const staff = createAuthorizedRequest(session, 'manageDemoStaff')
+  const departments = createAuthorizedRequest(session, 'manageDepartments')
+  const matrix = createAuthorizedRequest(session, 'manageRolePermissions')
   const directory = createAuthorizedRequest(session, 'viewDoctors')
 
-  async function staffResult(path: string, init?: RequestInit) {
-    const item = await httpJson(staff, path, init)
+  async function staffResult(path: string, init?: RequestInit, request = staff) {
+    const item = await httpJson(request, path, init)
     assertResponse(staffRow(item))
     return item
   }
@@ -90,7 +92,7 @@ export function createHttpAdminServices(session: AuthSession): { apiAudit: ApiAu
       async list(signal) { return listOf(await httpJson(staff, '/staff-accounts', { signal }), staffRow) },
       async departments(signal) { return listOf(await httpJson(directory, '/departments', { signal }), department) },
       async matrix(signal) {
-        const result = await httpJson(staff, '/role-permissions', { signal })
+        const result = await httpJson(matrix, '/role-permissions', { signal })
         assertResponse(object(result))
         return { permissions: listOf(result.permissions, permission), roles: listOf(result.roles, grants) }
       },
@@ -106,16 +108,16 @@ export function createHttpAdminServices(session: AuthSession): { apiAudit: ApiAu
       },
       assignDepartment(id, departmentId, signal) { return staffResult('/staff-accounts/' + pathId(id) + '/department', {
         signal, method: 'PUT', ...jsonBody({ departmentId: departmentId ? pathId(departmentId) : null }),
-      }) },
+      }, departments) },
       async createDepartment(name, signal) {
-        const item = await httpJson(staff, '/departments', { signal, method: 'POST', ...jsonBody({ name }) })
+        const item = await httpJson(departments, '/departments', { signal, method: 'POST', ...jsonBody({ name }) })
         assertResponse(department(item))
         return item
       },
       async setRolePermission(targetRole, code, granted, signal) {
         // Never accept arbitrary code as a path segment from the UI.
         assertResponse(/^[A-Z][A-Z0-9_]+$/.test(code) && role(targetRole))
-        await httpResponse(staff, '/role-permissions/' + encodeURIComponent(targetRole) + '/' + code,
+        await httpResponse(matrix, '/role-permissions/' + encodeURIComponent(targetRole) + '/' + code,
           { signal, method: granted ? 'PUT' : 'DELETE' })
       },
     },

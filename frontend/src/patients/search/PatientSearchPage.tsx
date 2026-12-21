@@ -25,7 +25,7 @@ const searchModes: { value: SearchMode; label: string }[] = [
 
 // Profil düzenlenirken arama bellekte kalır. İş akışından ayrılınca ölçütler ve sonuçlar kaldırılır.
 export function PatientSearchPage({ service, refreshVersion, onRefreshReady, reportRefresh, active, recentPatients }: PatientSearchPageProps) {
-  const { getAccessToken, role } = useAuth()
+  const { getAccessToken, role, granted } = useAuth()
   const [mode, setMode] = useState<SearchMode>('nationalId')
   const [prefixOnly, setPrefixOnly] = useState(false)
   const [input, setInput] = useState('')
@@ -162,16 +162,16 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
           repeatSearch()
         }}>Try again</Button>}
       </>}
-      {lastResults.length > 0 && <PatientResultList patients={lastResults} role={role} />}
+      {lastResults.length > 0 && <PatientResultList patients={lastResults} role={role} granted={granted} />}
     </section>
     {/* Gerçek arama ölçüt ister. Oturum özeti ve sentetik liste bu uç noktayı kullanmaz. */}
     {recentPatients.length > 0 && <section className="patient-search-results patient-list--session" aria-labelledby="recent-patients">
       <h2 id="recent-patients">Recently registered in this session</h2>
-      <PatientResultList patients={recentPatients} role={role} />
+      <PatientResultList patients={recentPatients} role={role} granted={granted} />
     </section>}
     {demoPatients && <section className="patient-search-results patient-list--additional" aria-labelledby="patient-list-heading">
       <h2 id="patient-list-heading">Demo patient list</h2>
-      {demoPatients.length > 0 ? <PatientResultList patients={demoPatients} role={role} />
+      {demoPatients.length > 0 ? <PatientResultList patients={demoPatients} role={role} granted={granted} />
         : <p className="muted">No synthetic patients are available.</p>}
     </section>}
   </section>

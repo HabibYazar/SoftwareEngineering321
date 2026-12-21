@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { hospitalDate, isFutureAppointmentDay, slotTime, statusLabel, type AppointmentService, type AppointmentStatus, type ScheduleItem } from '../appointments/model'
 import { DailyTimeline } from '../appointments/DailyTimeline'
+import { useAuth } from '../auth/AuthProvider'
 import { ClinicalNoteEditor } from '../clinicalRecords/ClinicalNoteEditor'
 import { ClinicalPanels } from '../clinicalRecords/ClinicalPanels'
 import type { ClinicalRecordsService } from '../clinicalRecords/model'
@@ -8,6 +9,7 @@ import { useClinicalDrafts } from '../clinicalRecords/usePanelDraft'
 import { DateField } from '../components/DateField'
 import { adjacentCalendarDate, formatDateOnly, isDateOnly } from '../components/dateOnly'
 import { useFeedback } from '../components/FeedbackProvider'
+import { MissingPermission } from '../components/MissingPermission'
 import type { RegisterHeaderRefresh } from '../components/refresh'
 import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
 import { useResource } from '../components/useResource'
@@ -27,13 +29,21 @@ type ScheduleProps = {
 
 const ignoreDraft = () => {}
 
-export function PhysicianSchedulePage(props: ScheduleProps) {
-  const demo = props.services.mode === 'demo'
+// Kendi programı yalnızca hekimin olur; diğer roller doktoru seçer ve bunun için iki izin daha gerekir.
+const selectionPermissions = ['viewAppointments', 'viewDoctors'] as const
+
+export function PhysicianSchedulePage({ services, ...props }: ScheduleProps) {
+  const { can } = useAuth()
+  const missing = props.selectClinician ? selectionPermissions.filter(permission => !can(permission)) : []
+  // İzni olmayan bölümün servisi verilmez; ekran o bölümü çizmez ve isteği göndermez.
+  const visible = can('viewClinicalHistory') ? { ...services, laboratory: can('viewLabResults') ? services.laboratory : null }
+    : { ...services, clinical: null, encounters: null, examinations: null, laboratory: null }
+  const demo = services.mode === 'demo'
   return <WorkflowPage title="Physician schedule" description={props.selectClinician
     ? 'Select a doctor and date to review appointments and clinical records.'
     : 'Review your own appointments and open patient clinical records.'} demo={demo}>
-    {props.services.appointments
-      ? <Schedule service={props.services.appointments} {...props} />
+    {missing.length ? <MissingPermission permissions={missing} subject="Opening a doctor’s schedule" /> : services.appointments
+      ? <Schedule service={services.appointments} services={visible} {...props} />
       : <Alert>The schedule service is unavailable for this sign-in.</Alert>}
   </WorkflowPage>
 }
@@ -60,6 +70,9 @@ function Schedule({ service, services, onDirtyChange, onNoteSavingChange, reques
   const action = useAction()
   const { confirm } = useFeedback()
   const { encounters, examinations, clinical, laboratory, demoPdf } = services
+  const { can } = useAuth()
+  const mayExamine = can('manageExaminations')
+  const mayWriteNote = can('editClinicalNote')
   const patientId = selected?.patientId
   const loadHistory = useCallback((signal: AbortSignal) => encounters!.previous(patientId!, signal), [encounters, patientId])
   const history = useRefreshableResource(encounters && patientId ? loadHistory : null, 'Examination history', demo)
@@ -116,7 +129,7 @@ function Schedule({ service, services, onDirtyChange, onNoteSavingChange, reques
   }
 
   function transition() {
-    if (!assignedPhysicianActions || !current || !row || (!encounters && !examinations)
+    if (!assignedPhysicianActions || !mayExamine || !current || !row || (!encounters && !examinations)
       || pending || action.pending() || pendingNoteSave.current || waitingForRecovery) return
     const nextAction = examinationAction(row.status, demo)
     if (!nextAction || (nextAction === 'start' && isFutureAppointmentDay(row.startsAt))
@@ -189,19 +202,23 @@ function Schedule({ service, services, onDirtyChange, onNoteSavingChange, reques
         {current && encounters && !waitingForRecovery && !encounterId && (complete || row.status === 'COMPLETED')
           && <Alert tone="error">The examination could not be verified for this appointment. Refresh the history and try again.</Alert>}
         {assignedPhysicianActions && complete && noteDirty && !noteSaving && <Alert>Save or discard your note changes before completing the examination.</Alert>}
-        {assignedPhysicianActions && complete && encounterId && !noteDirty && !noteSaving && !savedDiagnosis && <Alert>Save a note with a diagnosis before completing the examination.</Alert>}
+        {assignedPhysicianActions && complete && encounterId && mayWriteNote && !noteDirty && !noteSaving && !savedDiagnosis && <Alert>Save a note with a diagnosis before completing the examination.</Alert>}
         {assignedPhysicianActions && futureStart && row.status === 'SCHEDULED' && <Alert>This appointment can be started on its scheduled day or later.</Alert>}
         {!assignedPhysicianActions && examinationAction(row.status, false) &&
           <Alert>The server requires the assigned physician to start or complete this examination and save its note.</Alert>}
+        {!clinical && <MissingPermission permissions={['viewClinicalHistory']} subject="Opening the clinical record" />}
+        {clinical && assignedPhysicianActions && examinationAction(row.status, demo) && !(mayExamine && mayWriteNote)
+          && <MissingPermission permissions={(['manageExaminations', 'editClinicalNote'] as const).filter(permission => !can(permission))}
+            subject="Carrying out this examination" />}
         <div className="admin-actions">
-          {current && (encounters || examinations) && <ExaminationActionButton status={row.status} demo={demo}
+          {current && (encounters || examinations) && (mayExamine || !assignedPhysicianActions) && <ExaminationActionButton status={row.status} demo={demo}
             busy={action.busy} disabled={!assignedPhysicianActions || pending || waitingForRecovery || futureStart
               || (complete && (!savedDiagnosis || noteDirty || noteSaving))} onClick={transition} />}
         </div>
       </Card>
-      {clinical && <ClinicalPanels key={row.id} service={clinical} patientId={row.patientId} demo={demo}
-        demoPdf={demoPdf} reportDraft={clinicalDraft.report} />}
-      {clinical && encounterId && (assignedPhysicianActions ? <ClinicalNoteEditor key={'clinical-note:' + encounterId} service={clinical} row={row}
+      {clinical && <ClinicalPanels key={row.id} service={clinical} patientId={row.patientId}
+        canEdit={can('editClinicalRecords')} demo={demo} demoPdf={demoPdf} reportDraft={clinicalDraft.report} />}
+      {clinical && encounterId && (assignedPhysicianActions && (mayWriteNote || noteDirty) ? <ClinicalNoteEditor key={'clinical-note:' + encounterId} service={clinical} row={row}
         encounterId={encounterId} onDirtyChange={setNoteDirty} onSavingChange={sendSaving} onSavedDiagnosis={sendSavedDiagnosis} demo={demo}
         transitioning={action.busy} canSave={() => !action.pending()} /> :
         <ReadExaminationNote service={clinical} encounterId={encounterId} patientId={row.patientId} />)}

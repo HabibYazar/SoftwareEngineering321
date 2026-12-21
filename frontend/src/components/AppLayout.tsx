@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { homePath, roleLabels } from '../auth/routing'
+import type { GrantedCodes } from '../auth/permissions'
 import type { Role } from '../auth/types'
 import { ThemeToggle } from '../theme/ThemeToggle'
 import { NavigationControls } from './NavigationControls'
@@ -8,6 +9,7 @@ import { Icon } from './ui'
 
 interface AppLayoutProps {
   role: Role | null
+  granted?: GrantedCodes
   route: string
   busy: boolean
   onSignOut: () => void

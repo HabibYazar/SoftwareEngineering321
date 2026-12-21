@@ -12,8 +12,8 @@ import { usePanelDraft, type PanelDraft } from './usePanelDraft'
 const labels: Record<ReportInput['type'], string> = { SICK_LEAVE: 'Sick leave', HEALTH: 'Health', OTHER: 'Other' }
 const empty = (): ReportInput => ({ type: 'HEALTH', title: '', reportDate: hospitalDate(), content: '' })
 
-export function ReportPanel({ service, patientId, demo, demoPdf, onDraft }: {
-  service: ClinicalRecordsService; patientId: string; demo: boolean; demoPdf?: () => File; onDraft?: PanelDraft
+export function ReportPanel({ service, patientId, canEdit, demo, demoPdf, onDraft }: {
+  service: ClinicalRecordsService; patientId: string; canEdit: boolean; demo: boolean; demoPdf?: () => File; onDraft?: PanelDraft
 }) {
   const today = hospitalDate()
   const load = useCallback((signal: AbortSignal) => service.reports(patientId, signal), [service, patientId])
@@ -25,7 +25,8 @@ export function ReportPanel({ service, patientId, demo, demoPdf, onDraft }: {
   const fileInput = useRef<HTMLInputElement>(null)
   const action = useAction()
   const download = useAction()
-  usePanelDraft(onDraft, Boolean(draft.title || draft.content || file || draft.type !== 'HEALTH' || draft.reportDate !== today), action.busy)
+  const dirty = Boolean(draft.title || draft.content || file || draft.type !== 'HEALTH' || draft.reportDate !== today)
+  usePanelDraft(onDraft, dirty, action.busy)
   const get = useCallback((signal: AbortSignal) => service.report(patientId, selected!, signal), [service, patientId, selected])
   const detail = useResource(selected ? get : null)
 
@@ -79,7 +80,8 @@ export function ReportPanel({ service, patientId, demo, demoPdf, onDraft }: {
         onClick={() => downloadPdf(report)}>Download PDF</Button>}
       <Button variant="tertiary" onClick={() => { setSelected(null); download.clear() }}>Close report</Button></div>
     </div>}</Resource>
-    <h3>Create a report</h3>
+    {/* Yazma izni kalkınca yarım kalmış taslak kaybolmaz; kaydetme sunucuda reddedilir. */}
+    {(canEdit || dirty) && <><h3>Create a report</h3>
     <form className="sprint-stack" onSubmit={submit} noValidate>
       <div className="admin-filters">
         <SelectField label="Report type" value={draft.type} disabled={action.busy} error={fields.type || action.fieldError('type')}
@@ -105,6 +107,6 @@ export function ReportPanel({ service, patientId, demo, demoPdf, onDraft }: {
           <Button variant="tertiary" disabled={action.busy} onClick={clearFile}>Remove attachment</Button></>}
         <Button type="submit" disabled={action.busy} loading={action.busy}>Save report</Button>
       </div>
-    </form>
+    </form></>}
   </Card>
 }

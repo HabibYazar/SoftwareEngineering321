@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { hospitalDate, statusLabel } from '../appointments/model'
+import { hasPermission, type GrantedCodes, type Permission } from '../auth/permissions'
 import { isPhysicianRole, type Role } from '../auth/types'
 import { MetricChart, type Metric } from '../components/MetricChart'
 import type { RegisterHeaderRefresh } from '../components/refresh'
@@ -14,13 +15,14 @@ import { WardAnalytics } from './WardAnalytics'
 type Overview = { kind: 'administrator'; wards: Ward[] }
   | { kind: 'summary'; title: string; total: number; metrics: Metric[] }
 
-export function WorkspaceOverview({ role, sprint, directory, registerHeader }: {
-  role: Role; sprint: SprintServices | null; directory?: DirectoryServices; registerHeader?: RegisterHeaderRefresh
+export function WorkspaceOverview({ role, granted, sprint, directory, registerHeader }: {
+  role: Role; granted?: GrantedCodes; sprint: SprintServices | null; directory?: DirectoryServices; registerHeader?: RegisterHeaderRefresh
 }) {
+  const can = (permission: Permission) => hasPermission(role, permission, granted)
   const area = sprint?.mode !== 'http' ? null
-    : isPhysicianRole(role) && sprint.appointments ? 'schedule'
-    : (role === 'Administrator' || role === 'Nurse') && sprint.wards ? 'wards'
-    : role === 'Receptionist' && directory?.modes.staff === 'http' ? 'directory' : null
+    : isPhysicianRole(role) && sprint.appointments && can('viewOwnSchedule') ? 'schedule'
+    : (role === 'Administrator' || role === 'Nurse') && sprint.wards && can('viewWardDemo') ? 'wards'
+    : role === 'Receptionist' && directory?.modes.staff === 'http' && can('viewDoctors') ? 'directory' : null
   const load = useCallback(async (signal: AbortSignal): Promise<Overview> => {
     if (area === 'schedule') {
       const date = hospitalDate()

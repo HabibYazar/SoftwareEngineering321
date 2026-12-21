@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { hasPermission } from '../auth/permissions'
 import { useAuth } from '../auth/AuthProvider'
 import { Alert, Button, Card, TextField } from '../components/ui'
 import { PatientDetailFields, PatientRelativeFields } from './PatientDetailFields'
@@ -22,7 +21,7 @@ type Feedback = { tone: 'info' | 'error'; message: string }
 
 // Resepsiyon görevlisi için form durumu yalnızca bu ekran açıkken bellekte tutulur.
 export function PatientRegistrationPage({ service, onDirtyChange, onRegistered }: PatientRegistrationPageProps) {
-  const { getAccessToken, role } = useAuth()
+  const { getAccessToken, can } = useAuth()
   const [entry, setEntry] = useState<RegistrationEntry>({
     draft: emptyRegistration, includeRelative: false, registered: null,
   })
@@ -121,7 +120,7 @@ export function PatientRegistrationPage({ service, onDirtyChange, onRegistered }
       <p className="muted">Enter the patient’s details using synthetic data only.</p>
     </div>
     {registrationMockEnabled && <Alert tone="warning">Demo registration is active. Records are synthetic and temporary.</Alert>}
-    {registered ? <RegistrationSuccess patient={registered} canEdit={hasPermission(role, 'editPatients')}
+    {registered ? <RegistrationSuccess patient={registered} canEdit={can('editPatients') && can('viewPatientProfiles')}
       noticeRef={notice} onRegisterAnother={() => { focusAfterRender.current = 'first'; setEntry(current => ({ ...current, registered: null })) }} /> : <Card className="form-surface">
       {feedback && <div ref={notice} tabIndex={-1} className="registration-feedback">
         <Alert tone={feedback.tone}>{feedback.message}</Alert>

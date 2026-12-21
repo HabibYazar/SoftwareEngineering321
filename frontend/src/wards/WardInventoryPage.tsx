@@ -12,22 +12,22 @@ type Draft = { type: 'ward'; id?: string; active?: boolean; value: string }
   | { type: 'bed'; id?: string; wardId: string; value: string; version?: number }
 type StatusDraft = { bed: InventoryBed; status: ManualBedStatus; reason: string }
 
-export function WardInventoryPage({ canManage, ...props }: Props & { canManage: boolean }) {
+export function WardInventoryPage({ canManage, canChangeStatus = true, ...props }: Props & { canManage: boolean; canChangeStatus?: boolean }) {
   return <WorkflowPage title="Ward and bed management" description="Review ward inventory, manage beds and update bed status." demo={props.demo}>
-    {props.service ? <WardInventory service={props.service} demo={props.demo} canManage={canManage} registerHeader={props.registerHeader} />
+    {props.service ? <WardInventory service={props.service} demo={props.demo} canManage={canManage} canChangeStatus={canChangeStatus} registerHeader={props.registerHeader} />
       : <Card className="sprint-stack"><h2>Ward inventory</h2>
         <Alert>Ward and bed management is unavailable. The server currently provides the occupancy census only.</Alert>
         <p><a href={'#' + wardOccupancyPath}>View ward occupancy</a></p>
         <div className="admin-actions">
           {canManage && <><Button disabled>Add ward</Button><Button disabled>Add bed</Button></>}
-          <Button disabled>Change bed status</Button>
+          {canChangeStatus && <Button disabled>Change bed status</Button>}
         </div>
       </Card>}
   </WorkflowPage>
 }
 
-function WardInventory({ service, demo, canManage, registerHeader }: Required<Pick<Props, 'service' | 'demo'>>
-  & Pick<Props, 'registerHeader'> & { canManage: boolean }) {
+function WardInventory({ service, demo, canManage, canChangeStatus, registerHeader }: Required<Pick<Props, 'service' | 'demo'>>
+  & Pick<Props, 'registerHeader'> & { canManage: boolean; canChangeStatus: boolean }) {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [status, setStatus] = useState<StatusDraft | null>(null)
   const [error, setError] = useState('')
@@ -105,7 +105,7 @@ function WardInventory({ service, demo, canManage, registerHeader }: Required<Pi
       </Card>}
       {!wards.length && <p role="status">No wards in the inventory.</p>}
       {wards.map(ward => <WardCard key={ward.id} ward={ward} blocked={blocked}
-        canManage={canManage} onEditWard={() => startEdit({ type: 'ward', id: ward.id, value: ward.name, active: ward.active })}
+        canManage={canManage} canChangeStatus={canChangeStatus} onEditWard={() => startEdit({ type: 'ward', id: ward.id, value: ward.name, active: ward.active })}
         onEditBed={bed => startEdit({ type: 'bed', id: bed.id, value: bed.label, wardId: ward.id, version: bed.version })}
         onStatus={startStatus} onActivate={() => {
           const verb = ward.active ? 'Close' : 'Reopen'
@@ -123,8 +123,8 @@ function WardInventory({ service, demo, canManage, registerHeader }: Required<Pi
   </>
 }
 
-function WardCard({ ward, blocked, canManage, onEditWard, onEditBed, onStatus, onActivate, onRemoveBed }: {
-  ward: InventoryWard; blocked: boolean; canManage: boolean; onEditWard: () => void; onActivate: () => void
+function WardCard({ ward, blocked, canManage, canChangeStatus, onEditWard, onEditBed, onStatus, onActivate, onRemoveBed }: {
+  ward: InventoryWard; blocked: boolean; canManage: boolean; canChangeStatus: boolean; onEditWard: () => void; onActivate: () => void
   onEditBed: (bed: InventoryBed) => void; onStatus: (bed: InventoryBed) => void; onRemoveBed: (bed: InventoryBed) => void
 }) {
   return <Card className="sprint-stack"><div className="admin-heading-row"><h2>{ward.name}</h2>
@@ -136,7 +136,7 @@ function WardCard({ ward, blocked, canManage, onEditWard, onEditBed, onStatus, o
     {ward.beds.length ? <ul className="clinical-card-list">{ward.beds.map(bed => <li key={bed.id}>
       <div><strong>{bed.label}</strong><p>{bedStatusLabels[bed.status]}</p>{bed.reason && <p>{bed.reason}</p>}</div>
       <div className="admin-actions">
-        <Button variant="secondary" disabled={blocked || bed.status === 'OCCUPIED'} onClick={() => onStatus(bed)}>Change status</Button>
+        {canChangeStatus && <Button variant="secondary" disabled={blocked || bed.status === 'OCCUPIED'} onClick={() => onStatus(bed)}>Change status</Button>}
         {canManage && <>
           <Button variant="secondary" disabled={blocked} onClick={() => onEditBed(bed)}>Edit or move</Button>
           <Button variant="danger" disabled={blocked || bed.status === 'OCCUPIED'} onClick={() => onRemoveBed(bed)}>Remove</Button>

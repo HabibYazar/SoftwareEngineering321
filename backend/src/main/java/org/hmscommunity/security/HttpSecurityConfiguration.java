@@ -43,6 +43,8 @@ public class HttpSecurityConfiguration {
                 .requestMatchers("/api/v1/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").authenticated()
+                // US-05: oturumun kendi izinleri; menü bunlardan kurulur, ayrı bir izin gerekmez.
+                .requestMatchers(HttpMethod.GET, "/api/v1/auth/session").authenticated()
                 // US-02: izinler her istekte oturumla birlikte veritabanından okunur (bkz. Permission).
                 .requestMatchers(HttpMethod.POST, "/api/v1/patients").hasAuthority(Permission.PATIENT_CREATE.authority())
                 .requestMatchers(HttpMethod.GET, "/api/v1/patients").hasAuthority(Permission.PATIENT_VIEW.authority())
