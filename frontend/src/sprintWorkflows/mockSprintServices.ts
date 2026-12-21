@@ -139,6 +139,12 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
         requirePermission('manageAppointments', signal); return structuredClone(doctors.filter(item => item.department === department))
       },
       async slots(id, date, signal) { requirePermission('manageAppointments', signal); return daySlots(id, date) },
+      async available(id, date, signal) {
+        requirePermission('manageAppointments', signal)
+        return daySlots(id, date)
+          .filter(slot => slot.status === 'AVAILABLE')
+          .map(({ startsAt, endsAt }) => ({ startsAt, endsAt }))
+      },
       async schedule({ clinicianId, date }, signal) {
         if (isPhysicianRole(currentRole())) {
           requirePermission('viewOwnSchedule', signal)

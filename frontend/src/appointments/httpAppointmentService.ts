@@ -62,6 +62,13 @@ export function createHttpAppointmentService(request: typeof fetch, dependencies
       const query = new URLSearchParams({ clinicianId: pathId(clinicianId), date })
       return listOf(await httpJson(request, endpoint + '/slots?' + query, { signal }), isDaySlot).sort(chronological)
     },
+    async available(clinicianId, date, signal) {
+      const query = new URLSearchParams({ clinicianId: pathId(clinicianId), date })
+      return listOf(
+        await httpJson(request, endpoint + '/available-slots?' + query, { signal }),
+        isSlot
+      ).sort(chronological)
+    },
     async schedule({ clinicianId, date }, signal) {
       const query = new URLSearchParams()
       if (clinicianId) query.set('clinicianId', pathId(clinicianId))

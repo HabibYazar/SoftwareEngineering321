@@ -26,6 +26,7 @@ export interface AppointmentService {
   departments(signal: AbortSignal): Promise<Department[]>
   clinicians(department: string, signal: AbortSignal): Promise<Clinician[]>
   slots(clinicianId: string, date: string, signal: AbortSignal): Promise<DaySlot[]>
+  available(clinicianId: string, date: string, signal: AbortSignal): Promise<Slot[]>
   schedule(filter: { clinicianId?: string; date?: string }, signal: AbortSignal): Promise<ScheduleItem[]>
   book(patientId: string, clinicianId: string, slot: Slot, signal?: AbortSignal): Promise<Appointment>
   cancel(appointmentId: string, signal?: AbortSignal): Promise<Appointment>

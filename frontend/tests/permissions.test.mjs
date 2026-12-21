@@ -13,23 +13,51 @@ const doctor = '/doctors'
 const register = '/patients/register'
 const search = '/patients/search'
 const adminRoutes = ['/admin/audit-logs', '/admin/staff']
-const workflows = [doctor, register, search, ...adminRoutes, '/appointments', '/schedule/today',
-  '/admin/working-hours', '/laboratory/worklist', '/wards/occupancy', '/wards/admissions',
-  '/wards/management', '/wards/cleaning', '/admin/physician-shifts']
-const permissions = ['viewDoctors', 'registerPatients', 'searchPatients', 'viewAuditLogs', 'manageDemoStaff',
-  'manageAppointments', 'viewOwnSchedule', 'manageWorkingHours', 'enterLabResults', 'viewWardDemo', 'viewAdmissions',
-  'manageWardStatus', 'completeBedCleaning', 'managePhysicianShifts']
+const workflows = [
+  '/beds/capacity',
+  '/patients/register',
+  '/patients/search',
+  '/appointments',
+  '/schedule/today',
+  '/laboratory/worklist',
+  '/wards/occupancy',
+  '/wards/admissions',
+  '/wards/management',
+  '/wards/cleaning',
+  '/doctors',
+  '/admin/staff',
+  '/admin/working-hours',
+  '/admin/physician-shifts',
+  '/admin/audit-logs',
+]
+const permissions = [
+  'viewBedCapacity',
+  'registerPatients',
+  'searchPatients',
+  'manageAppointments',
+  'viewOwnSchedule',
+  'enterLabResults',
+  'viewWardDemo',
+  'viewAdmissions',
+  'manageWardStatus',
+  'completeBedCleaning',
+  'viewDoctors',
+  'manageDemoStaff',
+  'manageWorkingHours',
+  'managePhysicianShifts',
+  'viewAuditLogs',
+]
 const demo = role => ({ role, tokenType: 'Bearer', accessToken: 'synthetic-test-token', expiresAt: new Date(Date.now() + 60_000).toISOString() })
 
 // Beklentiler rota kataloğundan türetilmez. İstemeden genişleyen izinler bu testte görünür.
 for (const role of roles) {
   test(role + ' only sees and opens documented workflows and its own home', () => {
     const expected = {
-      Receptionist: [doctor, register, search, '/appointments', '/wards/occupancy', '/wards/admissions'],
+      Receptionist: ['/beds/capacity', register, search, '/appointments', '/wards/occupancy', '/wards/admissions', doctor],
       Administrator: workflows,
-      Physician: [search, '/schedule/today', '/wards/occupancy', '/wards/admissions'],
-      Doctor: [search, '/schedule/today', '/wards/occupancy', '/wards/admissions'],
-      Nurse: ['/wards/occupancy', '/wards/admissions', '/wards/management'],
+      Physician: ['/beds/capacity', search, '/schedule/today', '/wards/occupancy', '/wards/admissions'],
+      Doctor: ['/beds/capacity', search, '/schedule/today', '/wards/occupancy', '/wards/admissions'],
+      Nurse: ['/beds/capacity', '/wards/occupancy', '/wards/admissions', '/wards/management'],
       LabTechnician: ['/laboratory/worklist'],
       CleaningStaff: ['/wards/cleaning'],
     }[role] ?? []
