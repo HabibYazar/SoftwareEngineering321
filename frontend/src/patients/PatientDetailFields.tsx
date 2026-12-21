@@ -91,7 +91,19 @@ export function PatientDetailFields(props: FieldsProps & { identity: ReactNode }
   const addressId = prefix + '-address'
   const conditionId = prefix + '-condition'
   const genderId = prefix + '-gender'
-  return <fieldset disabled={disabled}>
+  const condition = <div className="field">
+      <label htmlFor={conditionId}>{t("Condition level")}</label>
+      <select id={conditionId} name="conditionLevel" className="text-field" required value={draft.conditionLevel}
+        aria-invalid={Boolean(errors.conditionLevel)} aria-describedby={errors.conditionLevel ? conditionId + '-error' : undefined}
+        onBlur={() => onBlur('conditionLevel')} onChange={event => onChange('conditionLevel', event.target.value as PatientDetailsDraft['conditionLevel'])}>
+        <option value="">{t("Choose a condition level")}</option>
+        <option value="MILD">{t("Mild")}</option>
+        <option value="MODERATE">{t("Moderate")}</option>
+        <option value="ADVANCED">{t("Advanced")}</option>
+      </select>
+      {errors.conditionLevel && <span id={conditionId + '-error'} className="field-error">{t(errors.conditionLevel)}</span>}
+    </div>
+  return <><fieldset className="registration-details" disabled={disabled}>
     <legend>{t("Patient details")}</legend>
     <div className="registration-fields">
       {t(patientField(props, 'firstName', 'First name'))}
@@ -114,6 +126,12 @@ export function PatientDetailFields(props: FieldsProps & { identity: ReactNode }
         </select>
         {errors.gender && <span id={genderId + '-error'} className="field-error">{t(errors.gender)}</span>}
       </div>
+      {condition}
+    </div>
+  </fieldset>
+  <fieldset className="registration-contact" disabled={disabled}>
+    <legend>{t("Contact information")}</legend>
+    <div className="registration-fields">
       <PatientPhoneField {...props} field="phone" label={t("Phone number")} />
       <div className="field registration-wide">
         <label htmlFor={addressId}>{t("Address")}</label>
@@ -123,33 +141,22 @@ export function PatientDetailFields(props: FieldsProps & { identity: ReactNode }
           onBlur={() => onBlur('address')} onChange={event => onChange('address', event.target.value)} />
         {errors.address && <span id={addressId + '-error'} className="field-error">{t(errors.address)}</span>}
       </div>
-      <div className="field">
-        <label htmlFor={conditionId}>{t("Condition level")}</label>
-        <select id={conditionId} name="conditionLevel" className="text-field" required value={draft.conditionLevel}
-          aria-invalid={Boolean(errors.conditionLevel)} aria-describedby={errors.conditionLevel ? conditionId + '-error' : undefined}
-          onBlur={() => onBlur('conditionLevel')} onChange={event => onChange('conditionLevel', event.target.value as PatientDetailsDraft['conditionLevel'])}>
-          <option value="">{t("Choose a condition level")}</option>
-          <option value="MILD">{t("Mild")}</option>
-          <option value="MODERATE">{t("Moderate")}</option>
-          <option value="ADVANCED">{t("Advanced")}</option>
-        </select>
-        {errors.conditionLevel && <span id={conditionId + '-error'} className="field-error">{t(errors.conditionLevel)}</span>}
-      </div>
     </div>
-  </fieldset>
+  </fieldset></>
 }
 
-// Yakın bilgileri gösterildiğinde üç alan da birlikte doldurulur.
-export function PatientRelativeFields(props: FieldsProps & { advanced: boolean }) {
-  return <fieldset disabled={props.disabled}>
+// Yakın bilgileri gösterildiğinde üç alan da birlikte doldurulur. Kapalıyken yalnızca ekleme seçeneği görünür.
+export function PatientRelativeFields({ toggle, open = true, ...props }: FieldsProps & { advanced: boolean; toggle?: ReactNode; open?: boolean }) {
+  return <fieldset className="registration-relative" disabled={props.disabled}>
     <legend>{t("Relative contact")}</legend>
-    <p className="muted registration-relative-note">{t(props.advanced
-      ? 'Required for the Advanced condition level.'
-      : 'Complete all three fields to include this contact.')}</p>
-    <div className="registration-fields">
+    <div className="registration-relative-head">{toggle}
+      <p className="muted">{t(!open || props.advanced
+        ? 'Required for the Advanced condition level.'
+        : 'Complete all three fields to include this contact.')}</p></div>
+    {open && <div className="registration-fields">
       {t(patientField(props, 'relativeFullName', 'Relative’s full name'))}
       {t(patientField(props, 'relativeRelationship', 'Relationship'))}
       <PatientPhoneField {...props} field="relativePhone" label={t("Relative’s phone number")} />
-    </div>
+    </div>}
   </fieldset>
 }

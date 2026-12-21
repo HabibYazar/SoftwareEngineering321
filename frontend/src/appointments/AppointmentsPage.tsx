@@ -7,7 +7,7 @@ import { useFeedback } from '../components/FeedbackProvider'
 import { useReportRefresh, type RefreshReport } from '../components/refreshFeedback'
 import { isDateOnly } from '../components/dateOnly'
 import { useResource } from '../components/useResource'
-import { Alert, Button, Card, TextField } from '../components/ui'
+import { Alert, Button, Card, EmptyState, TextField } from '../components/ui'
 import { patientPrefixSearch, validatePatientQuery, type PatientQuery, type SearchMode } from '../patients/search/model'
 import type { ExaminationService } from '../sprintWorkflows/model'
 import { WorkflowError } from '../sprintWorkflows/http'
@@ -125,28 +125,26 @@ export function AppointmentsPage({ directory, service, examinations, demo, canCh
   service: AppointmentService | null; examinations: ExaminationService | null; demo: boolean; canCheckIn: boolean
   refreshVersion?: number; reportRefresh?: RefreshReport
 }) {
-  return <WorkflowPage title={t("Appointments")} description={t(canCheckIn ? 'Book, cancel, reschedule or check in a patient.' : 'Book, cancel or reschedule appointments.')} demo={demo}>
+  return <WorkflowPage title={t("Appointments")} description={t(canCheckIn && examinations ? 'Book, cancel, reschedule or check in a patient.' : 'Book, cancel or reschedule appointments.')} demo={demo}>
     {!demo && directory && service && <Comparison directory={directory} service={service} version={refreshVersion}/>}
-    {service ? <AppointmentWorkflow service={service} examinations={canCheckIn ? examinations : null} demo={demo} canCheckIn={canCheckIn}
+    {service ? <AppointmentWorkflow service={service} examinations={canCheckIn ? examinations : null} demo={demo}
       refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
       : <Alert>{t("The appointment service is unavailable for this sign-in.")}</Alert>}
   </WorkflowPage>
 }
 
-export function AppointmentRowActions({ status, busy, onCancel, onReschedule, onCheckIn, checkInUnavailable }: {
+export function AppointmentRowActions({ status, busy, onCancel, onReschedule, onCheckIn }: {
   status: AppointmentStatus; busy: boolean; onCancel: () => void; onReschedule: () => void; onCheckIn?: () => void
-  checkInUnavailable?: boolean
 }) {
   return <div className="admin-actions">{status === 'SCHEDULED' ? <>
     <Button variant="danger" disabled={busy} onClick={onCancel}>{t("Cancel")}</Button>
     <Button variant="secondary" disabled={busy} onClick={onReschedule}>{t("Reschedule")}</Button>
     {onCheckIn && <Button variant="secondary" disabled={busy} onClick={onCheckIn}>{t("Check in")}</Button>}
-    {checkInUnavailable && <Button variant="secondary" disabled>{t("Check in")}</Button>}
   </> : <span className="muted">—</span>}</div>
 }
 
-function AppointmentWorkflow({ service, examinations, demo, canCheckIn, refreshVersion, reportRefresh }: {
-  service: AppointmentService; examinations: ExaminationService | null; demo: boolean; canCheckIn: boolean
+function AppointmentWorkflow({ service, examinations, demo, refreshVersion, reportRefresh }: {
+  service: AppointmentService; examinations: ExaminationService | null; demo: boolean
   refreshVersion: number; reportRefresh?: RefreshReport
 }) {
   const today = hospitalDate()
@@ -233,11 +231,10 @@ function AppointmentWorkflow({ service, examinations, demo, canCheckIn, refreshV
     </Card>
     <Card>
       <h2 id="appointments-table">{t("Appointments for selected doctor")}</h2>
-      {canCheckIn && !examinations && <p className="muted">{t("Check-in is unavailable in this release.")}</p>}
-      {!clinician || !isDateOnly(date) ? <p className="muted">{t("Select a doctor and date to view appointments.")}</p>
+      {!clinician || !isDateOnly(date) ? <EmptyState icon="staff" title="Select a doctor and date to view appointments." />
         : <Resource resource={schedule} loading="Loading appointments…">{rows => rows.length
           ? <DailyTimeline rows={rows} labelledBy="appointments-table" actions={row =>
-              <AppointmentRowActions status={row.status} busy={action.busy} checkInUnavailable={canCheckIn && !examinations && date === today}
+              <AppointmentRowActions status={row.status} busy={action.busy}
                 onCancel={() => {
                   confirm({ title: 'Cancel appointment?', description: t('Cancel the appointment for') + ' ' + row.patientName + ' ' + t('at') + ' ' + slotTime(row) + '.',
                     action: 'Cancel appointment', danger: true }, () => void action.run(signal => service.cancel(row.id, signal), () => {

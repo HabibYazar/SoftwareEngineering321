@@ -25,7 +25,7 @@ export interface NavigationSnapshot {
 // Yalnızca bu belgenin aynı oturumda eklediği art arda kayıtlar, uygulama düğmeleriyle gezilebilir.
 export function createAppHistory(browser: BrowserHistory, confirmLeave = () => true) {
   let scope = ''
-  let directoryAccess = false
+  let directoryAccess: boolean | undefined
   let role: Role | null = null
   let paths: string[] = []
   let index = 0
@@ -61,7 +61,7 @@ export function createAppHistory(browser: BrowserHistory, confirmLeave = () => t
   }
 
   // Tarayıcı geri/ileri olayları ve rol değişimleri aynı rota kontrolünden geçer.
-  function sync(nextRole: Role | null, directory = nextRole === role && directoryAccess): NavigationSnapshot {
+  function sync(nextRole: Role | null, directory = nextRole === role ? directoryAccess : undefined): NavigationSnapshot {
     directoryAccess = directory
     const current = browser.read()
     if (!scope) {

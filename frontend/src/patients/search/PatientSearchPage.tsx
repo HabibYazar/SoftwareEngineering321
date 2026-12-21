@@ -1,9 +1,8 @@
 import { t } from '../../i18n'
-import { Missing } from '../../analytics/Charts'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
 import type { RefreshReport } from '../../components/refreshFeedback'
-import { Alert, Button, Card, Icon, TextField } from '../../components/ui'
+import { Alert, Button, Card, EmptyState, Icon, TextField } from '../../components/ui'
 import type { PatientSummary } from '../recentPatients'
 import type { Patient } from '../types'
 import { PatientResultList } from './PatientResultList'
@@ -110,7 +109,6 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
   return <section className="intro patient-search" aria-labelledby={headingId}>
     <div className="page-heading">
       <h1 id={headingId} tabIndex={-1}>{t("Search patients")}</h1>
-      <Missing/>
       <p className="muted">{t("Search by the start of any name or an exact 11-digit T.C. Kimlik No.")}</p>
     </div>
     {patientSearchMockEnabled && <Alert tone="warning">{t("Demo patient search is active. Results are synthetic.")}</Alert>}
@@ -157,7 +155,8 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
     </Card>
     <section className="patient-search-results" aria-labelledby="patient-results-heading">
       <h2 id="patient-results-heading">{t("Search results")}</h2>
-      <p className={state.status === 'loading' ? 'muted resource-loading' : 'muted'} role="status">{t(statusText)}</p>
+      {state.status === 'idle' ? <EmptyState icon="search" title={statusText} />
+        : <p className={state.status === 'loading' ? 'muted resource-loading' : 'muted'} role="status">{t(statusText)}</p>}
       {state.status === 'error' && <>
         <Alert tone="error">{t(state.message)}</Alert>
         {state.canRetry && <Button variant="secondary" onClick={() => {

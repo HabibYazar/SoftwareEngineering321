@@ -75,11 +75,35 @@ test('HTTP-mode screens without APIs retain the authorized layout and visibly di
   assert.match(admissions, /<button[^>]+disabled[^>]*>Discharge patient/)
   assert.doesNotMatch(markup(AdmissionsPage, { service: null, canManage: false }), /Admit patient|Discharge patient/)
   for (const [Component, name] of [
-    [LaboratoryPage, 'Save laboratory result'], [WardInventoryPage, 'Change bed status'],
+    [WardInventoryPage, 'Change bed status'],
     [BedCleaningPage, 'Mark as available'], [PhysicianShiftsPage, 'Add shift'],
   ]) {
     assert.match(markup(Component), new RegExp('<button[^>]+disabled[^>]*>' + name))
   }
+})
+
+test('a disconnected laboratory shows one explanation and only pages the role can open', async () => {
+  const { LaboratoryPage, UnavailableExaminationLaboratory } = await vite.ssrLoadModule('/src/laboratory/LaboratoryPages.tsx')
+  const page = role => renderToStaticMarkup(createElement(LaboratoryPage, { service: null, demo: false, role }))
+  for (const role of roles) {
+    const markup = page(role)
+    assert.equal(markup.match(/not connected yet/g).length, 1)
+    assert.doesNotMatch(markup, /<(table|form|input|button|select)\b|role="alert"/)
+    const links = Array.from(markup.matchAll(/href="#([^"]+)"/g), match => match[1])
+    const allowed = listWorkflowRoutes(role).map(route => route.path)
+    assert.ok(links.every(link => allowed.includes(link)), role)
+  }
+  assert.match(page('Administrator'), /href="#\/patients\/search"/)
+  assert.doesNotMatch(page('LabTechnician'), /patients\/search/)
+  assert.doesNotMatch(renderToStaticMarkup(createElement(UnavailableExaminationLaboratory)), /<(button|select)\b/)
+})
+
+test('a connected laboratory still lists real orders without the unavailable message', async () => {
+  const { LaboratoryPage } = await vite.ssrLoadModule('/src/laboratory/LaboratoryPages.tsx')
+  const service = { worklist: async () => [] }
+  const markup = renderToStaticMarkup(createElement(LaboratoryPage, { service, demo: false, role: 'LabTechnician' }))
+  assert.match(markup, /Loading laboratory requests/)
+  assert.doesNotMatch(markup, /not connected yet|unavailable/i)
 })
 
 test('Physician sidebar and dashboard expose the schedule, patient search and approved ward workflows', async () => {

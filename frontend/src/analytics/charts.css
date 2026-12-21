@@ -8,7 +8,7 @@
 .insight ul {list-style:none;padding:0;margin:.65rem 0 0;max-height:13rem;overflow:auto}
 .insight li {display:grid;grid-template-columns: .6rem 1fr auto;align-items:center;gap:.4rem;padding:.22rem 0}
 .insight i {grid-column:1;grid-row:1;height:.55rem;border-radius:6px}
-.insight small,.missing {color:var(--muted)}
+.insight small {color:var(--muted)}
 .insight .distribution {height:.85rem;border-radius:1rem;margin:.65rem 0}
 .insight.ring .distribution {width:5rem;height:5rem;float:right;border-radius:50%;mask:radial-gradient(circle,transparent 48%,black 50%);margin-left:.8rem}
 .insight.bars li {grid-template-columns:1fr auto}
@@ -22,7 +22,6 @@
 .comparison[open] summary {margin-bottom:1rem}
 .compare-list {max-height:12rem;overflow:auto;padding:.5rem;margin-bottom:1rem;background:var(--inset)}
 .compare-list input {accent-color:var(--accent)}
-.insight.missing {background:var(--inset);border-style:dashed}
 .workspace-content .role-permission-roles>div{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
 .workspace-content .role-permission-layout {grid-template-columns:minmax(0,1fr)}
 .workspace-content .role-permission-roles{position:static}

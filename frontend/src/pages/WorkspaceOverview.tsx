@@ -1,6 +1,5 @@
 import { t } from '../i18n'
-import { Management, Comparison, Missing } from '../analytics/Charts'
-import type { ApiAuditService, ApiStaffService } from '../admin/httpAdminService'
+import { Comparison } from '../analytics/Charts'
 import { listWorkflowRoutes } from '../auth/routing'
 import { useCallback } from 'react'
 import { hospitalDate, statusLabel } from '../appointments/model'
@@ -15,10 +14,9 @@ import { bedStatusLabels, type BedStatus } from '../wards/inventory'
 import { Resource } from '../sprintWorkflows/ui'
 import { DetailsDialog } from '../components/DetailsDialog'
 
-type Overview = { title: string; total: number; metrics: Metric[] }
+type Overview = { title: string; total: number; metrics: Metric[]; capacity?: {name:string;used:number;total:number}[] }
 
-export function WorkspaceOverview({ staff, audit, directoryAccess, role, sprint, directory, registerHeader }: {
-  staff?: ApiStaffService | null; audit?: ApiAuditService | null
+export function WorkspaceOverview({ directoryAccess, role, sprint, directory, registerHeader }: {
   directoryAccess?: boolean
   role: Role; sprint: SprintServices | null; directory?: DirectoryServices; registerHeader?: RegisterHeaderRefresh
 }) {
@@ -53,7 +51,7 @@ export function WorkspaceOverview({ staff, audit, directoryAccess, role, sprint,
       const metrics = (Object.keys(bedStatusLabels) as BedStatus[]).map(status => ({
         label: bedStatusLabels[status], value: counts.reduce((sum, ward) => sum + ward[status], 0),
       }))
-      return { title: 'Beds in active wards', total: metrics.reduce((sum, item) => sum + item.value, 0), metrics }
+      return { capacity:wards.map((ward,i)=>({name:ward.name,used:counts[i].OCCUPIED,total:ward.beds.length})), title: 'Beds in active wards', total: metrics.reduce((sum, item) => sum + item.value, 0), metrics }
     }
     const rows = await directory!.doctors.listClinicians(null, signal)
     const counts = new Map<string, number>()
@@ -78,9 +76,13 @@ export function WorkspaceOverview({ staff, audit, directoryAccess, role, sprint,
           <meter aria-label={t(item.label)} value={item.value} max={data.total || 1} /></span>)}</div>
         <DetailsDialog title={t(data.title)} label={t("View breakdown")}><MetricChart title={t("Breakdown")} metrics={data.metrics} distribution /></DetailsDialog>
       </>}
+      {data.capacity&&<div className="capacity-strip">
+        {data.capacity.map((row,i)=><a key={i} href="#/wards/occupancy" title={row.name+' · '+t('Occupied')+' '+row.used+'/'+row.total}>
+          <span>{row.name}</span><strong>{row.used}/{row.total}</strong>
+          <i><b style={{width:(row.used/(row.total||1)*100)+'%'}}/></i>
+        </a>)}
+      </div>}
     </div>}</Resource>
-    {sprint && role==='Administrator' && <Management directory={directory} staff={staff} audit={audit} sprint={sprint} version={overview.attempt}/>}
-    {role==='LabTechnician' && <Missing lab/>}
     {(role==='Administrator'||role==='Receptionist') && sprint?.appointments && directory &&
       <Comparison version={overview.attempt} service={sprint.appointments} directory={directory}/>}
   </Card>

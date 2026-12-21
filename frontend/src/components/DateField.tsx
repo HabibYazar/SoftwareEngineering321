@@ -66,7 +66,7 @@ export function DateField({ id, name, label, value, min, max, today = localDateV
       </button>
     </div>
     {error && <span id={fieldId + '-error'} className="field-error">{t(error)}</span>}
-    {!!unavailableDates?.length && <small>{t('Verified unavailable dates are disabled. Refresh to recheck.')}</small>}
+    {!!unavailableDates?.length && <small>{t('Dates with no free slots cannot be selected.')}</small>}
     <dialog id={dialogId} ref={dialog} className="hms-date-dialog" aria-labelledby={dialogId + '-heading'}
       onClose={() => { setOpen(false); trigger.current?.focus() }}>
       <div className="popup-heading">

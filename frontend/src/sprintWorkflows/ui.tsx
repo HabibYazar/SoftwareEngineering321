@@ -6,10 +6,10 @@ import type { useResource } from '../components/useResource'
 import { WorkflowError, workflowFieldMessage, workflowMessage } from './http'
 
 export function WorkflowPage({ title, description, demo, children }: {
-  title: string; description: string; demo: boolean; children: ReactNode
+  title: string; description?: string; demo: boolean; children: ReactNode
 }) {
   return <section className="intro admin-page sprint-workflow" aria-labelledby="page-title">
-    <div className="page-heading"><h1 id="page-title" tabIndex={-1}>{t(title)}</h1><p className="muted">{t(description)}</p></div>
+    <div className="page-heading"><h1 id="page-title" tabIndex={-1}>{t(title)}</h1>{description && <p className="muted">{t(description)}</p>}</div>
     {demo && <Alert tone="warning">{t("Demo mode. Synthetic data is held in this tab and clears on reload.")}</Alert>}
     {children}
   </section>

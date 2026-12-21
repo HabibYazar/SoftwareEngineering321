@@ -14,7 +14,7 @@ import { useFeedback } from '../components/FeedbackProvider'
 import type { RegisterHeaderRefresh } from '../components/refresh'
 import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
 import { useResource } from '../components/useResource'
-import { Alert, Button, Card } from '../components/ui'
+import { Alert, Button, Card, EmptyState } from '../components/ui'
 import { ExaminationLaboratory, UnavailableExaminationLaboratory } from '../laboratory/LaboratoryPages'
 import { useUnsavedPatientForm } from '../patients/useUnsavedPatientForm'
 import type { SprintServices } from '../sprintWorkflows/model'
@@ -183,14 +183,16 @@ function Schedule({ service, services, onDirtyChange, onNoteSavingChange, reques
           <Button variant="secondary" disabled={pending || !nextDay} onClick={() => nextDay && changeDate(nextDay)}>{t("Next day")}</Button>
         </div>
       </div>
+      <div className="insights schedule-insights">
       {!demo && selectClinician && clinician && <DayAvailability services={services} doctor={clinician} day={date} version={departments.attempt}/>}
       {!demo && selectClinician && <ShiftChart sprint={services} day={date} doctor={clinician} version={departments.attempt}/>}
-      {schedule.state.status==='success' && <Chart title={t("Appointment status")} kind="stack"
+      {schedule.state.status==='success' && schedule.state.data.length>0 && <Chart title={t("Appointment status")} kind="stack"
         items={counts(schedule.state.data.map(item=>statusLabel[item.status]))}/>}
-      {!canLoad && <p className="muted">{t("Select a department and doctor to view the schedule.")}</p>}
+      </div>
+      {!canLoad && <EmptyState icon="staff" title="Select a department and doctor to view the schedule." />}
       <Resource resource={schedule.display} loading={`Loading appointments for ${formatDateOnly(date)}…`}>{rows => rows.length
         ? <ScheduleTable rows={rows} selectedId={selected?.id} busy={pending || schedule.state.status === 'loading'} onSelect={select} />
-        : <p role="status">{t("You have no appointments on")} {formatDateOnly(date)}.</p>}</Resource>
+        : <p role="status">{selectClinician ? t("No appointments match this doctor and date.") : <>{t("You have no appointments on")} {formatDateOnly(date)}.</>}</p>}</Resource>
     </Card>
     {row && <section className="sprint-stack physician-record" aria-labelledby="selected-patient-title">
       <Card className="clinical-patient-heading"><div className="admin-heading-row"><h2 id="selected-patient-title">{row.patientName}</h2>
@@ -219,7 +221,7 @@ function Schedule({ service, services, onDirtyChange, onNoteSavingChange, reques
       {laboratory && encounterId
         ? <ExaminationLaboratory key={'laboratory:' + encounterId} service={laboratory} encounterId={encounterId}
           patientId={row.patientId} active={complete} demo={demo} />
-        : !demo && <UnavailableExaminationLaboratory active={complete} />}
+        : !demo && <UnavailableExaminationLaboratory />}
       {clinical && (encounters
         ? <PreviousExaminations history={history} clinical={clinical} patientId={row.patientId} refreshDisabled={pending || noteDirty}
           scheduledVisits={schedule.state.status === 'success' ? schedule.state.data : undefined} laboratory={laboratory} demo={demo} />

@@ -19,6 +19,7 @@ const icons = {
   all: 'M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z',
   patient: 'M4 21v-2a5 5 0 0 1 5-5h3m9 4h-6m3 3v-6M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   staff: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  lab: 'M9 3h6m-5 0v6L4.6 18.2A2 2 0 0 0 6.3 21h11.4a2 2 0 0 0 1.7-2.8L14 9V3M7.5 15h9',
   search: 'm16 16 4 4m-2-10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
 }
 
@@ -29,6 +30,21 @@ export function Icon({ name }: { name: keyof typeof icons }) {
   </svg>
 }
 
+
+// Boş ve kullanılamayan ekranlar tek bir simge, tek bir açıklama ve varsa gidilecek yerleri gösterir.
+export function EmptyState({ icon, title, heading: Heading = 'p', children, links = [] }: {
+  icon: keyof typeof icons; title: string; heading?: 'h2' | 'p'; children?: ReactNode
+  links?: readonly { path: string; label: string; icon: keyof typeof icons }[]
+}) {
+  return <div className="empty-state">
+    <span className="empty-icon"><Icon name={icon} /></span>
+    <div><Heading className="empty-title">{t(title)}</Heading>
+      {children && <p>{children}</p>}
+      {links.length > 0 && <nav aria-label={t("Available pages")}>{links.map(link =>
+        <a key={link.path} className="button button--secondary" href={'#' + link.path}><Icon name={link.icon} />{t(link.label)}</a>)}</nav>}
+    </div>
+  </div>
+}
 
 // Görsel varyantlar ve bekleme göstergesi yerel button davranışını korur.
 export function Button({ className = '', variant = 'primary', type = 'button', loading = false, children, ...props }:

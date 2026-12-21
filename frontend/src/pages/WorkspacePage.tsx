@@ -7,6 +7,7 @@ import { Button, Card, Icon } from '../components/ui'
 import type { RegisterHeaderRefresh } from '../components/refresh'
 import type { SprintServices } from '../sprintWorkflows/model'
 import type { DirectoryServices } from '../staff/service'
+import { OperationsDashboard } from './OperationsDashboard'
 import { WorkspaceOverview } from './WorkspaceOverview'
 
 export function WorkspacePage({ staff, audit, directoryAccess, checkDirectory, role, sprint, directory, registerHeader }: {
@@ -20,16 +21,21 @@ export function WorkspacePage({ staff, audit, directoryAccess, checkDirectory, r
     : role === 'Receptionist' ? 'Register patients, find records, and look up doctors.'
     : 'You are signed in.'
 
-  return <section className="intro workspace" aria-labelledby="page-title">
-    <header className="workspace-hero">
+  const admin=role==='Administrator'
+  // The sidebar already lists every tool, so the live dashboard does not repeat them.
+  if (admin && sprint?.mode === 'http') return <section className="intro workspace operations" aria-labelledby="page-title">
+    <OperationsDashboard staff={staff} audit={audit} sprint={sprint} directory={directory} registerHeader={registerHeader} />
+  </section>
+  return <section className={admin?'intro workspace operations':'intro workspace'} aria-labelledby="page-title">
+    {admin?<h1 id="page-title" tabIndex={-1}>{t('Hospital operations')}</h1>:<header className="workspace-hero">
       <div>
         <h1 id="page-title" tabIndex={-1}>{t(roleLabels[role])} {t("workspace")}</h1>
         <p>{t(description)}</p>
       </div>
       <span className="hero-mark" aria-hidden="true"><Icon name="medical" /></span>
-    </header>
+    </header>}
 
-    {sprint && <WorkspaceOverview staff={staff} audit={audit} directoryAccess={directoryAccess} role={role} sprint={sprint} directory={directory} registerHeader={registerHeader} />}
+    {sprint && <WorkspaceOverview directoryAccess={directoryAccess} role={role} sprint={sprint} directory={directory} registerHeader={registerHeader} />}
 
     {!canViewDoctors(role) && checkDirectory && <div className="admin-actions">
       <Button variant="secondary" disabled={message === 'Checking…'} onClick={async () => {
@@ -38,8 +44,8 @@ export function WorkspacePage({ staff, audit, directoryAccess, checkDirectory, r
         catch { setMessage('Unable to check access. Try again.') }
       }}>{t("Check directory access")}</Button><span role="status">{t(message)}</span>
     </div>}
-    {workflows.length > 0 ? <section className="workspace-actions" aria-labelledby="workflow-title">
-      <h2 id="workflow-title">{t("Quick actions")}</h2>
+    {workflows.length > 0 ? <details className="workspace-actions" open={!admin}>
+      <summary>{t('Tools')} · {workflows.length}</summary>
       <ul className="workspace-grid">
         {workflows.map(({ path, icon, description, label }) => <li key={path}>
           <a className="workspace-link" href={'#' + path} data-icon={icon}>
@@ -50,7 +56,7 @@ export function WorkspacePage({ staff, audit, directoryAccess, checkDirectory, r
           </a>
         </li>)}
       </ul>
-    </section> : <Card className="workspace-empty">
+    </details> : <Card className="workspace-empty">
       <span className="feature-icon"><Icon name="archive" /></span>
       <div>
         <h2>{t("No tools available")}</h2>

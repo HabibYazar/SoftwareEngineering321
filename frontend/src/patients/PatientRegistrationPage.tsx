@@ -1,7 +1,7 @@
 import { t } from '../i18n'
-import { Missing } from '../analytics/Charts'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { hasPermission } from '../auth/permissions'
+import { patientSearchPath } from '../auth/routing'
 import { useAuth } from '../auth/AuthProvider'
 import { Alert, Button, Card, TextField } from '../components/ui'
 import { PatientDetailFields, PatientRelativeFields } from './PatientDetailFields'
@@ -18,12 +18,13 @@ interface PatientRegistrationPageProps {
   service: PatientRegistrationService
   onDirtyChange: (dirty: boolean) => void
   onRegistered: (patient: Patient) => void
+  recentCount?: number
 }
 
 type Feedback = { tone: 'info' | 'error'; message: string }
 
 // Resepsiyon görevlisi için form durumu yalnızca bu ekran açıkken bellekte tutulur.
-export function PatientRegistrationPage({ service, onDirtyChange, onRegistered }: PatientRegistrationPageProps) {
+export function PatientRegistrationPage({ service, onDirtyChange, onRegistered, recentCount = 0 }: PatientRegistrationPageProps) {
   const { getAccessToken, role } = useAuth()
   const [entry, setEntry] = useState<RegistrationEntry>({
     draft: emptyRegistration, includeRelative: false, registered: null,
@@ -41,6 +42,8 @@ export function PatientRegistrationPage({ service, onDirtyChange, onRegistered }
   const { errors } = fieldsFeedback
   const advanced = draft.conditionLevel === 'ADVANCED'
   const showRelative = advanced || includeRelative
+  const required = showRelative ? 11 : 8
+  const filled = required - ('errors' in validation ? Object.keys(validation.errors).length : 0)
   const dirty = saving || includeRelative
     || Object.entries(emptyRegistration).some(([field, value]) => draft[field as keyof RegistrationDraft] !== value)
   useUnsavedPatientForm(dirty, onDirtyChange)
@@ -120,8 +123,8 @@ export function PatientRegistrationPage({ service, onDirtyChange, onRegistered }
   return <section className="intro registration" aria-labelledby="page-title">
     <div className="page-heading">
       <h1 id="page-title" tabIndex={-1}>{t("Register a patient")}</h1>
-      <Missing/>
-      <p className="muted">{t("Use synthetic data only.")}</p>
+      <p className="muted registration-notice">{t("Use synthetic data only.")}</p>
+      {recentCount > 0 && <a href={'#' + patientSearchPath}>{t("Registered in this session")}: {recentCount}</a>}
     </div>
     {registrationMockEnabled && <Alert tone="warning">{t("Demo registration is active. Records are synthetic and temporary.")}</Alert>}
     {registered ? <RegistrationSuccess patient={registered} canEdit={hasPermission(role, 'editPatients')}
@@ -135,13 +138,13 @@ export function PatientRegistrationPage({ service, onDirtyChange, onRegistered }
           name="nationalId" label={t("T.C. Kimlik No")} hint={t("Enter all 11 digits.")} inputMode="numeric"
           required value={draft.nationalId} error={errors.nationalId} onBlur={() => fieldsFeedback.touch('nationalId')}
           onChange={event => update('nationalId', event.target.value)} />} />
-        {!advanced && <label className="registration-checkbox">
+        <PatientRelativeFields {...fields} advanced={advanced} open={showRelative} toggle={!advanced && <label className="registration-checkbox">
           <input type="checkbox" checked={includeRelative} disabled={saving}
             onChange={event => { const checked = event.target.checked; setEntry(current => ({ ...current, includeRelative: checked })); setFeedback(null) }} />
           {t("Add relative contact (optional)")}
-        </label>}
-        {showRelative && <PatientRelativeFields {...fields} advanced={advanced} />}
+        </label>} />
         <div className="registration-actions">
+          <label className="registration-progress">{t("Required fields")} <meter min={0} max={required} value={filled} /> {filled} / {required}</label>
           <Button type="submit" disabled={saving} loading={saving}>{t(saving ? 'Registering…' : 'Register patient')}</Button>
           <span className="sr-only" role="status">{t(saving ? 'Registration in progress.' : '')}</span>
         </div>

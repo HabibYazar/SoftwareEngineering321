@@ -1,6 +1,6 @@
 import { t, dateLocale } from '../i18n'
-import { AuditChart, Chart } from '../analytics/Charts'
-import { counts } from '../analytics/metrics'
+import { AuditChart } from '../analytics/Charts'
+import { Modal } from '../components/Modal'
 import { useCallback, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { RolePermissionEditor, staffRoleLabel } from './RolePermissionEditor'
 import { isPhysicianRole, roles, type Role } from '../auth/types'
@@ -86,8 +86,8 @@ export function HttpAuditLogsPage({ service, refreshVersion, reportRefresh }: {
       {!dateError && state.status === 'loading' && <p className="resource-loading" role="status">{t("Loading audit events…")}</p>}
       {!dateError && state.status === 'error' && <><Alert tone="error">{workflowMessage(state.error)}</Alert><Button onClick={retry}>{t("Retry")}</Button></>}
       {!dateError && page && <>
-        <p className="muted">{page.total} {t("matching events. Showing")} {page.items.length} {t("records.")}</p>
-        <Button disabled={!page.items.length || state.status !== 'success'} onClick={() => downloadPage(page)}>{t("Download current page (CSV)")}</Button>
+        <div className="audit-bar"><p className="muted">{page.total} {t("matching events. Showing")} {page.items.length} {t("records.")}</p>
+        <Button variant="secondary" disabled={!page.items.length || state.status !== 'success'} onClick={() => downloadPage(page)}>{t("Download current page (CSV)")}</Button></div>
         <div className="table-scroll" role="region" aria-label={t("Audit events")} tabIndex={0}>
           <table className="data-table audit-table"><thead><tr><th>{t("Türkiye Time (UTC+03:00)")}</th><th>{t("Actor")}</th><th>{t("Role")}</th><th>{t("Action")}</th><th>{t("Result")}</th><th>{t("Target type")}</th><th>{t("Event")}</th></tr></thead>
             <tbody>{page.items.map(event => <tr key={event.id}>
@@ -112,6 +112,14 @@ export function HttpAuditLogsPage({ service, refreshVersion, reportRefresh }: {
   </section>
 }
 
+/** A bar chart that is also the filter. */
+function FilterBars({ title, items, value, onChange }: { title: string; items: { id: string; label: string; value: number }[]; value: string; onChange: (id: string) => void }) {
+  const top = Math.max(1, ...items.map(item => item.value))
+  return <section className="filter-bars" role="group" aria-label={t(title)}><h2>{t(title)}</h2>{items.map(item =>
+    <button type="button" key={item.id} aria-pressed={value === item.id} data-empty={!item.value || undefined} onClick={() => onChange(value === item.id ? '' : item.id)}>
+      <span>{item.label}</span><i><b style={{ width: item.value / top * 100 + '%' }} /></i><strong>{item.value}</strong></button>)}</section>
+}
+
 type StaffDraft = ApiNewStaff & { id?: string; version?: number; originalUsername?: string; originalRole?: Role }
 const initialDraft: StaffDraft = { username: '', firstName: '', lastName: '', title: '', role: 'Receptionist', password: '' }
 
@@ -128,10 +136,6 @@ export function HttpStaffManagementPage({ service, username, refreshVersion, rep
   const { confirm } = useFeedback()
   const action = useAction()
   const [filter, setFilter] = useState('')
-  const editorHeading = useRef<HTMLHeadingElement>(null)
-  const editTarget = draft ? draft.id ?? 'create' : null
-  useLayoutEffect(() => { if (editTarget) editorHeading.current?.focus() }, [editTarget])
-
   const loadAccounts = useCallback((signal: AbortSignal) => service.list(signal), [service])
   const loadDepartments = useCallback((signal: AbortSignal) => service.departments(signal), [service])
   const loadMatrix = useCallback((signal: AbortSignal) => service.matrix(signal), [service])
@@ -168,6 +172,7 @@ export function HttpStaffManagementPage({ service, username, refreshVersion, rep
   }
 
   function edit(account: ApiStaffAccount) {
+    if (!account.role) return
     setUsernameError('')
     setDraft({ id: account.id, version: account.version, username: account.username, originalUsername: account.username,
       firstName: account.firstName, lastName: account.lastName, title: account.title ?? '', role: account.role,
@@ -201,62 +206,75 @@ export function HttpStaffManagementPage({ service, username, refreshVersion, rep
   }
 
   const [roleFilter, setRoleFilter] = useState('')
+  const [tab,setTab]=useState(0)
+  const tabs=['Staff accounts','Role permissions','Departments']
+  const [unit,setUnit]=useState('')
+  const [inactive, setInactive] = useState(false)
   const accounts = accountsData?.filter(account => (!roleFilter || account.role === roleFilter)
+    && (!inactive || account.status !== 'ACTIVE')
+    && (!unit || (unit === '-' ? isPhysicianRole(account.role) && !account.departmentId : account.departmentId === unit))
     && matchesName(account.displayName + ' ' + account.username, filter)) ?? []
+  const doctors = accountsData?.filter(account => isPhysicianRole(account.role)) ?? []
+  const roleBars = selectableRoles.map(role => ({ id: role as string, label: labelRole(role), value: accountsData?.filter(row => row.role === role).length ?? 0 }))
+    .sort((a, b) => b.value - a.value)
+  const unitBars = [...(departments?.map(item => ({ id: item.id, label: item.name, value: doctors.filter(row => row.departmentId === item.id).length })) ?? [])
+    .sort((a, b) => b.value - a.value), { id: '-', label: t('Unassigned'), value: doctors.filter(row => !row.departmentId).length }]
+  const disabledCount = accountsData?.filter(account => account.status !== 'ACTIVE').length ?? 0
   return <section className="intro admin-page" aria-labelledby="page-title">
     <div className="page-heading"><h1 id="page-title">{t("Staff management")}</h1>
       <p className="muted">{t("Manage staff accounts, departments and role permissions.")}</p></div>
+    <div className="section-tabs">{tabs.map((name,i)=><button key={name} type="button" aria-pressed={tab===i}
+      disabled={action.busy} onClick={()=>setTab(i)}>{t(name)}</button>)}</div>
+    <div hidden={tab!==0} className="staff-pane">
     {accountsData && !identified && <Alert>{t("Sign in again to enable role changes and deactivation.")}</Alert>}
     {accountResource.state.status === 'loading' && <p className="resource-loading" role="status">{t("Loading staff accounts…")}</p>}
     {accountResource.state.status === 'error' && <><Alert tone="error">{workflowMessage(accountResource.state.error)}</Alert><Button onClick={refresh}>{t("Retry")}</Button></>}
     {accountsData && <>
-      <Chart title={t("Staff accounts")} kind="stack" items={counts(accountsData.map(row=>row.role))}/>
-      <Card>
-        <div className="admin-heading-row"><h2>{t("Staff accounts")}</h2><Button disabled={busy} onClick={() => {
-          setUsernameError(''); setDraft({ ...initialDraft })
-        }}>{t("Add staff")}</Button></div>
-        <div className="admin-filters"><label className="field">{t("Filter by role")}<select className="text-field" value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
-          <option value="">{t("All roles")}</option>{selectableRoles.map(role => <option key={role} value={role}>{labelRole(role)}</option>)}
-        </select></label><TextField label={t("Search staff")} type="search" value={filter} onChange={event => setFilter(event.target.value)} />
-        <p role="status">{accounts.length} {t("of")} {accountsData.length} {t("accounts")}</p></div>
-        <ul className="staff-card-grid">{accounts.map(account => <li key={account.id}>
-          <details className="staff-identity-card"><summary>
-            <header><div><h3>{account.displayName}</h3><p>{account.username} · {labelRole(account.role)}</p></div>
-              <span className="status-chip" data-status={account.status === 'ACTIVE' ? 'Active' : 'Inactive'}>
-                {t(account.status === 'ACTIVE' ? 'Active' : account.status === 'DEACTIVATED' ? 'Deactivated' : 'Unknown')}
-              </span>
-            </header>
-            </summary>{isPhysicianRole(account.role) && <label className="field">{t("Department")}
-              <select className="text-field" aria-label={t('Department for ' + account.username)}
-                value={account.departmentId ?? ''} disabled={busy || departmentResource.state.status !== 'success'} onChange={event => {
-                  const id = event.target.value || null
-                  confirm({ title: 'Update department assignment?', description: t('Apply this department assignment to') + ' ' + account.username + '.',
-                    action: 'Update assignment' }, () => void operate(signal => service.assignDepartment(account.id, id, signal), 'Department assignment saved.'))
-                }}>
-                <option value="">{t("Unassigned")}</option>
-                {account.departmentId && !departments?.some(item => item.id === account.departmentId) &&
-                  <option value={account.departmentId} disabled>{t("Current department unavailable")}</option>}
-                {departments?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-            </label>}
-              <div className="admin-actions live-staff-actions">
-                <Button variant="secondary" disabled={busy} onClick={() => edit(account)}>{t("Edit")}</Button>
-                {(account.status === 'DEACTIVATED' || (account.status === 'ACTIVE' && canChangeAccountAccess(account)))
-                && <Button variant={account.status === 'ACTIVE' ? 'danger' : 'secondary'} disabled={busy}
-                  onClick={() => {
-                    const active = account.status !== 'ACTIVE'
-                    const label = active ? 'Activate' : 'Deactivate'
-                    confirm({ title: label + ' staff account?', description: t(label) + ' ' + account.username + '.',
-                      action: label, danger: !active }, () => void operate(signal => service.setActive(account.id, active, signal), 'Account status updated.'))
-                  }}>{t(account.status === 'ACTIVE' ? 'Deactivate' : 'Activate')}</Button>}
-                <Button variant="tertiary" disabled={busy} onClick={() => { setResetAccount(account); setResetPassword('') }}>{t("Reset password")}</Button>
-            </div>
-          </details>
+      <div className="staff-layout">
+      <Card className="staff-facets">
+        <FilterBars title="By role" items={roleBars} value={roleFilter} onChange={setRoleFilter} />
+        {departments && <FilterBars title="Doctors by department" items={unitBars} value={unit} onChange={setUnit} />}
+      </Card>
+      <Card className="staff-list">
+        <div className="staff-bar">
+          <input type="search" className="text-field" aria-label={t("Search staff")} placeholder={t("Search staff")} value={filter} onChange={event => setFilter(event.target.value)} />
+          <button type="button" className="chip" aria-pressed={inactive} disabled={!disabledCount && !inactive} onClick={() => setInactive(!inactive)}>{t('Inactive')} {disabledCount}</button>
+          <p role="status">{accounts.length} {t("of")} {accountsData.length} {t("accounts")}{(roleFilter || unit || filter || inactive) && <>{' '}
+            <button type="button" className="chip" onClick={() => { setRoleFilter(''); setUnit(''); setFilter(''); setInactive(false) }}>{t('Clear')}</button></>}</p>
+          <Button disabled={busy} onClick={() => { setUsernameError(''); setDraft({ ...initialDraft }) }}>{t("Add staff")}</Button>
+        </div>
+        <ul className="compact-staff">{accounts.map(account => <li key={account.id} data-inactive={account.status !== 'ACTIVE' || undefined}>
+          <span className="person-mark" aria-hidden="true">{account.firstName[0]}{account.lastName[0]}</span>
+          <div className="staff-name"><strong>{account.displayName}</strong><small>{account.username}</small></div>
+          <span className="staff-role">{account.role ? labelRole(account.role) : <small role="alert">{account.unknownRole} · {t('Role not supported by this version')}</small>}{account.status !== 'ACTIVE' && <small className="status-chip">{t(account.status === 'DEACTIVATED' ? 'Deactivated' : 'Unknown')}</small>}</span>
+          {isPhysicianRole(account.role) ? <select aria-label={t('Department for') + ' ' + account.username} data-empty={!account.departmentId || undefined}
+            value={account.departmentId ?? ''} disabled={busy || departmentResource.state.status !== 'success'} onChange={event => {
+              const id = event.target.value || null
+              confirm({ title: 'Update department assignment?', description: t('Apply this department assignment to') + ' ' + account.username + '.',
+                action: 'Update assignment' }, () => void operate(signal => service.assignDepartment(account.id, id, signal), 'Department assignment saved.'))
+            }}>
+            <option value="">{t("Unassigned")}</option>
+            {account.departmentId && !departments?.some(item => item.id === account.departmentId) &&
+              <option value={account.departmentId} disabled>{t("Current department unavailable")}</option>}
+            {departments?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select> : <span />}
+          <div className="staff-actions">
+            {account.title === '⚠' && <small role="alert">{t('Unsupported optional value')}</small>}
+            <button type="button" disabled={busy || account.title === '⚠' || !account.role} onClick={() => edit(account)}>{t("Edit")}</button>
+            <button type="button" disabled={busy} onClick={() => { setResetAccount(account); setResetPassword('') }}>{t("Reset password")}</button>
+            {(account.status === 'DEACTIVATED' || (account.status === 'ACTIVE' && canChangeAccountAccess(account)))
+              && <button type="button" className={account.status === 'ACTIVE' ? 'danger' : undefined} disabled={busy} onClick={() => {
+                const active = account.status !== 'ACTIVE'
+                const label = active ? 'Activate' : 'Deactivate'
+                confirm({ title: label + ' staff account?', description: t(label) + ' ' + account.username + '.',
+                  action: label, danger: !active }, () => void operate(signal => service.setActive(account.id, active, signal), 'Account status updated.'))
+              }}>{t(account.status === 'ACTIVE' ? 'Deactivate' : 'Activate')}</button>}
+          </div>
         </li>)}</ul>
         {!accounts.length && <p>{t("No matching staff.")}</p>}
-      </Card>
-      {draft && <Card className="admin-edit-card">
-        <h2 ref={editorHeading} tabIndex={-1}>{t(draft.id ? 'Edit staff account' : 'Create staff account')}</h2>
+      </Card></div>
+      {draft && <Modal title={t(draft.id ? 'Edit staff account' : 'Create staff account')} onClose={() => { if (!action.busy) setDraft(null) }}>
+        {action.error && !usernameError && <Alert tone="error">{t(workflowMessage(action.error))}</Alert>}
         <form className="admin-filters" onSubmit={save} autoComplete="off">
           <TextField label={t("Username")} required maxLength={50} disabled={busy}
             autoCapitalize="none" spellCheck={false} error={usernameError} hint={usernameHint}
@@ -279,9 +297,8 @@ export function HttpStaffManagementPage({ service, username, refreshVersion, rep
           <div className="admin-actions"><Button type="submit" disabled={busy} loading={busy}>{t("Save")}</Button>
             <Button variant="secondary" onClick={() => setDraft(null)}>{t("Cancel")}</Button></div>
         </form>
-      </Card>}
-      {resetAccount && <Card>
-        <h2>{t("Set temporary password for")} {resetAccount.username}</h2>
+      </Modal>}
+      {resetAccount && <Modal title={t("Set temporary password for") + ' ' + resetAccount.username} onClose={() => { setResetAccount(null); setResetPassword('') }}>
         <p className="muted">{t("This replaces the password and invalidates existing sessions. Never use real patient credentials.")}</p>
         <form className="admin-filters" onSubmit={event => {
           event.preventDefault()
@@ -298,8 +315,10 @@ export function HttpStaffManagementPage({ service, username, refreshVersion, rep
           <div className="admin-actions"><Button type="submit" disabled={busy} loading={busy}>{t("Reset password")}</Button>
             <Button variant="secondary" onClick={() => { setResetAccount(null); setResetPassword('') }}>{t("Cancel")}</Button></div>
         </form>
-      </Card>}
+      </Modal>}
     </>}
+    </div>
+    <div hidden={tab!==2}>
     {departmentResource.state.status === 'loading' && <p role="status">{t("Loading departments…")}</p>}
     {departmentResource.state.status === 'error' && <Alert tone="error">{t("Departments could not be loaded.")} {workflowMessage(departmentResource.state.error)}</Alert>}
     {departments && <Card className="live-departments-card">
@@ -321,16 +340,19 @@ export function HttpStaffManagementPage({ service, username, refreshVersion, rep
         }}><TextField label={t("New department")} value={newDepartment} maxLength={100} required disabled={action.busy || departmentResource.state.status !== 'success'} error={departmentError}
             onChange={event => { setNewDepartment(event.target.value); setDepartmentError('') }} />
           <Button type="submit" disabled={action.busy || departmentResource.state.status !== 'success'}>{t("Add department")}</Button></form>
-        <ul className="department-names live-department-list">{departments.map(item => <li key={item.id}><span aria-hidden="true">✚ </span>{item.name}</li>)}</ul>
+        <ul className="department-names live-department-list">{unitBars.filter(item => item.id !== '-').map(item => <li key={item.id}>{item.label} <b title={t('doctors')}>{item.value}</b></li>)}</ul>
       </Card>}
+    </div>
+    <div hidden={tab!==1}>
     {matrixResource.state.status === 'loading' && <p role="status">{t("Loading role permissions…")}</p>}
     {matrixResource.state.status === 'error' && <Alert tone="error">{t("Role permissions could not be loaded.")} {workflowMessage(matrixResource.state.error)}</Alert>}
     {matrix && <RolePermissionEditor matrix={matrix} busy={action.busy || matrixResource.state.status !== 'success'}
       onChange={(role, code, enabled) => {
         const label = enabled ? 'Grant' : 'Revoke'
-        confirm({ title: label + ' role permission?', description: t(label) + ' · ' + code + ' · ' + labelRole(role),
+        confirm({ title: label + ' role permission?', description: labelRole(role)+' · '+t(matrix.permissions.find(p=>p.code===code)?.description??code)+' · '+code,
           action: label + ' permission', danger: !enabled },
           () => void operate(signal => service.setRolePermission(role, code, enabled, signal), 'Role permissions updated.'))
       }} />}
+    </div>
   </section>
 }

@@ -2,6 +2,7 @@ import { t } from '../i18n'
 import type { Ref } from 'react'
 import { patientEditPath, patientSearchPath } from '../auth/routing'
 import { Alert, Button, Card, Icon } from '../components/ui'
+import { conditionLabels } from './formOptions'
 import type { Patient } from './types'
 
 // Kimlik, adres ve telefon kartta gösterilmez. Düzenleme yolu doğrudan POST'un döndürdüğü UUID'yi kullanır.
@@ -14,7 +15,7 @@ export function RegistrationSuccess({ patient, canEdit, noticeRef, onRegisterAno
       <div className="registration-summary">
         <span className="doctor-icon"><Icon name="check" /></span>
         <div><h2>{patient.firstName} {patient.lastName}</h2>
-          <p className="muted">{t("Condition level:")} {patient.conditionLevel.toLowerCase()}</p></div>
+          <p className="muted">{t("Condition level:")} {t(conditionLabels[patient.conditionLevel])}</p></div>
       </div>
     </div>
     <div className="registration-actions">

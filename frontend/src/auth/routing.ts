@@ -118,8 +118,10 @@ export const workflowRoutes = [
   label: string; heading: string; description: string }[]
 
 // Menü ve kartlara yalnızca geçerli oturumun açabileceği ekranlar gider.
-export function listWorkflowRoutes(role: Role | null, directoryAccess = false) {
-  return workflowRoutes.filter(route => hasPermission(role, route.permission) || (role && directoryAccess && route.path === doctorsPath))
+export function listWorkflowRoutes(role: Role | null, directoryAccess?: boolean) {
+  return workflowRoutes.filter(route => route.path === doctorsPath
+    ? !!role && roles.includes(role) && (directoryAccess ?? canViewDoctors(role))
+    : hasPermission(role,route.permission))
 }
 
 const administratorNavigation = [
@@ -129,7 +131,7 @@ const administratorNavigation = [
   { label: 'Staff and oversight', paths: [doctorsPath, staffManagementPath, workingHoursPath, physicianShiftsPath, auditLogsPath] },
 ]
 
-export function listWorkflowGroups(role: Role | null, directoryAccess = false) {
+export function listWorkflowGroups(role: Role | null, directoryAccess?: boolean) {
   const routes = listWorkflowRoutes(role, directoryAccess)
   if (role !== 'Administrator') return routes.length ? [{ label: 'Tools', routes }] : []
   return administratorNavigation.map(({ label, paths }) => ({
@@ -142,9 +144,10 @@ export function homePath(role: Role): string {
 }
 
 // Bilinmeyen adresler ve başka bir rolün çalışma alanı varsayılan olarak kapalıdır.
-export function canAccessRoute(path: string, role: Role | null, directoryAccess = false): boolean {
+export function canAccessRoute(path: string, role: Role | null, directoryAccess?: boolean): boolean {
   if (role === null || !roles.includes(role)) return path === '/login'
-  if (path === homePath(role) || (directoryAccess && path === doctorsPath)) return true
+  if (path === doctorsPath) return directoryAccess ?? canViewDoctors(role)
+  if (path === homePath(role)) return true
   const profile = readPatientProfilePath(path)
   if (profile) return hasPermission(role, profile.mode === 'edit' ? 'editPatients' : 'viewPatientProfiles')
   const workflow = workflowRoutes.find(route => route.path === path)
@@ -152,7 +155,7 @@ export function canAccessRoute(path: string, role: Role | null, directoryAccess 
 }
 
 // Doğrudan adres, gezinme geçmişi ve ekran koruması aynı izin denetimine başvurur.
-export function resolvePath(path: string, role: Role | null, directoryAccess = false): string {
+export function resolvePath(path: string, role: Role | null, directoryAccess?: boolean): string {
   if (canAccessRoute(path, role, directoryAccess)) return path
   return role !== null && roles.includes(role) ? homePath(role) : '/login'
 }

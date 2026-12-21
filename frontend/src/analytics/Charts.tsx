@@ -5,11 +5,10 @@ import { Button } from '../components/ui'
 import type { Metric } from '../components/MetricChart'
 import { formatDateOnly } from '../components/dateOnly'
 import { hospitalDate, type AppointmentService } from '../appointments/model'
-import type { ApiAuditService, ApiStaffService } from '../admin/httpAdminService'
+import type { ApiAuditService } from '../admin/httpAdminService'
 import type { SprintServices } from '../sprintWorkflows/model'
 import type { DirectoryServices } from '../staff/service'
-import { bedStatusLabels } from '../wards/inventory'
-import { activity, appointmentsBy, counts, duties } from './metrics'
+import { activity, appointmentsBy, counts, duties, hospitalClock } from './metrics'
 import { workingDays } from '../sprintWorkflows/model'
 import { shiftLabels } from '../admin/shifts/model'
 import './charts.css'
@@ -51,13 +50,8 @@ function Data<T>({load,version,children}: {load:(signal:AbortSignal)=>Promise<T>
 }
 export function AuditChart({service,version}:{service:ApiAuditService;version:number}) {
   const load=useCallback((signal:AbortSignal)=>activity(service,signal),[service])
-  return <Data load={load} version={version}>{items=><Chart kind="hours" title={t("Audit events · last 24 hours")} items={items} href="/admin/audit-logs">
-    <small>{t("Two-hour intervals · Türkiye Time (UTC+03:00)")}</small></Chart>}</Data>
-}
-
-export function InventoryChart({beds}:{beds:{status:keyof typeof bedStatusLabels}[]}) {
-  return <Chart kind="stack" title={t("Bed inventory")} items={Object.entries(bedStatusLabels).map(([status,label])=>({
-    label,value:beds.filter(b=>b.status===status).length}))} href="/wards/occupancy"/>
+  return <Data load={load} version={version}>{({items,since})=><Chart kind="hours" title={since===null?t("Audit events · last 24 hours"):t("Audit events since")+' '+hospitalClock(since)} items={items} href="/admin/audit-logs">
+    <small>{t("Two-hour intervals · Türkiye Time (UTC+03:00)")}</small>{since!==null && <p>{t("There is too much activity to count the whole day. Earlier hours are not shown.")}</p>}</Chart>}</Data>
 }
 
 export function ShiftChart({sprint,version,day=hospitalDate(),doctor,directory}:{sprint:SprintServices;directory?:DirectoryServices;version:number;day?:string;doctor?:string}) {
@@ -66,6 +60,11 @@ export function ShiftChart({sprint,version,day=hospitalDate(),doctor,directory}:
     return duties(doctor?shifts.filter(s=>s.clinicianId===doctor):shifts,day)
   },[sprint,day,doctor])
   return sprint.shifts && <Data load={load} version={version}>{data=><><Chart title={t("Shifts")} items={data.types.map(item=>({...item,label:shiftLabels[item.label as keyof typeof shiftLabels]}))} kind="stack" href="/admin/physician-shifts">
+    <div className="shift-coverage" aria-label={t('Doctors at each hour')}>
+      {data.coverage.map((value,h)=><span key={h} title={String(h).padStart(2,'0')+':00 · '+value+' '+t('doctors')}
+        style={{height:(3+value/Math.max(...data.coverage,1)*42)+'px'}} data-on={!!value}>
+        {h%6===0&&<small>{h}:00</small>}</span>)}
+    </div>
     <p>{data.scheduled.size} {t("scheduled doctors")} {day===hospitalDate() && <> · {data.active.size} {t("on shift now")}</>}</p>
   </Chart>
   {directory && data.scheduled.size>0 && <DutyDepartments ids={data.scheduled} directory={directory} version={version}/>}
@@ -94,6 +93,7 @@ export function DayAvailability({services,doctor,day,version}:{services:SprintSe
 
 export function Comparison({service,version,day=hospitalDate(),directory}:{service:AppointmentService;version:number;day?:string;directory:DirectoryServices}) {
   const [ids,setIds]=useState<string[]>([])
+  const [filter,setFilter]=useState('')
   const [enabled,setEnabled]=useState(false)
   const list=useCallback((signal:AbortSignal)=>directory.doctors.listClinicians(null,signal),[directory])
   const load=useCallback(async(signal:AbortSignal)=>{
@@ -109,7 +109,8 @@ export function Comparison({service,version,day=hospitalDate(),directory}:{servi
     {enabled && directory && <Data load={list} version={version}>{doctors=>{
       return <>
         <p>{t("Select up to five doctors. Counts include cancellations and cover the selection only.")}</p>
-        <div className="compare-list">{doctors.map(doc=><label key={doc.id}><input type="checkbox" checked={ids.includes(doc.id)}
+        <input type="search" className="text-field" placeholder={t('Find by name')} aria-label={t('Find by name')} value={filter} onChange={e=>setFilter(e.target.value)}/>
+        <div className="compare-list">{doctors.filter(doc=>ids.includes(doc.id)||(doc.displayName+' '+doc.department).toLowerCase().includes(filter.toLowerCase())).map(doc=><label key={doc.id}><input type="checkbox" checked={ids.includes(doc.id)}
           disabled={ids.length>=5&&!ids.includes(doc.id)} onChange={e=>setIds(e.target.checked?[...ids,doc.id]:ids.filter(id=>id!==doc.id))}/>
           {doc.displayName} · {doc.department}</label>)}</div>
         {ids.length>0 && <Data load={load} version={version}>{rows=>{
@@ -122,17 +123,3 @@ export function Comparison({service,version,day=hospitalDate(),directory}:{servi
   </details>
 }
 
-export function Missing({lab=false}:{lab?:boolean}) {
-  return <aside className="insight missing"><h3>{t(lab?'Tests completed today':'Registered patients')}</h3>
-    <small>{t(lab?'Live laboratory data unavailable.':'The service does not provide a hospital-wide patient count.')}</small></aside>
-}
-
-export function Management({staff,audit,sprint,version,directory}:{directory?:DirectoryServices;staff?:ApiStaffService|null;audit?:ApiAuditService|null;sprint:SprintServices;version:number}) {
-  const load=useCallback((signal:AbortSignal)=>staff!.list(signal),[staff])
-  return <div className="insights management-charts">
-    {staff && <Data load={load} version={version}>{rows=><Chart title={t("Staff accounts")} items={counts(rows.map(row=>row.role))} kind="ring" href="/admin/staff"/>}</Data>}
-    <ShiftChart directory={directory} sprint={sprint} version={version}/>
-    {audit && <AuditChart service={audit} version={version}/>}
-    <Missing/><Missing lab/>
-  </div>
-}

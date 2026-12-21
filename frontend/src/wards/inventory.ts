@@ -5,9 +5,9 @@ export type BedStatus = keyof typeof bedStatusLabels
 export type ManualBedStatus = Exclude<BedStatus, 'OCCUPIED'>
 export const manualBedStatuses: ManualBedStatus[] = ['AVAILABLE', 'CLEANING', 'OUT_OF_SERVICE']
 
-export interface InventoryBed { id: string; label: string; status: BedStatus; reason?: string; version?: number }
+export interface InventoryBed { id: string; label: string; status: BedStatus; reason?: string; version?: number; statusChangedAt?: string }
 export interface InventoryWard { id: string; name: string; active: boolean; beds: InventoryBed[] }
-export interface CleaningBed { id: string; label: string; wardName: string }
+export interface CleaningBed { id: string; label: string; wardName: string; wardId?: string; waitingSince?: string }
 
 export interface WardInventoryService {
   list(signal: AbortSignal): Promise<InventoryWard[]>

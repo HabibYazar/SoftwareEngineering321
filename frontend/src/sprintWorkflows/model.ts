@@ -49,7 +49,7 @@ export interface LaboratoryService {
 export interface Ward {
   id: string; name: string
   active?: boolean; statusCounts?: Record<BedStatus, number>
-  beds: { id: string; label: string; occupied: boolean; status: BedStatus; reason?: string; version?: number }[]
+  beds: { id: string; label: string; occupied: boolean; status: BedStatus; reason?: string; version?: number; statusChangedAt?: string }[]
 }
 export interface WardService { list(signal: AbortSignal): Promise<Ward[]> }
 

@@ -1,24 +1,28 @@
 /* Form bölümleri ayrı yüzeyler. Alanlar, hasta ve yakın bilgileri için aynı ızgarayı kullanır. */
-.registration { max-width: 72rem; }
+.registration { max-width: 112rem; }
 .form-surface.card { background: none; border: 0; padding: 0; box-shadow: none; }
 .registration-form, .registration-fields { display: grid; gap: var(--space-4) var(--space-6); }
 .registration-form fieldset {
   margin: 0; padding: var(--card-padding); min-inline-size: 0; border: 1px solid var(--border);
   border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow);
 }
-.registration-form legend {
-  padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: 999px;
-  font-size: 0.94rem; font-weight: 730; background: var(--surface); color: var(--accent-secondary);
-}
+/* Başlık kutunun içinde durur; kenarlığa binmez ve diğer kart başlıklarıyla aynı görünür. */
+.registration-form legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-3); font-size: 1rem; font-weight: 730; }
+.registration-form legend + * { clear: both; }
 .registration-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .registration-wide { grid-column: 1 / -1; }
 /* Klinik girişler opak kalır. Alan odağı yalnızca sınır ve yüzey rengini değiştirir. */
 .registration-fields .text-field { background: var(--inset); }
 .registration-fields .text-field:focus-visible { background: var(--surface); }
 .registration-form textarea { resize: vertical; }
-.registration-relative-note { margin: 0 0 var(--space-4); }
 .registration-checkbox { display: flex; align-items: center; gap: var(--space-3); min-block-size: 44px; }
 .registration-checkbox input { flex: none; accent-color: var(--accent); inline-size: 1.125rem; block-size: 1.125rem; }
+.registration-relative-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
+.registration-relative-head p { margin: 0; font-size: .86rem; }
+.registration-relative .registration-fields { margin-top: var(--space-3); }
+.registration-notice { padding: .1rem .6rem; border: 1px solid var(--border); border-radius: 999px; }
+.registration-progress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-inline-end: auto; color: var(--muted); font-size: .86rem; font-variant-numeric: tabular-nums; }
+.registration-progress meter { inline-size: 9rem; }
 .registration-form > .registration-checkbox {
   justify-self: start; background: var(--inset); padding-inline: var(--space-3);
   border: 1px solid var(--border); border-radius: var(--control-radius);
@@ -36,9 +40,27 @@
 .registration-summary .doctor-icon { background: var(--success-bg); color: var(--success); }
 .registration-summary h2, .registration-summary p { margin: 0; }
 .registration-success .registration-actions { background: var(--inset); justify-content: flex-start; }
+/* Geniş ekranda kimlik ve iletişim yan yana; çok geniş ekranda yakın bilgisi de aynı satırda durur. */
 @media (min-width: 77rem) {
-  .registration-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .registration-wide { grid-column: span 2; }
+  .registration-form { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+  .registration-form > * { grid-column: 1 / -1; }
+  .registration-form > .registration-details { grid-column: span 2; }
+  .registration-form > .registration-contact { grid-column: span 1; }
+  .registration-contact .registration-fields { grid-template-columns: minmax(0, 1fr); }
+  .registration-contact textarea { min-block-size: 5.5rem; }
+  .registration-fields { row-gap: .6rem; }
+  .registration-form fieldset { padding-block: .8rem; }
+  .registration-form legend { margin-bottom: .5rem; }
+  .registration-form :is(.field, .date-field) { gap: .3rem; }
+  .registration-relative .registration-fields { margin-top: .3rem; }
+  .registration-form > .registration-actions { padding-block: .55rem; }
+  .registration-relative .registration-fields, dl.registration-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  dl.registration-fields > .registration-wide { grid-column: span 2; }
+}
+@media (min-width: 104rem) {
+  .registration-form:has(.registration-relative) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .registration-form > .registration-relative { grid-column: span 1; }
+  .registration-form > .registration-relative .registration-fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 39rem) {
   .registration-fields { grid-template-columns: minmax(0, 1fr); }

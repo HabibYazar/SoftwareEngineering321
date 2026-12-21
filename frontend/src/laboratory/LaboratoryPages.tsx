@@ -1,10 +1,11 @@
 import { t, dateLocale } from '../i18n'
-import { Missing } from '../analytics/Charts'
+import { doctorsPath, listWorkflowRoutes, patientSearchPath, physicianSchedulePath } from '../auth/routing'
+import type { Role } from '../auth/types'
 import { useCallback, useId, useState, type FormEvent } from 'react'
 import { useResource } from '../components/useResource'
 import type { RegisterHeaderRefresh } from '../components/refresh'
 import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
-import { Alert, Button, Card, TextField } from '../components/ui'
+import { Button, Card, EmptyState, TextField } from '../components/ui'
 import { classifyLabValue, validLabResultValue, type LaboratoryService, type LabFlag, type LabOrder } from '../sprintWorkflows/model'
 import { Resource, SelectField, useAction, WorkflowPage } from '../sprintWorkflows/ui'
 
@@ -15,15 +16,14 @@ function Classification({ flag }: { flag: LabFlag }) {
   return <span className="status-chip lab-classification" data-range={flag}>{t(flagLabel[flag])}</span>
 }
 
-export function UnavailableExaminationLaboratory({ active = false }: { active?: boolean }) {
+export function UnavailableExaminationLaboratory() {
   return <Card className="sprint-stack"><h3>{t("Laboratory orders and results")}</h3>
-    <Alert>{t("Laboratory test requests and results are unavailable in this release.")}</Alert>
-    {active && <div className="admin-filters">
-      <SelectField label={t("Laboratory test")} disabled value=""><option value="">{t("Catalog unavailable")}</option></SelectField>
-      <div className="admin-actions"><Button disabled>{t("Request test")}</Button></div>
-    </div>}
+    <p className="muted">{t("Laboratory tests cannot be requested or viewed here yet.")}</p>
   </Card>
 }
+
+// Laboratuvar bağlı değilken yalnızca kullanıcının zaten açabildiği ekranlara yönlendiririz.
+const relatedPages: readonly string[] = [patientSearchPath, physicianSchedulePath, doctorsPath]
 
 export function ExaminationLaboratory({ service, encounterId, patientId, active, demo }: {
   service: LaboratoryService; encounterId: string; patientId: string; active: boolean; demo: boolean
@@ -89,21 +89,16 @@ function LabTable({ rows, heading, worklist, select, busy }: {
   </div>
 }
 
-export function LaboratoryPage({ service, demo, registerHeader }: {
-  service: LaboratoryService | null; demo: boolean; registerHeader?: RegisterHeaderRefresh
+export function LaboratoryPage({ service, role = null, demo, registerHeader }: {
+  service: LaboratoryService | null; role?: Role | null; demo: boolean; registerHeader?: RegisterHeaderRefresh
 }) {
-  return <WorkflowPage title={t("Laboratory worklist")} description={t("Enter results for requested laboratory tests.")} demo={demo}>
-    {!demo && <Missing lab/>}
-    {service ? <Worklist service={service} demo={demo} registerHeader={registerHeader} /> : <Card className="sprint-stack">
-      <h2 id="unavailable-worklist">{t("Worklist unavailable")}</h2>
-      <Alert>{t("The laboratory worklist is unavailable in this release.")}</Alert>
-      <LabTable rows={[]} heading="unavailable-worklist" worklist />
-      <h3>{t("Enter result")}</h3>
-      <div className="admin-filters">
-        <TextField label={t("Result")} type="number" disabled />
-        <TextField label={t("Result note")} disabled />
-        <div className="admin-actions"><Button disabled>{t("Save laboratory result")}</Button></div>
-      </div>
+  return <WorkflowPage title={t("Laboratory worklist")} demo={demo}
+    description={service ? 'Enter results for requested laboratory tests.' : undefined}>
+    {service ? <Worklist service={service} demo={demo} registerHeader={registerHeader} /> : <Card>
+      <EmptyState icon="lab" heading="h2" title="The laboratory is not connected yet"
+        links={listWorkflowRoutes(role).filter(route => relatedPages.includes(route.path))}>
+        {t("Test requests will be listed here, and results entered here, once the laboratory is connected. No results can be saved until then.")}
+      </EmptyState>
     </Card>}
   </WorkflowPage>
 }
@@ -134,19 +129,19 @@ function Worklist({ service, demo, registerHeader }: {
       return (demo ? 'Demo: ' : '') + 'Laboratory result saved. Request completed.'
     })
   }
-  return <>
+  return <div className="lab-workbench" data-entry={!!selected}>
     <RefreshControl label={t("Refresh worklist")} pending={orders.state.status === 'loading'} refreshing={orders.refreshing}
       lastSuccess={orders.lastSuccess} disabled={action.busy} onRefresh={orders.refresh} registerHeader={registerHeader} />
     <Resource resource={orders.display} loading="Loading laboratory requests…">{rows => {
       const pending = rows.filter(row => row.status === 'REQUESTED').sort((a, b) => Date.parse(a.requestedAt) - Date.parse(b.requestedAt))
       const completed = rows.filter(row => row.status === 'COMPLETED')
-      return <>
+      return <div className="lab-lists">
         <Card><h2 id="pending-orders">{t("Pending requests")} <small className="muted">{pending.length}</small></h2>
           {pending.length ? <LabTable rows={pending} heading="pending-orders" worklist select={select} busy={action.busy || orders.state.status === 'loading'} /> : <p role="status">{t("No pending laboratory requests.")}</p>}
         </Card>
         {completed.length > 0 && <Card><h2 id="completed-orders">{t("Completed requests")} <small className="muted">{completed.length}</small></h2>
           <LabTable rows={completed} heading="completed-orders" worklist /></Card>}
-      </>
+      </div>
     }}</Resource>
     {selected && <Card className="lab-entry-card"><h2>{t("Enter result")}</h2><p>{selected.patientName} · {selected.test.name}</p>
       <form className="admin-filters" onSubmit={submit} noValidate>
@@ -165,5 +160,5 @@ function Worklist({ service, demo, registerHeader }: {
           <Button variant="secondary" disabled={action.busy} onClick={() => { setSelected(null); action.clear() }}>{t("Discard result")}</Button></div>
       </form>
     </Card>}
-  </>
+  </div>
 }

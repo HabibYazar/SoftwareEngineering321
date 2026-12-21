@@ -6,6 +6,7 @@ export interface Admission {
   patientName: string
   wardName: string
   bedLabel: string
+  bedId?: string
   admittedAt: string
   dischargedAt?: string
 }

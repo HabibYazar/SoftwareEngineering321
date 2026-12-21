@@ -3,6 +3,7 @@ import { hasPermission } from '../../auth/permissions'
 import { patientEditPath, patientViewPath } from '../../auth/routing'
 import type { Role } from '../../auth/types'
 import { Card, Icon } from '../../components/ui'
+import { conditionLabels } from '../formOptions'
 import type { PatientSummary } from '../recentPatients'
 
 type SearchRecord = PatientSummary & { nationalId?: string }
@@ -21,7 +22,7 @@ export function PatientResultList({ patients, role }: { patients: SearchRecord[]
           <span className="doctor-icon"><Icon name="staff" /></span>
           <div>
             <h3>{patient.firstName} {patient.lastName}</h3>
-            <p className="muted">{t("Condition level:")} {patient.conditionLevel.toLowerCase()}</p>
+            <p className="muted">{t("Condition level:")} {t(conditionLabels[patient.conditionLevel])}</p>
           </div>
         </div>
         {patient.nationalId && <p className="muted">{t("T.C. Kimlik No")} <span>{patient.nationalId}</span></p>}

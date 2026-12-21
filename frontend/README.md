@@ -104,6 +104,8 @@ npm.cmd test
 npm.cmd run build
 ```
 
+Browser tests use `playwright 1.57.0`, a development dependency that is not part of the production bundle. `npm.cmd ci` installs it and `npm.cmd run test:e2e` runs the suite against a dedicated, seeded test stack only. The [browser test guide](e2e/README.md) lists the browser setup and the required `HMS_E2E_*` variables.
+
 Tests use Node’s runner, injected HTTP responses and local Vite rendering. [Technology and verified versions](docs/TECH_STACK.md) · [US-04](docs/US-04-frontend.md) · [US-05](docs/US-05-frontend.md)
 
 Docker integration was verified against Spring Boot and a fresh PostgreSQL 17 database using a separate Compose project, network, volume and loopback backend port. Flyway applied V1–V21 and the six repeatable synthetic seed migrations. The live checks covered all eight roles and restricted routes, permission grant and revoke, staff username edits and self-account protection, patient and appointment workflows, examinations and clinical reads, admissions and discharge, all four bed states, cleaning, shifts, and audit filters. Laboratory and check-in were checked separately and remain unavailable in HTTP mode.

@@ -69,10 +69,10 @@ export function createHttpWardInventory({ read, manage, status, cleaning, includ
     },
     async cleaning(signal) {
       return listOf(await httpJson(cleaning, '/beds/cleaning', { signal }),
-        (row): row is { bedId: string; label: string; wardName: string } =>
+        (row): row is { bedId: string; label: string; wardName: string; wardId: string; waitingSince: string } =>
           object(row) && isPatientId(row.bedId) && isPatientId(row.wardId) && text(row.label) && text(row.wardName)
           && typeof row.waitingSince === 'string' && Number.isFinite(Date.parse(row.waitingSince)))
-        .map(({ bedId, label, wardName }) => ({ id: bedId, label, wardName }))
+        .map(({ bedId, label, wardName, wardId, waitingSince }) => ({ id: bedId, label, wardName, wardId, waitingSince }))
     },
     saveWard({ id, name, active }, signal) {
       if (id && typeof active !== 'boolean') throw new WorkflowError('Refresh the ward inventory before editing this ward.')

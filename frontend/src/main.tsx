@@ -16,6 +16,7 @@ import './style.css'
 import './staff/directory.css'
 import './admin/admin.css'
 import './sprintWorkflows/sprint.css'
+import './console.css'
 
 // Oturum, klinisyen, kayıt ve arama servisleri bağımsız seçilir. Tema ilk React çiziminden önce uygulanır.
 initializeTheme()

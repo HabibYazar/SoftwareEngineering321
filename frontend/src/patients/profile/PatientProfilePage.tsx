@@ -11,6 +11,7 @@ import { useHeaderRefresh, useRefreshableResource } from '../../components/refre
 import { Alert, Button, Card, Icon } from '../../components/ui'
 import { PatientExaminationHistory } from '../../examinations/PreviousExaminations'
 import type { SprintServices } from '../../sprintWorkflows/model'
+import { conditionLabels } from '../formOptions'
 import { PatientDetailFields, PatientRelativeFields } from '../PatientDetailFields'
 import { CountryFlag } from '../PhoneCountryPicker'
 import { displayPhone, phoneCountryField, type PhoneCountry, type PhoneField } from '../phoneNumbers'
@@ -87,7 +88,7 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
       <div><h2>{record.data.firstName} {record.data.lastName}</h2>
         <p>{t("T.C. Kimlik No")} <bdi>{record.data.nationalId}</bdi></p>
       </div>
-      <span className="status-chip">{record.data.conditionLevel}</span>
+      <span className="status-chip">{t(conditionLabels[record.data.conditionLevel])}</span>
     </Card>}
     <Card className={props.mode === 'edit' && record.status === 'success' && !error ? 'form-surface' : undefined}>
       {error ? <div className="profile-actions">
@@ -130,10 +131,10 @@ export function ReadOnlyPatientDetails({ patient, historyAction }: { patient: Pa
         <ReadOnlyField label={t("Last name")}>{patient.lastName}</ReadOnlyField>
         <ReadOnlyField label={t("T.C. Kimlik No")}>{patient.nationalId}</ReadOnlyField>
         <ReadOnlyField label={t("Date of birth")}><time dateTime={patient.dateOfBirth}>{formatDateOnly(patient.dateOfBirth)}</time></ReadOnlyField>
-        <ReadOnlyField label={t("Gender")}>{patient.gender}</ReadOnlyField>
+        <ReadOnlyField label={t("Gender")}>{t(patient.gender)}</ReadOnlyField>
         <ReadOnlyField label={t("Phone number")}><PhoneText value={patient.phone} /></ReadOnlyField>
         <div className="registration-wide"><dt>{t("Address")}</dt><dd>{patient.address}</dd></div>
-        <ReadOnlyField label={t("Condition level")}>{patient.conditionLevel.toLowerCase()}</ReadOnlyField>
+        <ReadOnlyField label={t("Condition level")}>{t(conditionLabels[patient.conditionLevel])}</ReadOnlyField>
       </dl>
     </section>
     {relative && <section aria-labelledby="profile-relative-title">

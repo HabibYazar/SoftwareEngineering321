@@ -1,3 +1,4 @@
+import './review.css'
 import { t, useLanguage } from './i18n'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AdmissionsPage } from './admissions/AdmissionsPage'
@@ -192,7 +193,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
       <DoctorDirectory directory={directory} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
     </ProtectedRoute>}
     {route === registrationPath && <ProtectedRoute path={registrationPath}>
-      <PatientRegistrationPage service={registrationService} onDirtyChange={setRegistrationDirty} onRegistered={recordRegistration} />
+      <PatientRegistrationPage service={registrationService} onDirtyChange={setRegistrationDirty} onRegistered={recordRegistration} recentCount={recentPatients.length} />
     </ProtectedRoute>}
     {/* Profilden dönünce ölçütler korunur. İş akışından veya oturumdan çıkınca arama kaldırılır. */}
     {(route === patientSearchPath || profile) && <ProtectedRoute path={patientSearchPath}>
@@ -222,13 +223,13 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
         reportRefresh={reportRefresh} onDirtyChange={setHoursDirty} />
     </ProtectedRoute>}
     {sprint && route === laboratoryPath && <ProtectedRoute path={route}>
-      <LaboratoryPage service={sprint.laboratory} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
+      <LaboratoryPage service={sprint.laboratory} role={role} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === wardOccupancyPath && <ProtectedRoute path={route}>
-      <WardOccupancyPage service={sprint.wards} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
+      <WardOccupancyPage service={sprint.wards} inventory={hasPermission(role, 'manageWardStatus') ? sprint.wardInventory : undefined} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === admissionsPath && <ProtectedRoute path={route}>
-      <AdmissionsPage service={sprint.admissions} demo={sprint.mode === 'demo'}
+      <AdmissionsPage service={sprint.admissions} wards={sprint.wards} demo={sprint.mode === 'demo'}
         canManage={hasPermission(role, 'manageAdmissions')}
         registerHeader={registerHeader} />
     </ProtectedRoute>}
@@ -237,7 +238,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
         registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === bedCleaningPath && <ProtectedRoute path={route}>
-      <BedCleaningPage service={sprint.wardInventory} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
+      <BedCleaningPage service={sprint.wardInventory} canViewWards={hasPermission(role, 'manageWardStatus')} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === physicianShiftsPath && <ProtectedRoute path={route}>
       <PhysicianShiftsPage service={sprint.shifts} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />

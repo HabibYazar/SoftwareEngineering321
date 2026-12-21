@@ -71,8 +71,9 @@ export function RefreshControl({ label, pending, refreshing, lastSuccess, onRefr
   useHeaderRefresh(registerHeader, onRefresh, blocked, refreshing)
 
   return <div className="refresh-feedback">
-    <Button variant="secondary" disabled={blocked} loading={refreshing}
-      onClick={onRefresh}>{t(refreshing ? 'Refreshing…' : label)}</Button>
+    {/* The page header already has a Refresh button on routed pages. */}
+    {!registerHeader && <Button variant="secondary" disabled={blocked} loading={refreshing}
+      onClick={onRefresh}>{t(refreshing ? 'Refreshing…' : label)}</Button>}
     {lastSuccess && <small className="muted">{t("Last updated")} <time dateTime={new Date(lastSuccess.timestamp).toISOString()}>
       {hospitalTime.format(lastSuccess.timestamp)}</time> {t("· Türkiye Time (UTC+03:00)")}</small>}
   </div>

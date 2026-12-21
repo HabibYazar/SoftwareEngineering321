@@ -5,7 +5,7 @@ import { createAppHistory, type NavigationSnapshot } from './history'
 
 // Hash adresleri korunur. History API'ye yalnızca dahili rota ve konum işareti yazılır.
 export function useAppNavigation(role: Role | null, confirmBrowserLeave: () => boolean,
-  requestLeave: (continueNavigation: () => void) => void, cancelConfirmation?: () => void, directoryAccess = false) {
+  requestLeave: (continueNavigation: () => void) => void, cancelConfirmation?: () => void, directoryAccess?: boolean) {
   const browserGuard = useRef(confirmBrowserLeave)
   useLayoutEffect(() => { browserGuard.current = confirmBrowserLeave }, [confirmBrowserLeave])
   const [history] = useState(() => createAppHistory({

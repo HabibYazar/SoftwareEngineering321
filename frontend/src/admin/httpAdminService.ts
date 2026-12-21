@@ -17,7 +17,9 @@ export interface ApiAuditService {
 
 export interface ApiStaffAccount {
   id: string; staffMemberId: string; username: string; firstName: string; lastName: string
-  title: string | null; displayName: string; role: Role; status: string; departmentId: string | null; version: number
+  title: string | null; displayName: string; status: string; departmentId: string | null; version: number
+  /** Null when the server uses a role this client does not know. Such accounts are shown but cannot be edited here. */
+  role: Role | null; unknownRole?: string
 }
 export interface ApiDepartment { id: string; name: string }
 export interface ApiPermission { code: string; module: string; story: string; description: string }
@@ -43,7 +45,7 @@ const role = (value: unknown): value is Role => roles.some(item => item === valu
 const staffRow = (value: unknown): value is ApiStaffAccount => object(value)
   && string(value.id) && string(value.staffMemberId) && string(value.username)
   && string(value.firstName) && string(value.lastName) && (value.title === null || string(value.title))
-  && string(value.displayName) && role(value.role) && string(value.status)
+  && string(value.displayName) && (value.role === null ? string(value.unknownRole) : role(value.role)) && string(value.status)
   && (value.departmentId === null || string(value.departmentId)) && Number.isSafeInteger(value.version)
 const department = (value: unknown): value is ApiDepartment => object(value) && string(value.id) && string(value.name)
 const permission = (value: unknown): value is ApiPermission => object(value)
@@ -58,6 +60,40 @@ const auditEntry = (value: unknown): value is ApiAuditEntry => object(value)
   && string(value.result) && (value.entityType === null || string(value.entityType))
   && (value.entityId === null || string(value.entityId)) && string(value.source)
 
+// Normalize absent display-only fields. A malformed optional label must never
+// grant privileges or imply an unassigned department during a write.
+export function readAuditRows(input:unknown):ApiAuditEntry[] {
+  assertResponse(Array.isArray(input))
+  return listOf(input.map(row=>{
+    assertResponse(object(row))
+    const normalized={...row}
+    if(!('actor' in row)&&!('actorRole' in row)) {
+      normalized.actor=null
+      normalized.actorRole=null
+    }
+    for(const key of ['entityId','entityType','category','source']){
+      if(key==='category'||key==='source'){
+        normalized[key]=row[key]==null?'—':string(row[key])?row[key]:'⚠'
+        continue
+      }
+      if(row[key] == null) normalized[key]=null
+      else if(!string(row[key])) normalized[key]='⚠'
+    }
+    return normalized
+  }),auditEntry)
+}
+// A role added on the server must not hide the permissions of the roles this client can manage.
+export const knownRoles = (input: unknown) => Array.isArray(input)
+  ? input.filter(row => !(object(row) && string(row.role) && row.role && !role(row.role))) : input
+export function readStaffRows(input:unknown):ApiStaffAccount[] {
+  assertResponse(Array.isArray(input))
+  return listOf(input.map(row=>{
+    assertResponse(object(row))
+    return {...row,departmentId:row.departmentId??null,title:row.title==null?null:string(row.title)?row.title:'⚠',
+      ...(string(row.role)&&row.role&&!role(row.role)?{role:null,unknownRole:row.role}:{})}
+  }),staffRow)
+}
+
 // Permissions are checked by createAuthorizedRequest and re-checked by Spring Security and PostgreSQL.
 // These clients never fall back to synthetic data if the real API fails.
 export function createHttpAdminServices(session: AuthSession): { apiAudit: ApiAuditService; apiStaff: ApiStaffService } {
@@ -67,8 +103,7 @@ export function createHttpAdminServices(session: AuthSession): { apiAudit: ApiAu
 
   async function staffResult(path: string, init?: RequestInit) {
     const item = await httpJson(staff, path, init)
-    assertResponse(staffRow(item))
-    return item
+    return readStaffRows([item])[0]
   }
   return {
     apiAudit: {
@@ -82,17 +117,17 @@ export function createHttpAdminServices(session: AuthSession): { apiAudit: ApiAu
         const result = await httpJson(audit, '/audit-events?' + params.toString(), { signal })
         assertResponse(object(result) && Number.isSafeInteger(result.total)
           && Number.isSafeInteger(result.limit) && Number.isSafeInteger(result.offset))
-        return { items: listOf(result.items, auditEntry), total: result.total as number,
+        return { items: readAuditRows(result.items), total: result.total as number,
           limit: result.limit as number, offset: result.offset as number }
       },
     },
     apiStaff: {
-      async list(signal) { return listOf(await httpJson(staff, '/staff-accounts', { signal }), staffRow) },
+      async list(signal) { return readStaffRows(await httpJson(staff, '/staff-accounts', { signal })) },
       async departments(signal) { return listOf(await httpJson(directory, '/departments', { signal }), department) },
       async matrix(signal) {
         const result = await httpJson(staff, '/role-permissions', { signal })
         assertResponse(object(result))
-        return { permissions: listOf(result.permissions, permission), roles: listOf(result.roles, grants) }
+        return { permissions: listOf(result.permissions, permission), roles: listOf(knownRoles(result.roles), grants) }
       },
       create(input, signal) { return staffResult('/staff-accounts', { signal, method: 'POST', ...jsonBody(input) }) },
       async update(id, input, signal) {

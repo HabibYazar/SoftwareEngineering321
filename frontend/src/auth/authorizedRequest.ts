@@ -28,7 +28,7 @@ export function createAuthorizedRequest(session: AuthSession, permission: Permis
     const response = await request(input, { ...init, headers })
     // Yetki reddi oturumu kapatmaz. İptal edilmiş istek de oturumu değiştiremez.
     if (response.status === 401 && !init?.signal?.aborted) session.expire(snapshot)
-    if (directoryRead && response.status === 403 && !init?.signal?.aborted) session.setDirectoryAccess(active, false)
+    if (permission === 'viewDoctors' && response.status === 403 && !init?.signal?.aborted) session.setDirectoryAccess(active, false)
     return response
   }
 }

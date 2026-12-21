@@ -1,12 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { verifyRestoredHttpSession } from './httpAuthService'
 import { hasSessionExpired, type AuthSession } from './session'
 import type { AuthService, LoginRequest, Role } from './types'
 import { normalizeUsername } from './username'
 
 type AuthContextValue = {
   role: Role | null; sessionMarker: object | null; busy: boolean; notice: string
-  directoryAccess: boolean
+  directoryAccess?: boolean
   checkDirectory?: () => Promise<boolean>
   username: string | null
   login(credentials: LoginRequest): Promise<void>
@@ -45,6 +44,42 @@ export function AuthProvider({ service, session, children }: {
     return () => clearTimeout(timer)
   }, [active, session, snapshot])
 
+  // Only this read-only grant can be verified without a privileged matrix or patient data.
+  // Ignore stale probes, including those that finish after a different account signs in.
+  const probe = useRef<AbortController | null>(null)
+  const checkDirectory=useCallback(async()=>{
+    if(!active || session.synthetic) return false
+    const current=session.getSnapshot()
+    if(current.session!==active)return false
+    if(hasSessionExpired(active)){session.expire(current);return false}
+    probe.current?.abort()
+    const controller=new AbortController()
+    probe.current=controller
+    const response=await fetch('/api/v1/departments',{
+      headers:{Authorization:'Bearer '+active.accessToken},cache:'no-store',redirect:'error',
+      credentials:'omit',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]),
+    })
+    if(response.status===401){session.expire(current);return false}
+    if(response.status!==403&&!response.ok)throw Error('Directory unavailable')
+    const allowed=response.ok&&Array.isArray(await response.json())
+    if(!controller.signal.aborted)session.setDirectoryAccess(active,allowed)
+    return allowed
+  },[active,session])
+  useEffect(()=>{
+    if(!active || session.synthetic || active.role==='Administrator')return
+    const refresh=()=>{if(!document.hidden)void checkDirectory().catch(()=>{})}
+    if(session.getSnapshot().directoryAccess===undefined)refresh()
+    window.addEventListener('focus',refresh)
+    document.addEventListener('visibilitychange',refresh)
+    const timer=setInterval(refresh,60000)
+    return ()=>{
+      probe.current?.abort()
+      clearInterval(timer)
+      window.removeEventListener('focus',refresh)
+      document.removeEventListener('visibilitychange',refresh)
+    }
+  },[active,session,checkDirectory])
+
   async function login(credentials: LoginRequest) {
     if (inFlight.current) return
     inFlight.current = true
@@ -53,7 +88,6 @@ export function AuthProvider({ service, session, children }: {
     try {
       const response = await service.login(credentials)
       session.update({ ...response, username: normalizeUsername(credentials.username) })
-      if (!session.synthetic && response.role === 'PatientCareAssistant') await verifyRestoredHttpSession(session)
     } finally { inFlight.current = false; setBusy(false) }
   }
 
@@ -74,19 +108,8 @@ export function AuthProvider({ service, session, children }: {
 
   return <AuthContext.Provider value={{
     role: active?.role ?? null, username: active?.username ?? null,
-    directoryAccess: snapshot.directoryAccess === true,
-    checkDirectory: session.synthetic || !active ? undefined : async () => {
-      if (hasSessionExpired(active)) { session.expire(snapshot); return false }
-      // Only check on explicit request. The matrix endpoint requires administrator access.
-      const response = await fetch('/api/v1/departments', {
-        headers: { Authorization: 'Bearer ' + active.accessToken }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
-      })
-      if (response.status === 401) session.expire(snapshot)
-      if (response.status !== 403 && !response.ok) throw new Error('Directory unavailable')
-      const allowed = response.ok && Array.isArray(await response.json())
-      session.setDirectoryAccess(active, allowed)
-      return allowed
-    },
+    directoryAccess: snapshot.directoryAccess,
+    checkDirectory: session.synthetic || !active ? undefined : checkDirectory,
     sessionMarker, busy, notice, login, logout, getAccessToken: session.getAccessToken, isSessionCurrent,
     renameSignedInUser: (previous, next) => { session.renameUsername(active, previous, next) },
   }}>{children}</AuthContext.Provider>
