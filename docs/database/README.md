@@ -189,7 +189,7 @@ The "ADVANCED needs a relative" rule is a deferred constraint (patient and relat
 
 ## 5. Roles and permissions (US-02, US-05, US-08)
 
-Seven roles (`roles.code` = `LoginResponse.role` in OpenAPI).
+Eight roles (`roles.code` = `LoginResponse.role` in OpenAPI). V21 added Doctor, which starts with the permissions of Physician.
 
 **The administrator can do everything, everywhere.** `has_permission()` returns true for every permission when the actor is an administrator — also for permissions added by later migrations, without a matrix row. Administrators may change fields that are immutable for every other role (national ID, username, record links), create / edit / deactivate / reactivate / delete staff and accounts, end any session, edit the permission matrix of every other role, manage departments, register / update / **completely delete** patients and read the audit log. Only these rules also bind administrators, because the stories require them:
 
