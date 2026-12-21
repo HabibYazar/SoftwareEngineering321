@@ -4,6 +4,7 @@ import type { PatientChoice } from '../appointments/model'
 import { wardOccupancyPath } from '../auth/routing'
 import { useFeedback } from '../components/FeedbackProvider'
 import type { RegisterHeaderRefresh } from '../components/refresh'
+import { MissingPermission } from '../components/MissingPermission'
 import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
 import { useResource } from '../components/useResource'
 import { Alert, Button, Card, TextField } from '../components/ui'
@@ -13,11 +14,11 @@ import type { Admission, AdmissionsService } from './model'
 
 const hospitalTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' })
 
-export function AdmissionsPage({ service, demo, canManage, registerHeader }: {
-  service: AdmissionsService | null; demo: boolean; canManage: boolean; registerHeader?: RegisterHeaderRefresh
+export function AdmissionsPage({ service, demo, canManage, canViewBeds = true, registerHeader }: {
+  service: AdmissionsService | null; demo: boolean; canManage: boolean; canViewBeds?: boolean; registerHeader?: RegisterHeaderRefresh
 }) {
   return <WorkflowPage title="Admissions" description="Review inpatient admissions and bed assignments." demo={demo}>
-    {service ? <AdmissionsWorkflow service={service} canManage={canManage} demo={demo} registerHeader={registerHeader} />
+    {service ? <AdmissionsWorkflow service={service} canManage={canManage} canViewBeds={canViewBeds} demo={demo} registerHeader={registerHeader} />
       : <>
         {canManage && <Card className="sprint-stack"><h2>Admit a patient</h2>
           <div className="admin-filters">
@@ -36,8 +37,8 @@ export function AdmissionsPage({ service, demo, canManage, registerHeader }: {
   </WorkflowPage>
 }
 
-function AdmissionsWorkflow({ service, canManage, demo, registerHeader }: {
-  service: AdmissionsService; canManage: boolean; demo: boolean; registerHeader?: RegisterHeaderRefresh
+function AdmissionsWorkflow({ service, canManage, canViewBeds, demo, registerHeader }: {
+  service: AdmissionsService; canManage: boolean; canViewBeds: boolean; demo: boolean; registerHeader?: RegisterHeaderRefresh
 }) {
   const [patient, setPatient] = useState<PatientChoice | null>(null)
   const [wardId, setWardId] = useState('')
@@ -48,7 +49,9 @@ function AdmissionsWorkflow({ service, canManage, demo, registerHeader }: {
   const loadAdmissions = useCallback((signal: AbortSignal) => service.list(signal), [service])
   const loadBeds = useCallback((signal: AbortSignal) => service.availableBeds(signal), [service])
   const admissions = useRefreshableResource(loadAdmissions, 'Admissions', demo, revision)
-  const beds = useResource(canManage ? loadBeds : null, revision)
+  // Boş yatak listesi doluluk iznine bağlıdır (GET /wards).
+  const canAdmit = canManage && canViewBeds
+  const beds = useResource(canAdmit ? loadBeds : null, revision)
   const prefix = demo ? 'Demo: ' : ''
   const refresh = () => setRevision(previous => previous + 1)
 
@@ -71,7 +74,8 @@ function AdmissionsWorkflow({ service, canManage, demo, registerHeader }: {
   }
 
   return <>
-    {canManage && <Card className="sprint-stack"><h2>Admit a patient</h2>
+    {canManage && !canViewBeds && <MissingPermission permissions={['viewWardDemo']} subject="Admitting a patient" />}
+    {canAdmit && <Card className="sprint-stack"><h2>Admit a patient</h2>
       <PatientPicker service={service} selected={patient} onSelect={setPatient} disabled={action.busy} />
       <Resource resource={beds} loading="Checking available beds…">{choices => {
         if (!choices.length) return <p role="status">No beds are available in active wards.</p>
@@ -104,7 +108,7 @@ function AdmissionsWorkflow({ service, canManage, demo, registerHeader }: {
       <div className="admin-heading-row"><h2 id="admissions-list">Current admissions</h2>
         <RefreshControl label="Refresh admissions" pending={admissions.state.status === 'loading' || beds.state.status === 'loading'}
           refreshing={admissions.refreshing} lastSuccess={admissions.lastSuccess} disabled={action.busy} registerHeader={registerHeader}
-          onRefresh={() => { if (admissions.refresh() && canManage) beds.retry() }} />
+          onRefresh={() => { if (admissions.refresh() && canAdmit) beds.retry() }} />
       </div>
       <Resource resource={admissions.display} loading="Loading admissions…">{rows => <>
         <AdmissionTable rows={rows.filter(row => !row.dischargedAt)} heading="admissions-list" busy={action.busy || admissions.state.status === 'loading'}

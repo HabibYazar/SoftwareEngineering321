@@ -100,6 +100,15 @@ public class InMemoryStaffSessionStore implements StaffSessionStore {
     }
 
     @Override
+    public List<String> permissionCodes(UUID accountId) {
+        return sessionsByTokenHash.values().stream().map(StoredSession::account)
+            .filter(account -> account.id().equals(accountId)).findFirst()
+            .map(account -> INITIAL_DATABASE_MATRIX.getOrDefault(account.role(), Set.of()).stream()
+                .sorted().map(Permission::name).toList())
+            .orElse(List.of());
+    }
+
+    @Override
     public boolean close(UUID sessionId) {
         return sessionsByTokenHash.values().removeIf(session -> session.sessionId().equals(sessionId));
     }

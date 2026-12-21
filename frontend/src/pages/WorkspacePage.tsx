@@ -1,4 +1,5 @@
 import { listWorkflowGroups, roleLabels } from '../auth/routing'
+import { hasPermission, type GrantedCodes } from '../auth/permissions'
 import type { Role } from '../auth/types'
 import { Card, Icon } from '../components/ui'
 import type { RegisterHeaderRefresh } from '../components/refresh'
@@ -6,12 +7,14 @@ import type { SprintServices } from '../sprintWorkflows/model'
 import type { DirectoryServices } from '../staff/service'
 import { WorkspaceOverview } from './WorkspaceOverview'
 
-export function WorkspacePage({ role, sprint, directory, registerHeader }: {
-  role: Role; sprint?: SprintServices | null; directory?: DirectoryServices; registerHeader?: RegisterHeaderRefresh
+export function WorkspacePage({ role, granted, sprint, directory, registerHeader }: {
+  role: Role; granted?: GrantedCodes; sprint?: SprintServices | null; directory?: DirectoryServices; registerHeader?: RegisterHeaderRefresh
 }) {
-  const workflows = listWorkflowGroups(role).flatMap(group => group.routes)
+  const workflows = listWorkflowGroups(role, granted).flatMap(group => group.routes)
+  const receptionTools = (['registerPatients', 'searchPatients', 'viewDoctors'] as const)
+    .every(permission => hasPermission(role, permission, granted))
   const description = role === 'Administrator' ? 'Open patient care, laboratory, inpatient and staff workflows.'
-    : role === 'Receptionist' ? 'Register patients, find records, and look up doctors.'
+    : role === 'Receptionist' && receptionTools ? 'Register patients, find records, and look up doctors.'
     : 'You are signed in.'
 
   return <section className="intro workspace" aria-labelledby="page-title">
@@ -23,7 +26,7 @@ export function WorkspacePage({ role, sprint, directory, registerHeader }: {
       <span className="hero-mark" aria-hidden="true"><Icon name="medical" /></span>
     </header>
 
-    {sprint && <WorkspaceOverview role={role} sprint={sprint} directory={directory} registerHeader={registerHeader} />}
+    {sprint && <WorkspaceOverview role={role} granted={granted} sprint={sprint} directory={directory} registerHeader={registerHeader} />}
 
     {workflows.length > 0 ? <section className="workspace-actions" aria-labelledby="workflow-title">
       <h2 id="workflow-title">Quick actions</h2>

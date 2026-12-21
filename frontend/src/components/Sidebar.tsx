@@ -1,20 +1,22 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { homePath, listWorkflowGroups, patientSearchPath, readPatientProfilePath, roleLabels } from '../auth/routing'
+import type { GrantedCodes } from '../auth/permissions'
 import type { Role } from '../auth/types'
 import { Button, Icon } from './ui'
 
 interface SidebarProps {
   role: Role | null
+  granted?: GrantedCodes
   route: string
   busy: boolean
   onSignOut: () => void
 }
 
-export function Sidebar({ role, route, busy, onSignOut }: SidebarProps) {
+export function Sidebar({ role, granted, route, busy, onSignOut }: SidebarProps) {
   const [expanded, setExpanded] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const workspace = role ? homePath(role) : '/login'
-  const groups = listWorkflowGroups(role)
+  const groups = listWorkflowGroups(role, granted)
 
   function closeMenu() {
     setExpanded(false)

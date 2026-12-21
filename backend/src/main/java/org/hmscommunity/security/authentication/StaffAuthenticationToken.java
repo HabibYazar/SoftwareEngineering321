@@ -1,5 +1,6 @@
 package org.hmscommunity.security.authentication;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -17,10 +18,12 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 public final class StaffAuthenticationToken extends AbstractAuthenticationToken {
 
     private final AuthenticatedStaff staff;
+    private final Instant expiresAt;
 
     public StaffAuthenticationToken(StaffSession session) {
         super(authoritiesOf(session));
         this.staff = session.staff();
+        this.expiresAt = session.expiresAt();
         super.setAuthenticated(true);
     }
 
@@ -36,6 +39,11 @@ public final class StaffAuthenticationToken extends AbstractAuthenticationToken 
 
     public UUID sessionId() {
         return staff.sessionId();
+    }
+
+    /** Oturumun mutlak bitiş anı. */
+    public Instant expiresAt() {
+        return expiresAt;
     }
 
     @Override

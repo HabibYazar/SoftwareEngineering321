@@ -49,7 +49,7 @@ export function createHttpWardService(request: typeof fetch): WardService {
 }
 
 export function createHttpWardInventory({ read, manage, status, cleaning, includeClosed }: {
-  read: typeof fetch; manage: typeof fetch; status: typeof fetch; cleaning: typeof fetch; includeClosed: boolean
+  read: typeof fetch; manage: typeof fetch; status: typeof fetch; cleaning: typeof fetch; includeClosed: () => boolean
 }): WardInventoryService {
   async function saveWard(path: string, method: string, body: { name?: string; active?: boolean }, signal: AbortSignal, id?: string) {
     const row = await httpJson(manage, path, { method, signal, ...jsonBody(body) })
@@ -63,7 +63,7 @@ export function createHttpWardInventory({ read, manage, status, cleaning, includ
   }
   return {
     async list(signal) {
-      return (await loadWards(read, signal, includeClosed)).map(({ id, name, active, beds }) => ({
+      return (await loadWards(read, signal, includeClosed())).map(({ id, name, active, beds }) => ({
         id, name, active: active === true, beds,
       }))
     },
