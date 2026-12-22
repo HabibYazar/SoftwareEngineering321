@@ -2,12 +2,14 @@ import { isDateOnly } from '../../components/dateOnly.ts'
 
 export const shiftLabels = { ON_CALL: 'On-call', DAY: 'Day', NIGHT: 'Night' } as const
 export type ShiftType = keyof typeof shiftLabels
+export const shiftTypes = ['DAY', 'NIGHT', 'ON_CALL'] as const satisfies readonly ShiftType[]
+export const shiftColors: Record<ShiftType, string> = { DAY: 'var(--series-1)', NIGHT: 'var(--series-2)', ON_CALL: 'var(--series-3)' }
 export interface Shift {
   id: string; clinicianId: string; type: ShiftType; startsAt: string; endsAt: string
   clinicianName?: string; note?: string; durationHours?: number; version?: number
 }
 export type ShiftInput = Pick<Shift, 'clinicianId' | 'type' | 'startsAt' | 'endsAt' | 'note' | 'durationHours' | 'version'>
-export type ShiftWindow = { from: string; to: string }
+export type ShiftWindow = { from: string; to: string; physicianId?: string }
 export const maxShiftHours = 8784
 export interface ShiftService {
   doctors(signal: AbortSignal): Promise<{ id: string; name: string }[]>
@@ -25,12 +27,17 @@ export function hospitalLocalTime(timestamp: string) {
   return hospitalClock.format(new Date(timestamp)).replace(' ', 'T')
 }
 
-function timestamp(local: string) {
-  if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):(?:00|15|30|45)$/.test(local) || !isDateOnly(local.slice(0, 10))) return
+/** Hastane yerel zamanını (YYYY-AA-GGTSS:DD) UTC ana çevirir. */
+export function hospitalInstant(local: string) {
   const guessed = Date.parse(local + 'Z')
   const localAtGuess = Date.parse(hospitalLocalTime(new Date(guessed).toISOString()) + 'Z')
   const corrected = new Date(guessed - (localAtGuess - guessed)).toISOString()
   return hospitalLocalTime(corrected) === local ? corrected : undefined
+}
+
+function timestamp(local: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):(?:00|15|30|45)$/.test(local) || !isDateOnly(local.slice(0, 10))) return
+  return hospitalInstant(local)
 }
 
 export function shiftDuration(startsAt: string, endsAt: string) {
@@ -64,4 +71,25 @@ export function validateShift(draft: { clinicianId: string; type: ShiftType; sta
   if (note && note.length > 500) return { error: 'Use 500 characters or fewer for the note.' }
   const input = { clinicianId: draft.clinicianId, type: draft.type, startsAt, endsAt, durationHours, note, version: draft.version }
   return shiftOverlaps(input, shifts, id) ? { error: 'This shift overlaps another shift for the same physician.' } : { input }
+}
+
+export type ShiftState = 'ONGOING' | 'UPCOMING' | 'COMPLETED'
+export const shiftStateLabels: Record<ShiftState, string> = { ONGOING: 'In Progress', UPCOMING: 'Upcoming', COMPLETED: 'Completed' }
+export const shiftStateColors: Record<ShiftState, string> = { ONGOING: 'var(--status-active)', UPCOMING: 'var(--status-scheduled)', COMPLETED: 'var(--status-completed)' }
+export const shiftState = (shift: Pick<Shift, 'startsAt' | 'endsAt'>, now = Date.now()): ShiftState =>
+  Date.parse(shift.startsAt) > now ? 'UPCOMING' : Date.parse(shift.endsAt) > now ? 'ONGOING' : 'COMPLETED'
+
+export interface DayPart { shift: Shift; from: number; to: number }
+/** Vardiya kaydı tek parça kalır; yalnızca bir günün çizimi için o güne düşen dakikalar hesaplanır. */
+export function dayParts(shifts: Shift[], date: string): DayPart[] {
+  const start = Date.parse(hospitalInstant(date + 'T00:00')!)
+  return shifts.map(shift => ({ shift, from: Math.max(0, (Date.parse(shift.startsAt) - start) / 60_000), to: Math.min(1440, (Date.parse(shift.endsAt) - start) / 60_000) }))
+    .filter(part => part.to > part.from).sort((a, b) => a.from - b.from)
+}
+
+/** Vardiyaların verilen iki yerel gün arasına (bitiş günü hariç) düşen planlı dakikaları. */
+export function minutesBetween(shifts: Shift[], from: string, until: string) {
+  const start = Date.parse(hospitalInstant(from + 'T00:00')!)
+  const end = Date.parse(hospitalInstant(until + 'T00:00')!)
+  return shifts.reduce((sum, shift) => sum + Math.max(0, Math.min(end, Date.parse(shift.endsAt)) - Math.max(start, Date.parse(shift.startsAt))) / 60_000, 0)
 }

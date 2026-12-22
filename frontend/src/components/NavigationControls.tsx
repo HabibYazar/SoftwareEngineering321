@@ -1,4 +1,4 @@
-import { Button, Icon } from './ui'
+import { IconButton } from './ui'
 
 interface NavigationControlsProps {
   canGoBack: boolean
@@ -13,10 +13,9 @@ interface NavigationControlsProps {
 // Sayfa eylemleri doğal düğme kullanır. Devre dışı eylemler tıklama veya klavyeyle çalışmaz.
 export function NavigationControls({ canGoBack, canGoForward, onBack, onForward, onRefresh, refreshDisabled, refreshing }: NavigationControlsProps) {
   return <nav className="page-navigation" aria-label="Page navigation">
-    <Button variant="tertiary" disabled={!canGoBack} onClick={onBack}><Icon name="back" /> Back</Button>
-    <Button variant="tertiary" disabled={!canGoForward} onClick={onForward}><Icon name="arrow" /> Forward</Button>
-    <Button variant="tertiary" disabled={!onRefresh || refreshDisabled || refreshing} loading={refreshing} onClick={onRefresh}>
-      {!refreshing && <Icon name="refresh" />}{refreshing ? 'Refreshing…' : 'Refresh'}
-    </Button>
+    <IconButton icon="back" label="Back" disabled={!canGoBack} onClick={onBack} />
+    <IconButton icon="arrow" label="Forward" disabled={!canGoForward} onClick={onForward} />
+    <IconButton icon="refresh" label={refreshing ? 'Refreshing…' : 'Refresh'} loading={refreshing}
+      disabled={!onRefresh || refreshDisabled || refreshing} onClick={onRefresh} />
   </nav>
 }

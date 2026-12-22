@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
+import { patientSearchPath } from '../../auth/routing'
+import { PageHeading } from '../../components/PageHeading'
 import type { RefreshReport } from '../../components/refreshFeedback'
 import { Alert, Button, Card, Icon, TextField } from '../../components/ui'
 import type { PatientSummary } from '../recentPatients'
@@ -25,7 +27,7 @@ const searchModes: { value: SearchMode; label: string }[] = [
 
 // Profil düzenlenirken arama bellekte kalır. İş akışından ayrılınca ölçütler ve sonuçlar kaldırılır.
 export function PatientSearchPage({ service, refreshVersion, onRefreshReady, reportRefresh, active, recentPatients }: PatientSearchPageProps) {
-  const { getAccessToken, role, granted } = useAuth()
+  const { getAccessToken, role } = useAuth()
   const [mode, setMode] = useState<SearchMode>('nationalId')
   const [prefixOnly, setPrefixOnly] = useState(false)
   const [input, setInput] = useState('')
@@ -106,10 +108,7 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
       : ''
 
   return <section className="intro patient-search" aria-labelledby={headingId}>
-    <div className="page-heading">
-      <h1 id={headingId} tabIndex={-1}>Search patients</h1>
-      <p className="muted">Enter an 11-digit T.C. Kimlik No or part of a patient’s name.</p>
-    </div>
+    <PageHeading path={patientSearchPath} id={headingId} />
     {patientSearchMockEnabled && <Alert tone="warning">Demo patient search is active. Results are synthetic.</Alert>}
     <Card className="patient-search-controls">
       <form ref={form} className="patient-search-form" autoComplete="off" noValidate onSubmit={submit}>
@@ -162,16 +161,16 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
           repeatSearch()
         }}>Try again</Button>}
       </>}
-      {lastResults.length > 0 && <PatientResultList patients={lastResults} role={role} granted={granted} />}
+      {lastResults.length > 0 && <PatientResultList patients={lastResults} role={role} />}
     </section>
     {/* Gerçek arama ölçüt ister. Oturum özeti ve sentetik liste bu uç noktayı kullanmaz. */}
     {recentPatients.length > 0 && <section className="patient-search-results patient-list--session" aria-labelledby="recent-patients">
       <h2 id="recent-patients">Recently registered in this session</h2>
-      <PatientResultList patients={recentPatients} role={role} granted={granted} />
+      <PatientResultList patients={recentPatients} role={role} />
     </section>}
     {demoPatients && <section className="patient-search-results patient-list--additional" aria-labelledby="patient-list-heading">
       <h2 id="patient-list-heading">Demo patient list</h2>
-      {demoPatients.length > 0 ? <PatientResultList patients={demoPatients} role={role} granted={granted} />
+      {demoPatients.length > 0 ? <PatientResultList patients={demoPatients} role={role} />
         : <p className="muted">No synthetic patients are available.</p>}
     </section>}
   </section>

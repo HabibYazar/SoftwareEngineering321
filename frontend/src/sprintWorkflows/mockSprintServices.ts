@@ -1,4 +1,4 @@
-import { chronological, hospitalDate, isFutureAppointmentDay, type ScheduleItem, type Slot } from '../appointments/model.ts'
+import { chronological, hospitalDate, isFutureAppointmentDay, type DaySlot, type ScheduleItem, type Slot } from '../appointments/model.ts'
 import { createDemoShifts } from '../admin/shifts/demoShifts.ts'
 import { createDemoAdmissions } from '../admissions/demoAdmissions.ts'
 import { hasPermission, type Permission } from '../auth/permissions.ts'
@@ -80,24 +80,25 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
   const doctor = (id: string) => requireRecord(doctors.find(item => item.id === id), 'Doctor not found.')
   const overlap = (slot: Slot, row: Slot) => Date.parse(slot.startsAt) < Date.parse(row.endsAt) && Date.parse(row.startsAt) < Date.parse(slot.endsAt)
 
-  function available(clinicianId: string, date: string) {
+  function daySlots(clinicianId: string, date: string) {
     doctor(clinicianId)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))) throw new WorkflowError('Choose a valid date.')
     const day = new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'Europe/Istanbul' }).format(new Date(date + 'T12:00:00+03:00'))
     const taken = [...appointments.values()].filter(row => row.clinicianId === clinicianId && row.status !== 'CANCELLED')
-    const slots: Slot[] = []
+    const slots: DaySlot[] = []
     const weekly = hours.get(clinicianId)!.filter(range => range.day === day)
     for (let minute = 0; minute < 24 * 60; minute += 15) {
       const slot = { startsAt: at(date, minute), endsAt: at(date, minute + 15) }
       const offered = weekly.some(range => minute >= minutes(range.start) && minute + 15 <= minutes(range.end))
         || shifts.includes(clinicianId, slot.startsAt, slot.endsAt)
-      if (offered && Date.parse(slot.startsAt) > now().getTime() && !taken.some(row => overlap(slot, row))) slots.push(slot)
+      if (offered) slots.push({ ...slot, status: taken.some(row => overlap(slot, row)) ? 'BOOKED'
+        : Date.parse(slot.startsAt) > now().getTime() ? 'AVAILABLE' : 'UNAVAILABLE' })
     }
-    return slots.sort(chronological)
+    return slots
   }
 
   function verifySlot(clinicianId: string, slot: Slot) {
-    if (!available(clinicianId, slot.startsAt.slice(0, 10)).some(option => option.startsAt === slot.startsAt && option.endsAt === slot.endsAt)) {
+    if (!daySlots(clinicianId, slot.startsAt.slice(0, 10)).some(option => option.status === 'AVAILABLE' && option.startsAt === slot.startsAt && option.endsAt === slot.endsAt)) {
       throw new WorkflowError('That slot is no longer available. Choose another time.', 'SLOT_UNAVAILABLE')
     }
   }
@@ -137,7 +138,13 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
       async clinicians(department, signal) {
         requirePermission('manageAppointments', signal); return structuredClone(doctors.filter(item => item.department === department))
       },
-      async available(id, date, signal) { requirePermission('manageAppointments', signal); return available(id, date) },
+      async slots(id, date, signal) { requirePermission('manageAppointments', signal); return daySlots(id, date) },
+      async available(id, date, signal) {
+        requirePermission('manageAppointments', signal)
+        return daySlots(id, date)
+          .filter(slot => slot.status === 'AVAILABLE')
+          .map(({ startsAt, endsAt }) => ({ startsAt, endsAt }))
+      },
       async schedule({ clinicianId, date }, signal) {
         if (isPhysicianRole(currentRole())) {
           requirePermission('viewOwnSchedule', signal)
@@ -157,7 +164,7 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
         const clinician = doctor(clinicianId)
         verifySlot(clinicianId, slot)
         verifyPatientSlot(patientId, slot)
-        const row: ScheduleItem = { ...slot, id: 'demo-' + crypto.randomUUID(), patientId, clinicianId,
+        const row: ScheduleItem = { startsAt: slot.startsAt, endsAt: slot.endsAt, id: 'demo-' + crypto.randomUUID(), patientId, clinicianId,
           patientName: selected.name, clinicianName: clinician.displayName, status: 'SCHEDULED' }
         appointments.set(row.id, row)
         return structuredClone(row)
@@ -169,7 +176,7 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
         if (row.status !== 'SCHEDULED') throw new WorkflowError('Only scheduled appointments can be rescheduled.')
         verifySlot(row.clinicianId, slot)
         verifyPatientSlot(row.patientId, slot, id)
-        const next = { ...row, ...slot }
+        const next = { ...row, startsAt: slot.startsAt, endsAt: slot.endsAt }
         appointments.set(id, next)
         return structuredClone(next)
       },

@@ -44,12 +44,15 @@ test('shared birth date controls and the calendar render labelled keyboard contr
     const id = prefix + '-dateOfBirth'
     const input = form.match(new RegExp('<input\\b[^>]*\\bid="' + id + '"[^>]*>'))?.[0]
     assert.ok(input)
-    assert.match(form, new RegExp('<label for="' + id + '">Date of birth</label>'))
-    assert.match(input, /type="date"/)
+    assert.match(form, /<fieldset class="field birth-date-field"><legend>Date of birth<\/legend>/)
+    assert.match(form, /type="hidden" name="dateOfBirth" value="2000-02-29"/)
+    assert.match(input, /type="text"/)
+    assert.match(input, /inputMode="numeric"/)
     assert.match(input, /required=""/)
-    assert.match(input, /min="1900-01-01"/)
-    assert.match(input, /max="\d{4}-\d{2}-\d{2}"/)
-    assert.match(input, new RegExp('aria-describedby="' + id + '-error"'))
+    assert.match(input, /aria-label="Day"/)
+    assert.match(input, new RegExp('aria-describedby="' + id + '-hint ' + id + '-error"'))
+    assert.match(form, /aria-label="Month"/)
+    assert.match(form, /aria-label="Year"/)
     assert.match(form, /aria-label="Open calendar for Date of birth" aria-haspopup="dialog" aria-expanded="false"/)
   }
 
@@ -57,8 +60,8 @@ test('shared birth date controls and the calendar render labelled keyboard contr
   const calendar = renderToStaticMarkup(createElement(DateCalendar, {
     value: '2026-12-03', today: '2026-12-02', min: '2026-12-01', max: '2026-12-03', select() {},
   }))
-  assert.match(calendar, /aria-label="Ayı seçin"/)
-  assert.match(calendar, /aria-label="Yılı seçin"/)
+  assert.match(calendar, /aria-label="Choose the Month"/)
+  assert.match(calendar, /aria-label="Choose the Year"/)
   assert.match(calendar, /data-day="2026-12-02"[^>]*data-today="true"/)
   assert.match(calendar, /data-day="2026-12-03"[^>]*data-selected="true"/)
   assert.match(calendar, /data-day="2026-12-04"[^>]*data-disabled="true"/)

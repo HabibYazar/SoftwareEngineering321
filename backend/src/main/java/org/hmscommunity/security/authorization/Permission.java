@@ -58,7 +58,15 @@ public enum Permission {
     /** US-24 (#315): hastası olmayan yatağın durumunu değiştirme (V19): Hemşire. */
     BED_STATUS_MANAGE,
     /** US-24 (#315): temizlenen yatağı müsait yapma ve temizlik listesini görme (V19): Temizlik Personeli. */
-    BED_CLEANING_COMPLETE;
+    BED_CLEANING_COMPLETE,
+    /** US-19: muayene sırasında laboratuvar testi isteme (V16). */
+    LAB_REQUEST_CREATE,
+    /** US-20: bekleyen laboratuvar isteklerini görme (V16): Laborant. */
+    LAB_WORKLIST_VIEW,
+    /** US-20: laboratuvar sonucu girme (V16): Laborant. */
+    LAB_RESULT_ENTER,
+    /** US-19/US-21: muayenenin laboratuvar istek ve sonuçlarını görme (V16): Hekim, Doktor. */
+    LAB_RESULT_VIEW;
 
     /** Spring Security yetki adı; veritabanındaki izin koduyla aynıdır. */
     public String authority() {

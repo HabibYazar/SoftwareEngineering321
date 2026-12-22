@@ -1,51 +1,61 @@
-import { listWorkflowGroups, roleLabels } from '../auth/routing'
-import { hasPermission, type GrantedCodes } from '../auth/permissions'
+import type { CSSProperties, ReactNode } from 'react'
+import type { AnalyticsService, Dashboard } from '../analytics/model'
+import { useRangeResource } from '../analytics/useRangeResource'
+import { hasPermission } from '../auth/permissions'
+import { appointmentsPath, bedCapacityPath, doctorsPath, laboratoryPath, physicianSchedulePath, wardOccupancyPath } from '../auth/routing'
 import type { Role } from '../auth/types'
-import { Card, Icon } from '../components/ui'
+import { Kpi } from '../components/charts/ChartCard'
+import { formatNumber, formatRate, Sparkline } from '../components/charts/Charts'
 import type { RegisterHeaderRefresh } from '../components/refresh'
-import type { SprintServices } from '../sprintWorkflows/model'
-import type { DirectoryServices } from '../staff/service'
-import { WorkspaceOverview } from './WorkspaceOverview'
+import { formatTimestamp } from '../components/time'
+import { Card } from '../components/ui'
+import { countOf, overviewCards } from './HospitalOverviewCards'
 
-export function WorkspacePage({ role, granted, sprint, directory, registerHeader }: {
-  role: Role; granted?: GrantedCodes; sprint?: SprintServices | null; directory?: DirectoryServices; registerHeader?: RegisterHeaderRefresh
+// Tek ekranlık gösterge paneli. Bütün kartlar tek istekten beslenir.
+export function WorkspacePage({ role, analytics, registerHeader }: {
+  role: Role; analytics?: AnalyticsService; registerHeader?: RegisterHeaderRefresh
 }) {
-  const workflows = listWorkflowGroups(role, granted).flatMap(group => group.routes)
-  const receptionTools = (['registerPatients', 'searchPatients', 'viewDoctors'] as const)
-    .every(permission => hasPermission(role, permission, granted))
-  const description = role === 'Administrator' ? 'Open patient care, laboratory, inpatient and staff workflows.'
-    : role === 'Receptionist' && receptionTools ? 'Register patients, find records, and look up doctors.'
-    : 'You are signed in.'
-
-  return <section className="intro workspace" aria-labelledby="page-title">
-    <header className="workspace-hero">
+  const { data, loading, control, notice } = useRangeResource(analytics?.dashboard, 'Hospital overview', registerHeader)
+  const empty = data && !data.patients && !data.appointments && !data.admissions && !data.beds && !data.staff && !data.laboratory
+  return <section className="screen-page" aria-labelledby="page-title">
+    <div className="page-heading">
       <div>
-        <h1 id="page-title" tabIndex={-1}>{roleLabels[role]} workspace</h1>
-        <p>{description}</p>
+        <h1 id="page-title" tabIndex={-1}>Hospital Overview</h1>
+        <p className="muted">{data ? 'Updated ' + formatTimestamp(data.generatedAt) : 'Key figures across patient care, beds, staff and laboratory.'}</p>
       </div>
-      <span className="hero-mark" aria-hidden="true"><Icon name="medical" /></span>
-    </header>
-
-    {sprint && <WorkspaceOverview role={role} granted={granted} sprint={sprint} directory={directory} registerHeader={registerHeader} />}
-
-    {workflows.length > 0 ? <section className="workspace-actions" aria-labelledby="workflow-title">
-      <h2 id="workflow-title">Quick actions</h2>
-      <ul className="workspace-grid">
-        {workflows.map(({ path, icon, description, label }) => <li key={path}>
-          <a className="workspace-link" href={'#' + path} data-icon={icon}>
-            <span className="feature-icon"><Icon name={icon} /></span>
-            <span className="workspace-arrow"><Icon name="arrow" /></span>
-            <h3>{label}</h3>
-            <p className="muted">{description}</p>
-          </a>
-        </li>)}
-      </ul>
-    </section> : <Card className="workspace-empty">
-      <span className="feature-icon"><Icon name="archive" /></span>
-      <div>
-        <h2>No tools available</h2>
-        <p className="muted">Your role currently has no workflow tools.</p>
-      </div>
+      {analytics && !empty && <div className="page-actions">{control}</div>}
+    </div>
+    {notice}
+    {empty && <Card className="workspace-empty">
+      <div><h2>No Figures for Your Role</h2><p className="muted">Use the menu to open the pages assigned to you.</p></div>
     </Card>}
+    {data && !empty && <Overview data={data} role={role} busy={loading} filters={control} />}
   </section>
+}
+
+function Overview({ data, role, busy, filters }: { data: Dashboard; role: Role; busy: boolean; filters: ReactNode }) {
+  const { patients, appointments, admissions, beds, staff, laboratory } = data
+  const link = (permission: Parameters<typeof hasPermission>[1], path: string) => hasPermission(role, permission) ? path : undefined
+  const own = appointments?.scope === 'OWN'
+  const cards = overviewCards(data, filters)
+  const columns = cards.length > 6 ? 4 : cards.length > 4 ? 3 : Math.min(2, cards.length)
+  const rest = cards.length % columns
+  return <>
+    <div className="kpi-grid" aria-busy={busy}>
+      {patients && <Kpi label="Total Patients" value={formatNumber(patients.total)} detail={formatNumber(patients.registered) + ' registered in the period'} icon="users" />}
+      {appointments && <Kpi label={own ? 'My Appointments Today' : 'Today’s Appointments'} value={formatNumber(appointments.today.total)}
+        detail={formatNumber(appointments.today.completed) + ' completed, ' + formatNumber(appointments.today.scheduled) + ' waiting'}
+        href={own ? link('viewOwnSchedule', physicianSchedulePath) : link('manageAppointments', appointmentsPath)}
+        aside={<Sparkline values={appointments.daily.map(day => day.total)} label="Appointments per day in the period" />} />}
+      {staff && <Kpi label="Active Doctors" value={formatNumber(staff.activeDoctors)} detail={formatNumber(staff.onDuty) + ' on duty now'} icon="stethoscope"
+        href={link('viewDoctors', doctorsPath)} />}
+      {admissions && <Kpi label="Current Inpatients" value={formatNumber(admissions.current)} href={link('viewWardDemo', wardOccupancyPath)}
+        detail={formatNumber(admissions.admitted) + ' admitted in the period'} icon="bedGrid" />}
+      {beds && <Kpi label="Bed Occupancy" value={formatRate(beds.occupancyRate)} href={link('viewBedCapacity', bedCapacityPath)}
+        detail={countOf(beds.available, 'bed') + ' available of ' + formatNumber(beds.total)} icon="bed" />}
+      {laboratory && !staff && <Kpi label="Pending Tests" value={formatNumber(laboratory.pending)} detail={formatNumber(laboratory.completed) + ' completed in the period'}
+        icon="testTube" href={link('enterLabResults', laboratoryPath)} />}
+    </div>
+    <div className="chart-grid-layout" aria-busy={busy} style={{ '--columns': columns, '--last-span': rest ? columns - rest + 1 : 1 } as CSSProperties}>{cards}</div>
+  </>
 }

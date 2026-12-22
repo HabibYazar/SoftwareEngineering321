@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  --page: #eef3fa;
+  --page: #f1f5fa;
   --sidebar: #f9fbfe;
   --surface: #fff;
   --inset: #f4f7fc;
@@ -32,6 +32,22 @@
   --on-hero: #fff;
   --on-hero-muted: #dcecff;
   --hero-art: #83e4e0;
+  /* Durum renkleri her ekranda aynıdır; yanlarında daima etiket veya simge bulunur. */
+  --status-available: #12966a;
+  --status-occupied: #d43f45;
+  --status-cleaning: #e0a100;
+  --status-maintenance: #7c8a9d;
+  --status-scheduled: #2b78d4;
+  --status-active: #e07b1a;
+  --status-completed: #12966a;
+  --status-cancelled: #9aa7b8;
+  --series-1: #2b78d4;
+  --series-2: #e8702a;
+  --series-3: #00a58a;
+  --series-4: #6a4ce2;
+  --chart-grid: #e3e9f1;
+  --chart-axis: #b4c0cf;
+  --chart-ramp: #1757ac;
 }
 
 :root[data-theme="dark"] {
@@ -64,6 +80,21 @@
   --shadow-raised: 0 12px 28px #0005;
   --hero-start: #1c3b68;
   --hero-end: #102e46;
+  --status-available: #1fa57a;
+  --status-occupied: #e5636a;
+  --status-cleaning: #c48f14;
+  --status-maintenance: #8595aa;
+  --status-scheduled: #4a94ea;
+  --status-active: #d9802b;
+  --status-completed: #1fa57a;
+  --status-cancelled: #66768c;
+  --series-1: #4a94ea;
+  --series-2: #e07433;
+  --series-3: #14a893;
+  --series-4: #9887ef;
+  --chart-grid: #26354b;
+  --chart-axis: #465872;
+  --chart-ramp: #5ba3f5;
 }
 
 :root {
@@ -74,11 +105,22 @@
   --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
-  --radius: 1rem;
-  --card-padding: clamp(1rem, 2.6vw, 1.75rem);
-  --control-height: 3rem;
-  --control-radius: 0.65rem;
+  --radius: 0.75rem;
+  --card-padding: clamp(0.875rem, 1.4vw, 1.25rem);
+  --control-height: 2.5rem;
+  --control-radius: 0.5rem;
   --motion: 150ms ease-out;
+  --bar-height: 3.25rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.5rem;
+}
+
+/* Dokunmatik ekranda hedefler büyür. */
+@media (pointer: coarse) {
+  :root { --control-height: 2.75rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

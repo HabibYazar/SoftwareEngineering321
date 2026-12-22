@@ -1,6 +1,7 @@
-import { hasPermission, type GrantedCodes, type Permission } from './permissions.ts'
+import { hasPermission, type Permission } from './permissions.ts'
 import { roles, type Role } from './types.ts'
 import { isPatientId } from '../patients/validation.ts'
+import type { IconName } from '../components/ui'
 
 export const roleLabels: Record<Role, string> = {
   Administrator: 'Administrator', Receptionist: 'Receptionist', Physician: 'Physician', Nurse: 'Nurse',
@@ -8,6 +9,7 @@ export const roleLabels: Record<Role, string> = {
 }
 
 export const doctorsPath = '/doctors'
+export const bedCapacityPath = '/beds/capacity'
 export const auditLogsPath = '/admin/audit-logs'
 export const staffManagementPath = '/admin/staff'
 export const registrationPath = '/patients/register'
@@ -55,93 +57,77 @@ export const canViewDoctors = (role: Role | null) => hasPermission(role, 'viewDo
 export const canRegisterPatients = (role: Role | null) => hasPermission(role, 'registerPatients')
 export const canSearchPatients = (role: Role | null) => hasPermission(role, 'searchPatients')
 
-// Yan menü, ana sayfa kartları ve rota denetimi aynı ekran tanımlarını kullanır.
-// opens: bu izinlerden biri ekranı menüye getirir. needs: ekranın çalışması için hepsi gerekir;
-// eksikse ekran yerine hangi iznin gerektiği gösterilir.
+// Yan menü, sayfa başlığı ve rota denetimi aynı ekran tanımlarını kullanır. Her ekranın kendi simgesi vardır.
 export const workflowRoutes = [
-  {
-    path: doctorsPath, opens: ['viewDoctors'], needs: [], icon: 'medical',
-    label: 'Find a doctor', heading: 'Doctor directory', description: 'Browse doctors by department.',
-  },
-  {
-    path: registrationPath, opens: ['registerPatients'], needs: [], icon: 'patient',
-    label: 'Register a patient', heading: 'Patient registration',
-    description: 'Enter a new patient’s details and relative contact.',
-  },
-  {
-    path: patientSearchPath, opens: ['searchPatients', 'editPatients', 'viewClinicalHistory', 'editClinicalRecords'], needs: ['searchPatients'], icon: 'search',
-    label: 'Search patients', heading: 'Patient search', description: 'Find patients by national ID or name.',
-  },
-  {
-    path: auditLogsPath, opens: ['viewAuditLogs'], needs: [], icon: 'archive',
-    label: 'Audit logs', heading: 'Audit logs', description: 'Review recent audit events.',
-  },
-  {
-    path: staffManagementPath, opens: ['manageDemoStaff', 'manageDepartments', 'manageRolePermissions'], needs: [], icon: 'staff',
-    label: 'Staff management', heading: 'Staff management', description: 'Manage accounts, roles and departments.',
-  },
-  {
-    path: appointmentsPath, opens: ['manageAppointments', 'checkInPatients'], needs: ['viewDoctors'], icon: 'patient',
-    label: 'Appointments', heading: 'Appointments', description: 'Book and manage patient appointments.',
-  },
-  {
-    path: physicianSchedulePath, opens: ['viewOwnSchedule', 'manageExaminations', 'editClinicalNote'], needs: ['viewOwnSchedule'], icon: 'medical',
-    label: 'Physician schedule', heading: 'Physician schedule', description: 'View appointments and open clinical records.',
-  },
-  {
-    path: workingHoursPath, opens: ['manageWorkingHours'], needs: ['viewDoctors'], icon: 'staff',
-    label: 'Doctor working hours', heading: 'Doctor working hours', description: 'Manage weekly schedules for doctors.',
-  },
-  {
-    path: laboratoryPath, opens: ['enterLabResults'], needs: [], icon: 'medical',
-    label: 'Laboratory worklist', heading: 'Laboratory worklist', description: 'Review requests and enter test results.',
-  },
-  {
-    path: wardOccupancyPath, opens: ['viewWardDemo'], needs: [], icon: 'department',
-    label: 'Ward occupancy', heading: 'Ward occupancy', description: 'Review bed availability by ward.',
-  },
-  {
-    path: admissionsPath, opens: ['viewAdmissions', 'manageAdmissions'], needs: ['viewAdmissions'], icon: 'patient',
-    label: 'Admissions', heading: 'Admissions', description: 'Review inpatient admissions.',
-  },
-  {
-    path: wardManagementPath, opens: ['manageWardStatus', 'manageWardInventory'], needs: ['readWards'], icon: 'department',
-    label: 'Ward and bed management', heading: 'Ward and bed management', description: 'Manage ward inventory and bed status.',
-  },
-  {
-    path: bedCleaningPath, opens: ['completeBedCleaning'], needs: [], icon: 'department',
-    label: 'Bed cleaning', heading: 'Bed cleaning', description: 'Review beds waiting for cleaning.',
-  },
-  {
-    path: physicianShiftsPath, opens: ['managePhysicianShifts'], needs: ['viewDoctors'], icon: 'staff',
-    label: 'Physician shifts', heading: 'Physician shifts', description: 'Plan day, night and on-call duty.',
-  },
-] as const satisfies readonly { path: string; opens: readonly Permission[]; needs: readonly Permission[]; icon: 'medical' | 'patient' | 'search' | 'archive' | 'staff' | 'department';
-  label: string; heading: string; description: string }[]
+  { path: bedCapacityPath, permission: 'viewBedCapacity', icon: 'bed', label: 'Bed Capacity', category: null,
+    description: 'Hospital-wide capacity, utilization trends and shortages.' },
+  { path: registrationPath, permission: 'registerPatients', icon: 'userPlus', label: 'Register Patient', category: 'care',
+    description: 'Create a patient record with identity, contact and next-of-kin details.' },
+  { path: patientSearchPath, permission: 'searchPatients', icon: 'userSearch', label: 'Search Patients', category: 'care',
+    description: 'Find a patient record by national ID or name.' },
+  { path: appointmentsPath, permission: 'manageAppointments', icon: 'calendarClock', label: 'Appointments', category: 'care',
+    description: 'Book, reschedule and cancel outpatient appointments.' },
+  { path: physicianSchedulePath, permission: 'viewOwnSchedule', icon: 'calendarCheck', label: 'Physician Schedule', category: 'care',
+    description: 'Review the day’s appointments and open clinical records.' },
+  { path: laboratoryPath, permission: 'enterLabResults', icon: 'testTube', label: 'Laboratory Worklist', category: 'laboratory',
+    description: 'Process test requests and record results.' },
+  { path: wardOccupancyPath, permission: 'viewWardDemo', icon: 'bedGrid', label: 'Ward Occupancy', category: 'inpatient',
+    description: 'Live status of every bed and room, by ward and floor.' },
+  { path: admissionsPath, permission: 'viewAdmissions', icon: 'clipboardCheck', label: 'Admissions', category: 'inpatient',
+    description: 'Admit patients to available beds and manage discharges.' },
+  { path: wardManagementPath, permission: 'manageWardStatus', icon: 'bedSettings', label: 'Ward and Bed Management', category: 'inpatient',
+    description: 'Maintain wards, beds, bed status and the hospital floor plan.' },
+  { path: bedCleaningPath, permission: 'completeBedCleaning', icon: 'broom', label: 'Bed Cleaning', category: 'inpatient',
+    description: 'Beds waiting for cleaning after discharge.' },
+  { path: doctorsPath, permission: 'viewDoctors', icon: 'stethoscope', label: 'Find Doctor', category: 'staff',
+    description: 'Search doctors and compare availability, workload and coverage.' },
+  { path: staffManagementPath, permission: 'manageDemoStaff', icon: 'users', label: 'Staff Management', category: 'staff',
+    description: 'Manage staff accounts, roles, departments and permissions.' },
+  { path: workingHoursPath, permission: 'manageWorkingHours', icon: 'clock', label: 'Doctor Working Hours', category: 'staff',
+    description: 'Compare planned duty hours and maintain weekly schedules.' },
+  { path: physicianShiftsPath, permission: 'managePhysicianShifts', icon: 'calendarShift', label: 'Physician Shifts', category: 'staff',
+    description: 'Plan day, night and on-call duty.' },
+  { path: auditLogsPath, permission: 'viewAuditLogs', icon: 'shield', label: 'Audit Logs', category: 'staff',
+    description: 'Search, inspect and export security and data-change events.' },
+] as const satisfies readonly { path: string; permission: Permission; icon: IconName; label: string; description: string
+  category: 'care' | 'laboratory' | 'inpatient' | 'staff' | null }[]
 
-// Menü ve kartlara yalnızca geçerli oturumun açabileceği ekranlar gider.
-export function listWorkflowRoutes(role: Role | null, granted?: GrantedCodes) {
-  return workflowRoutes.filter(route => route.opens.some(permission => hasPermission(role, permission, granted)))
+export type WorkflowRoute = typeof workflowRoutes[number]
+
+// Sayfa başlığı ve açıklaması menüdeki tanımla aynıdır.
+export function workflowRoute(path: string): WorkflowRoute {
+  return workflowRoutes.find(route => route.path === path)!
 }
 
-export function missingForRoute(path: string, role: Role | null, granted?: GrantedCodes): Permission[] {
-  const needs: readonly Permission[] = workflowRoutes.find(route => route.path === path)?.needs ?? []
-  return needs.filter(permission => !hasPermission(role, permission, granted))
+// Menüye yalnızca geçerli oturumun açabileceği ekranlar gider.
+export function listWorkflowRoutes(role: Role | null) {
+  return workflowRoutes.filter(route => hasPermission(role, route.permission))
 }
 
-const administratorNavigation = [
-  { label: 'Patients and care', paths: [registrationPath, patientSearchPath, appointmentsPath, physicianSchedulePath] },
-  { label: 'Laboratory', paths: [laboratoryPath] },
-  { label: 'Inpatient care', paths: [wardOccupancyPath, admissionsPath, wardManagementPath, bedCleaningPath] },
-  { label: 'Staff and oversight', paths: [doctorsPath, staffManagementPath, workingHoursPath, physicianShiftsPath, auditLogsPath] },
-]
+const navigationCategories = [
+  { id: 'care', label: 'Patients and Care', icon: 'care' },
+  { id: 'laboratory', label: 'Laboratory', icon: 'flask' },
+  { id: 'inpatient', label: 'Inpatient Care', icon: 'hospital' },
+  { id: 'staff', label: 'Staff and Oversight', icon: 'badge' },
+] as const satisfies readonly { id: string; label: string; icon: IconName }[]
 
-export function listWorkflowGroups(role: Role | null, granted?: GrantedCodes) {
-  const routes = listWorkflowRoutes(role, granted)
-  if (role !== 'Administrator') return routes.length ? [{ label: 'Tools', routes }] : []
-  return administratorNavigation.map(({ label, paths }) => ({
-    label, routes: paths.flatMap(path => routes.filter(route => route.path === path)),
-  }))
+// Yetkisi olmayan rolde boş kalan kategori menüde yer almaz.
+export function listWorkflowGroups(role: Role | null) {
+  const routes = listWorkflowRoutes(role)
+  return navigationCategories
+    .map(category => ({ ...category, routes: routes.filter(route => route.category === category.id) }))
+    .filter(group => group.routes.length > 0)
+}
+
+// Ana sayfayla aynı düzeyde duran ekranlar.
+export function listPrimaryRoutes(role: Role | null) {
+  return listWorkflowRoutes(role).filter(route => route.category === null)
+}
+
+// Hasta profili menüde yer almaz; hasta aramasının kategorisinde gösterilir.
+export function categoryOfPath(path: string) {
+  const id = readPatientProfilePath(path) ? 'care' : workflowRoutes.find(route => route.path === path)?.category
+  return navigationCategories.find(category => category.id === id)
 }
 
 export function homePath(role: Role): string {
@@ -149,17 +135,17 @@ export function homePath(role: Role): string {
 }
 
 // Bilinmeyen adresler ve başka bir rolün çalışma alanı varsayılan olarak kapalıdır.
-export function canAccessRoute(path: string, role: Role | null, granted?: GrantedCodes): boolean {
+export function canAccessRoute(path: string, role: Role | null): boolean {
   if (role === null || !roles.includes(role)) return path === '/login'
   if (path === homePath(role)) return true
   const profile = readPatientProfilePath(path)
-  if (profile) return hasPermission(role, 'viewPatientProfiles', granted)
-    && (profile.mode === 'view' || hasPermission(role, 'editPatients', granted))
-  return listWorkflowRoutes(role, granted).some(route => route.path === path)
+  if (profile) return hasPermission(role, profile.mode === 'edit' ? 'editPatients' : 'viewPatientProfiles')
+  const workflow = workflowRoutes.find(route => route.path === path)
+  return workflow !== undefined && hasPermission(role, workflow.permission)
 }
 
 // Doğrudan adres, gezinme geçmişi ve ekran koruması aynı izin denetimine başvurur.
-export function resolvePath(path: string, role: Role | null, granted?: GrantedCodes): string {
-  if (canAccessRoute(path, role, granted)) return path
+export function resolvePath(path: string, role: Role | null): string {
+  if (canAccessRoute(path, role)) return path
   return role !== null && roles.includes(role) ? homePath(role) : '/login'
 }

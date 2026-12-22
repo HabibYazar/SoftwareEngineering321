@@ -44,8 +44,6 @@ test('a controlled HTTP flow uses official auth, registration, search, retrieval
       return Response.json(responseSession)
     }
     assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer ' + token)
-    if (url === '/api/v1/auth/session') return Response.json({ username: credentials.username, role: 'Receptionist',
-      expiresAt: responseSession.expiresAt, permissions: ['PATIENT_CREATE', 'PATIENT_VIEW', 'PATIENT_UPDATE'] })
     if (url === '/api/v1/auth/logout') return new Response(null, { status: 204 })
     if (options.method === 'POST') {
       assert.deepEqual(JSON.parse(options.body), payload)
@@ -66,8 +64,7 @@ test('a controlled HTTP flow uses official auth, registration, search, retrieval
   }
   const session = createAuthSession()
   const authentication = createHttpAuthService(transport)
-  const { permissions, ...signedIn } = await authentication.login(credentials)
-  session.update(signedIn, '', permissions)
+  session.update(await authentication.login(credentials))
   const protectedRequest = permission => createAuthorizedRequest(session, permission, transport)
   const register = createHttpRegistrationService(protectedRequest('registerPatients'))
   const search = createHttpPatientSearchService(protectedRequest('searchPatients'))
@@ -84,7 +81,7 @@ test('a controlled HTTP flow uses official auth, registration, search, retrieval
   assert.deepEqual(await search.search({ mode: 'name', value: 'Updated' }, token), [saved.patient])
   await authentication.logout(token)
   assert.deepEqual(calls, [
-    ['POST', '/api/v1/auth/login'], [undefined, '/api/v1/auth/session'], ['POST', '/api/v1/patients'],
+    ['POST', '/api/v1/auth/login'], ['POST', '/api/v1/patients'],
     ['GET', '/api/v1/patients?nationalId=' + patient.nationalId], ['GET', '/api/v1/patients/' + id],
     ['PUT', '/api/v1/patients/' + id], ['GET', '/api/v1/patients?name=Updated'],
     ['POST', '/api/v1/auth/logout'],

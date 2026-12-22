@@ -1,4 +1,4 @@
-import { hasPermission, type GrantedCodes } from '../../auth/permissions'
+import { hasPermission } from '../../auth/permissions'
 import { patientEditPath, patientViewPath } from '../../auth/routing'
 import type { Role } from '../../auth/types'
 import { Card, Icon } from '../../components/ui'
@@ -7,10 +7,10 @@ import type { PatientSummary } from '../recentPatients'
 type SearchRecord = PatientSummary & { nationalId?: string }
 
 // Arama ve geçici listeler aynı kartı kullanır. Kimlik numarası yalnızca arama sonucu onu içeriyorsa gösterilir.
-export function PatientResultList({ patients, role, granted }: { patients: SearchRecord[]; role: Role | null; granted?: GrantedCodes }) {
-  const canEdit = hasPermission(role, 'editPatients', granted)
-  const canView = hasPermission(role, 'viewPatientProfiles', granted)
-  const canOpenClinical = canEdit && hasPermission(role, 'viewClinicalHistory', granted)
+export function PatientResultList({ patients, role }: { patients: SearchRecord[]; role: Role | null }) {
+  const canEdit = hasPermission(role, 'editPatients')
+  const canView = hasPermission(role, 'viewPatientProfiles')
+  const canOpenClinical = canEdit && hasPermission(role, 'viewClinicalHistory')
   const profilePath = canEdit ? patientEditPath : patientViewPath
   const profileLabel = canEdit ? 'Edit profile' : 'View profile'
   return <ul className="grid patient-result-list">

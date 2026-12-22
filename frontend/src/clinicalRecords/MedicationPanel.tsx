@@ -10,15 +10,15 @@ import type { ClinicalRecordsService, Medication, MedicationInput } from './mode
 import { earliestClinicalDate, medicationEndLimit, validateMedication, type FieldErrors } from './validation'
 import { usePanelDraft, type PanelDraft } from './usePanelDraft'
 
-export function MedicationPanel({ service, patientId, canEdit, demo, onDraft }: {
-  service: ClinicalRecordsService; patientId: string; canEdit: boolean; demo: boolean; onDraft?: PanelDraft
+export function MedicationPanel({ service, patientId, demo, onDraft }: {
+  service: ClinicalRecordsService; patientId: string; demo: boolean; onDraft?: PanelDraft
 }) {
   const load = useCallback((signal: AbortSignal) => service.medications(patientId, signal), [service, patientId])
   const list = useResource(load)
   const [editing, setEditing] = useState<Medication | null | undefined>()
   return <Card className="sprint-stack medication-panel"><div className="admin-heading-row"><h2 id="medications-heading">Medications</h2>
-    {canEdit && <Button variant="secondary" disabled={list.state.status !== 'success' || editing !== undefined}
-      onClick={() => setEditing(null)}>Add medication</Button>}</div>
+    <Button variant="secondary" disabled={list.state.status !== 'success' || editing !== undefined}
+      onClick={() => setEditing(null)}>Add medication</Button></div>
     <Resource resource={list} loading="Loading medications…">{rows => rows.length ? <>
       {(['CURRENT', 'PAST'] as const).map(status => {
         const group = rows.filter(item => item.status === status)
@@ -29,8 +29,8 @@ export function MedicationPanel({ service, patientId, canEdit, demo, onDraft }: 
               <p className="muted"><time dateTime={item.startDate}>{formatDateOnly(item.startDate)}</time> to {' '}
                 {item.endDate ? <time dateTime={item.endDate}>{formatDateOnly(item.endDate)}</time> : 'ongoing'}</p>
               {item.notes && <p className="sprint-multiline">{item.notes}</p>}</div>
-              {canEdit && <Button variant="secondary" disabled={editing !== undefined} aria-label={'Edit ' + item.name}
-                onClick={() => setEditing(item)}>Edit</Button>}</li>)}
+              <Button variant="secondary" disabled={editing !== undefined} aria-label={'Edit ' + item.name}
+                onClick={() => setEditing(item)}>Edit</Button></li>)}
           </ul>
             : <p className="muted">No {status.toLowerCase()} medications recorded.</p>}
         </div>

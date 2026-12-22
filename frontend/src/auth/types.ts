@@ -7,10 +7,8 @@ export function isPhysicianRole(role: Role | null): boolean {
 }
 export type LoginRequest = { username: string; password: string }
 export type LoginResponse = { accessToken: string; tokenType: 'Bearer'; role: Role; expiresAt: string }
-// Gerçek girişte rolün güncel izin kodları da gelir; demo girişinde liste yoktur.
-export type SignInResult = LoginResponse & { permissions?: readonly string[] }
 export interface AuthService {
-  login(credentials: LoginRequest): Promise<SignInResult>
+  login(credentials: LoginRequest): Promise<LoginResponse>
   logout(accessToken: string): Promise<void>
 }
 export class AuthError extends Error {

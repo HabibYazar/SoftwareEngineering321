@@ -14,16 +14,17 @@ import org.hmscommunity.inpatient.domain.BedStatus;
  * OpenAPI {@code WardOccupancy}: servis, yatakları ve her durumdaki yatak sayısı. {@code statusCounts} her zaman dört
  * durumun tamamını içerir ve listelenen yataklardan hesaplanır; {@code occupied} V15 istemcileri için korunur.
  */
-public record WardResponse(UUID id, String name, boolean active, List<BedResponse> beds,
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record WardResponse(UUID id, String name, boolean active, UUID departmentId, String department, List<BedResponse> beds,
         Map<BedStatus, Long> statusCounts, int total) {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record BedResponse(UUID id, String label, boolean occupied, BedStatus status, String statusReason,
-            Instant statusChangedAt, long version) {
+            Instant statusChangedAt, long version, String room) {
 
         static BedResponse from(Bed bed) {
             return new BedResponse(bed.id(), bed.label(), bed.occupied(), bed.status(), bed.statusReason(),
-                bed.statusChangedAt(), bed.version());
+                bed.statusChangedAt(), bed.version(), bed.room());
         }
     }
 
@@ -33,7 +34,8 @@ public record WardResponse(UUID id, String name, boolean active, List<BedRespons
             counts.put(status, 0L);
         }
         ward.beds().forEach(bed -> counts.merge(bed.status(), 1L, Long::sum));
-        return new WardResponse(ward.id(), ward.name(), ward.active(), ward.beds().stream().map(BedResponse::from).toList(),
+        return new WardResponse(ward.id(), ward.name(), ward.active(), ward.departmentId(), ward.department(),
+            ward.beds().stream().map(BedResponse::from).toList(),
             counts, ward.beds().size());
     }
 }

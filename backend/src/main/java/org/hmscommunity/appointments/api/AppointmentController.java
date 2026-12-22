@@ -2,10 +2,12 @@ package org.hmscommunity.appointments.api;
 
 import jakarta.validation.Valid;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import org.hmscommunity.appointments.application.AppointmentService;
+import org.hmscommunity.appointments.domain.SlotStatus;
 import org.hmscommunity.security.AuthenticatedStaff;
 import org.hmscommunity.security.authentication.StaffAuthenticationToken;
 import org.hmscommunity.security.authorization.Permission;
@@ -40,6 +42,21 @@ public class AppointmentController {
         ZoneId zone = appointments.hospitalZone();
         return appointments.availableSlots(clinicianId, date).stream()
             .map(slot -> SlotResponse.from(slot, zone)).toList();
+    }
+
+    /** Randevu ekranı: günün tüm slotları ve durumları (müsait, dolu, kullanılamaz). */
+    @GetMapping("/slots")
+    public List<DaySlotResponse> slots(@RequestParam UUID clinicianId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        ZoneId zone = appointments.hospitalZone();
+        return appointments.daySlots(clinicianId, date).stream()
+            .map(item -> new DaySlotResponse(item.slot().startsAt().atZone(zone).toOffsetDateTime(),
+                item.slot().endsAt().atZone(zone).toOffsetDateTime(), item.status()))
+            .toList();
+    }
+
+    /** OpenAPI {@code DaySlot}. */
+    public record DaySlotResponse(OffsetDateTime startsAt, OffsetDateTime endsAt, SlotStatus status) {
     }
 
     /** US-11 (#185): randevu oluşturma; dolu slotta 409 SLOT_UNAVAILABLE. */

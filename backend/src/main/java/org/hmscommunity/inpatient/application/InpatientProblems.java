@@ -17,6 +17,24 @@ public final class InpatientProblems {
         return new ApiException(HttpStatus.NOT_FOUND, "BED_NOT_FOUND", "Bed not found", "No bed exists with this id.");
     }
 
+    public static ApiException floorNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "FLOOR_NOT_FOUND", "Floor not found", "No floor exists with this id.");
+    }
+
+    public static ApiException floorNotEmpty() {
+        return new ApiException(HttpStatus.CONFLICT, "FLOOR_NOT_EMPTY", "Floor not empty",
+            "Remove every element from the floor map before removing the floor.");
+    }
+
+    public static ApiException buildingNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "BUILDING_NOT_FOUND", "Building not found", "No building exists with this id.");
+    }
+
+    public static ApiException buildingNotEmpty() {
+        return new ApiException(HttpStatus.CONFLICT, "BUILDING_NOT_EMPTY", "Building not empty",
+            "Move or remove every floor of the building before removing the building.");
+    }
+
     public static ApiException admissionNotFound() {
         return new ApiException(HttpStatus.NOT_FOUND, "ADMISSION_NOT_FOUND", "Admission not found",
             "No admission exists with this id.");

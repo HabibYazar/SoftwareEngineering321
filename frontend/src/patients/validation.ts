@@ -1,4 +1,4 @@
-import { isDateOnly, localDateValue } from '../components/dateOnly.ts'
+import { formatDateOnly, isDateOnly, localDateValue } from '../components/dateOnly.ts'
 import { isSupportedGender } from './formOptions.ts'
 import { defaultPhoneCountry, validatePhone, type PhoneCountry, type PhoneField } from './phoneNumbers.ts'
 import { conditionLevels, type ConditionLevel, type NewPatient, type Patient } from './types.ts'
@@ -88,7 +88,7 @@ export function validatePatientDetails(draft: PatientDetailsDraft, includeRelati
 
   patientTextFields.forEach(field => { if (field !== 'phone') validateText(draft, errors, field) })
   if (!isDateOnly(draft.dateOfBirth)) errors.dateOfBirth = 'Enter a valid date of birth.'
-  else if (draft.dateOfBirth < earliestPatientBirthDate) errors.dateOfBirth = 'Date of birth must be on or after ' + earliestPatientBirthDate + '.'
+  else if (draft.dateOfBirth < earliestPatientBirthDate) errors.dateOfBirth = 'Date of birth must be on or after ' + formatDateOnly(earliestPatientBirthDate) + '.'
   else if (draft.dateOfBirth > localDateValue()) errors.dateOfBirth = 'Date of birth cannot be in the future.'
   if (!level) errors.conditionLevel = 'Choose a condition level.'
   if (withRelative) relativeFields.forEach(field => validateText(draft, errors, field))

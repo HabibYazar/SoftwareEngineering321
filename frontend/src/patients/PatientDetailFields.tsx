@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { DateField } from '../components/DateField'
+import { BirthDateField } from '../components/BirthDateField'
 import { localDateValue } from '../components/dateOnly'
 import { TextField } from '../components/ui'
 import { genderOptions, isSupportedGender } from './formOptions'
@@ -96,7 +96,7 @@ export function PatientDetailFields(props: FieldsProps & { identity: ReactNode }
       {patientField(props, 'firstName', 'First name')}
       {patientField(props, 'lastName', 'Last name')}
       {identity}
-      <DateField id={prefix + '-dateOfBirth'} name="dateOfBirth" label="Date of birth" required
+      <BirthDateField id={prefix + '-dateOfBirth'} name="dateOfBirth" label="Date of birth" required
         min={earliestPatientBirthDate} max={localDateValue()} value={draft.dateOfBirth} error={errors.dateOfBirth}
         onValueChange={value => onChange('dateOfBirth', value)} onBlur={() => onBlur('dateOfBirth')} />
       {/* Eski sunucu değerini gösteririz. Geçerli seçenek, ancak kullanıcı seçerse taslağa yazılır. */}
