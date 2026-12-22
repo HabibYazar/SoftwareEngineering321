@@ -1,5 +1,7 @@
 import { createHttpWorkingHoursService } from '../admin/hours/httpWorkingHoursService'
 import { createHttpShiftService } from '../admin/shifts/httpShiftService'
+import { createHttpAnalyticsService } from '../analytics/httpAnalyticsService'
+import { createHttpFacilityService } from '../facility/httpFacilityService'
 import { createHttpAdmissionsService } from '../admissions/httpAdmissionsService'
 import { createHttpAppointmentService } from '../appointments/httpAppointmentService'
 import { createAuthorizedRequest } from '../auth/authorizedRequest'
@@ -72,6 +74,9 @@ export async function createSprintServiceFactory(session: AuthSession): Promise<
       admissions: createHttpAdmissionsService(authorized('viewAdmissions'), authorized('manageAdmissions'), wards),
       wardInventory: createHttpWardInventory({ read: mayManageWards ? wardManage : wardRead, manage: wardManage,
         status: authorized('manageWardStatus'), cleaning: authorized('completeBedCleaning'), includeClosed: mayManageWards }),
+      analytics: createHttpAnalyticsService({ dashboard: authorized('viewDashboard'), staffActivity: directoryRequest, bedCapacity: authorized('viewBedCapacity') }),
+      facility: createHttpFacilityService({ read: authorized('viewFloorMap'), bed: wardRead, manage: wardManage,
+        departments: signal => createHttpDepartmentService(directoryRequest).list(signal) }),
       shifts: createHttpShiftService(authorized('managePhysicianShifts'), hours.doctors),
     }
   }

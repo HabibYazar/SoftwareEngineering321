@@ -123,7 +123,29 @@ class RoleBasedAccessIntegrationTest {
         UPDATE_SHIFT(Permission.DEPARTMENT_MANAGE,
             () -> put("/api/v1/shifts/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d").contentType(MediaType.APPLICATION_JSON).content("{}")),
         DELETE_SHIFT(Permission.DEPARTMENT_MANAGE,
-            () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/shifts/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d"));
+            () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/shifts/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")),
+        STAFF_ACTIVITY(Permission.DOCTOR_DIRECTORY_VIEW, () -> get("/api/v1/staff/activity")),
+        DAY_SLOTS(EnumSet.of(Permission.APPOINTMENT_CREATE, Permission.APPOINTMENT_RESCHEDULE),
+            () -> get("/api/v1/appointments/slots").param("clinicianId", "6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d").param("date", "2030-01-07")),
+        BED_CAPACITY(Permission.WARD_OCCUPANCY_VIEW, () -> get("/api/v1/bed-capacity")),
+        VIEW_BED(EnumSet.of(Permission.WARD_OCCUPANCY_VIEW, Permission.WARD_MANAGE), () -> get("/api/v1/beds/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")),
+        ASSIGN_WARD_DEPARTMENT(Permission.WARD_MANAGE,
+            () -> put("/api/v1/wards/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/department").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        LIST_FLOORS(EnumSet.of(Permission.WARD_OCCUPANCY_VIEW, Permission.WARD_MANAGE, Permission.BED_CLEANING_COMPLETE),
+            () -> get("/api/v1/facility/floors")),
+        VIEW_FLOOR_MAP(EnumSet.of(Permission.WARD_OCCUPANCY_VIEW, Permission.WARD_MANAGE, Permission.BED_CLEANING_COMPLETE),
+            () -> get("/api/v1/facility/floors/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/map")),
+        CREATE_FLOOR(Permission.WARD_MANAGE,
+            () -> post("/api/v1/facility/floors").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        UPDATE_FLOOR(Permission.WARD_MANAGE,
+            () -> put("/api/v1/facility/floors/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        SAVE_FLOOR_MAP(Permission.WARD_MANAGE,
+            () -> put("/api/v1/facility/floors/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/map").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        DELETE_FLOOR(Permission.WARD_MANAGE,
+            () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/facility/floors/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")),
+        VIEW_AUDIT_EVENT(Permission.AUDIT_LOG_VIEW, () -> get("/api/v1/audit-events/1")),
+        EXPORT_AUDIT_EVENTS(Permission.AUDIT_LOG_VIEW, () -> get("/api/v1/audit-events/export").param("username", "no.such.user")),
+        LIST_AUDIT_ENTITY_TYPES(Permission.AUDIT_LOG_VIEW, () -> get("/api/v1/audit-entity-types"));
 
         /** Bu izinlerden birine sahip rol yetkilendirmeyi geçer. */
         public final Set<Permission> permissions;
@@ -181,6 +203,15 @@ class RoleBasedAccessIntegrationTest {
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.code").value("ACCESS_DENIED"))
             .andExpect(jsonPath("$.status").value(403));
+    }
+
+    /** Gösterge panelini her rol açar; hangi bölümlerin döndüğünü PostgresAnalyticsTest denetler. */
+    @ParameterizedTest
+    @EnumSource(StaffRole.class)
+    void dashboardIsOpenToEveryAuthenticatedRoleOnly(StaffRole role) throws Exception {
+        assertThat(mvc.perform(get("/api/v1/dashboard").header(HttpHeaders.AUTHORIZATION, bearer(loginAs(mvc, role))))
+            .andReturn().getResponse().getStatus()).isNotIn(401, 403);
+        mvc.perform(get("/api/v1/dashboard")).andExpect(status().isUnauthorized());
     }
 
     @ParameterizedTest

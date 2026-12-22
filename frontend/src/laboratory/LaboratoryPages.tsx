@@ -1,4 +1,6 @@
 import { useCallback, useId, useState, type FormEvent } from 'react'
+import { laboratoryPath } from '../auth/routing'
+import { formatDateTime } from '../components/time'
 import { useResource } from '../components/useResource'
 import type { RegisterHeaderRefresh } from '../components/refresh'
 import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
@@ -7,7 +9,6 @@ import { classifyLabValue, validLabResultValue, type LaboratoryService, type Lab
 import { Resource, SelectField, useAction, WorkflowPage } from '../sprintWorkflows/ui'
 
 const flagLabel: Record<LabFlag, string> = { LOW: 'Low', NORMAL: 'Normal', HIGH: 'High' }
-const hospitalTimestamp = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' })
 
 function Classification({ flag }: { flag: LabFlag }) {
   return <span className="status-chip lab-classification" data-range={flag}>{flagLabel[flag]}</span>
@@ -74,13 +75,13 @@ function LabTable({ rows, heading, worklist, select, busy }: {
       <tbody>{rows.map(row => <tr key={row.id}>
         {worklist && <td className="laboratory-patient">{row.patientName}</td>}
         <th scope="row">{row.test.name}</th>
-        <td><time dateTime={row.requestedAt}>{hospitalTimestamp.format(new Date(row.requestedAt))}</time></td>
+        <td><time dateTime={row.requestedAt}>{formatDateTime(row.requestedAt)}</time></td>
         <td><span className="status-chip">{row.status === 'REQUESTED' ? 'Requested' : 'Completed'}</span></td>
         <td>{row.status === 'REQUESTED' ? '—' : <div className="lab-result-reading"><strong>{row.value} {row.test.unit}</strong>
           <Classification flag={row.flag} />
           {row.note && <div className="sprint-multiline">{row.note}</div>}</div>}</td>
         <td>{row.test.min}–{row.test.max} {row.test.unit}</td>
-        <td>{row.status === 'COMPLETED' ? <time dateTime={row.resultAt}>{hospitalTimestamp.format(new Date(row.resultAt))}</time> : '—'}</td>
+        <td>{row.status === 'COMPLETED' ? <time dateTime={row.resultAt}>{formatDateTime(row.resultAt)}</time> : '—'}</td>
         {select && <td><Button variant="secondary" disabled={busy} aria-label={'Enter ' + row.test.name + ' result for ' + row.patientName} onClick={() => select(row)}>Enter result</Button></td>}
       </tr>)}</tbody>
     </table>
@@ -90,7 +91,7 @@ function LabTable({ rows, heading, worklist, select, busy }: {
 export function LaboratoryPage({ service, demo, registerHeader }: {
   service: LaboratoryService | null; demo: boolean; registerHeader?: RegisterHeaderRefresh
 }) {
-  return <WorkflowPage title="Laboratory worklist" description="Enter results for requested laboratory tests." demo={demo}>
+  return <WorkflowPage path={laboratoryPath} demo={demo}>
     {service ? <Worklist service={service} demo={demo} registerHeader={registerHeader} /> : <Card className="sprint-stack">
       <h2 id="unavailable-worklist">Worklist unavailable</h2>
       <Alert>The laboratory worklist is unavailable in this release.</Alert>

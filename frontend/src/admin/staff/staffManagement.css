@@ -1,0 +1,11 @@
+.staff-form { display: grid; gap: var(--space-3); }
+.staff-form .field-hint { margin-block: var(--space-1) 0; }
+.staff-directory { min-inline-size: 52rem; }
+.staff-directory small { display: block; color: var(--muted); font-weight: 400; }
+.staff-person { display: flex; align-items: center; gap: var(--space-2); }
+.staff-avatar {
+  display: grid; place-items: center; flex: none; inline-size: 2rem; block-size: 2rem; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent); font-size: var(--text-xs); font-weight: 700;
+}
+.table-filters { padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--border); }
+.staff-actions { justify-content: flex-start; flex-wrap: wrap; }

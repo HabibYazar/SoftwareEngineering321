@@ -46,6 +46,8 @@ tags:
   - name: Laboratory
   - name: Administration
   - name: Inpatient
+  - name: Analytics
+  - name: Facility
 paths:
   /health:
     get:
@@ -491,15 +493,21 @@ paths:
       operationId: searchAuditEvents
       summary: Search the audit log (US-04, implemented)
       description: |
-        Requires AUDIT_LOG_VIEW (Administrator only). Newest first. from and to are days in the
-        hospital time zone (Europe/Istanbul), both inclusive. username is matched ignoring case
+        Requires AUDIT_LOG_VIEW (Administrator only). Newest first unless sort is given. from and to are
+        days in the hospital time zone (Europe/Istanbul), both inclusive. username is matched ignoring case
         (Turkish İ/ı count as i); an unknown username returns an empty page. Each search is
         itself audited (AUDIT_LOG_VIEWED). Event details (before/after values) are not listed.
       parameters:
         - { in: query, name: username, required: false, schema: { type: string, maxLength: 50 } }
+        - { in: query, name: role, required: false, description: Role of the actor at the time of the event, schema: { $ref: '#/components/schemas/StaffRole' } }
         - { in: query, name: action, required: false, description: A code from GET /audit-actions, schema: { type: string } }
+        - { in: query, name: module, required: false, description: A category from GET /audit-actions, schema: { type: string } }
+        - { in: query, name: entityType, required: false, description: A code from GET /audit-entity-types, schema: { type: string } }
+        - { in: query, name: result, required: false, schema: { type: string, enum: [SUCCESS, FAILURE, DENIED] } }
+        - { in: query, name: query, required: false, description: 'Text in the username, action or entity id', schema: { type: string, maxLength: 100 } }
         - { in: query, name: from, required: false, schema: { type: string, format: date } }
         - { in: query, name: to, required: false, description: Not before from, schema: { type: string, format: date } }
+        - { in: query, name: sort, required: false, description: 'Column and direction; columns: occurredAt, actor, actorRole, action, category, entityType, result', schema: { type: string, default: 'occurredAt,desc', examples: ['actor,asc'] } }
         - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
         - { in: query, name: offset, required: false, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
       responses:
@@ -509,6 +517,79 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AuditEventPage' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /audit-events/{eventId}:
+    get:
+      tags: [Administration]
+      operationId: getAuditEvent
+      summary: One audit event with its changes (implemented)
+      description: |
+        Requires AUDIT_LOG_VIEW; the read is audited (AUDIT_LOG_VIEWED). Passwords, tokens and session data are never
+        returned. For patient and clinical records, and for personal contact data, only the name of the changed field is
+        returned (masked = true). HTTP method, path and correlation id are not part of the audit log.
+      parameters:
+        - { in: path, name: eventId, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: The event
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditEventDetails' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /audit-events/export:
+    get:
+      tags: [Administration]
+      operationId: exportAuditEvents
+      summary: Export audit events as JSON or Excel (implemented)
+      description: |
+        Requires AUDIT_LOG_VIEW; the export is audited (AUDIT_LOG_EXPORTED). Exports the events given with ids, or every
+        event that matches the filters. More than 20000 matching events are rejected with 400; the file is never cut silently.
+        The same masking as GET /audit-events/{eventId} applies. Text cells of the .xlsx file are never formulas.
+      parameters:
+        - { in: query, name: format, required: false, schema: { type: string, enum: [json, xlsx], default: json } }
+        - { in: query, name: ids, required: false, description: At most 200 event ids, schema: { type: array, maxItems: 200, items: { type: integer, format: int64 } } }
+        - { in: query, name: username, required: false, schema: { type: string, maxLength: 50 } }
+        - { in: query, name: role, required: false, description: Role of the actor at the time of the event, schema: { $ref: '#/components/schemas/StaffRole' } }
+        - { in: query, name: action, required: false, description: A code from GET /audit-actions, schema: { type: string } }
+        - { in: query, name: module, required: false, description: A category from GET /audit-actions, schema: { type: string } }
+        - { in: query, name: entityType, required: false, description: A code from GET /audit-entity-types, schema: { type: string } }
+        - { in: query, name: result, required: false, schema: { type: string, enum: [SUCCESS, FAILURE, DENIED] } }
+        - { in: query, name: query, required: false, description: 'Text in the username, action or entity id', schema: { type: string, maxLength: 100 } }
+        - { in: query, name: from, required: false, schema: { type: string, format: date } }
+        - { in: query, name: to, required: false, description: Not before from, schema: { type: string, format: date } }
+        - { in: query, name: sort, required: false, description: 'Column and direction; columns: occurredAt, actor, actorRole, action, category, entityType, result', schema: { type: string, default: 'occurredAt,desc', examples: ['actor,asc'] } }
+      responses:
+        '200':
+          description: The file, as an attachment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditExport' }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /audit-entity-types:
+    get:
+      tags: [Administration]
+      operationId: listAuditEntityTypes
+      summary: Entity types for the audit filter (implemented)
+      description: |
+        Requires AUDIT_LOG_VIEW.
+      responses:
+        '200':
+          description: Entity type codes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
@@ -528,6 +609,343 @@ paths:
                 items: { $ref: '#/components/schemas/AuditAction' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /dashboard:
+    get:
+      tags: [Analytics]
+      operationId: getDashboard
+      summary: Hospital overview for the home page (implemented)
+      description: |
+        Any signed-in staff member. A section the role may not see is null: patients (PATIENT_VIEW), appointments
+        (APPOINTMENT_VIEW, or only the physician's own with APPOINTMENT_VIEW_OWN), admissions (ADMISSION_VIEW), beds
+        (WARD_OCCUPANCY_VIEW), staff (DOCTOR_DIRECTORY_VIEW) and laboratory (any laboratory permission). Alerts are
+        derived only from the visible sections. Counts only; no patient data.
+      parameters:
+        - { in: query, name: from, required: false, description: 'First day (hospital time); default 29 days before to', schema: { type: string, format: date } }
+        - { in: query, name: to, required: false, description: 'Last day, inclusive; default today; at most 366 days', schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Totals and daily series for the range
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff/activity:
+    get:
+      tags: [Analytics]
+      operationId: getStaffActivity
+      summary: Planned duty, shifts and appointments of every doctor (implemented)
+      description: |
+        Requires DOCTOR_DIRECTORY_VIEW. Durations are planned time from weekly working hours and shifts (overlaps are counted
+        once); actual working time is not recorded. No patient data.
+      parameters:
+        - { in: query, name: from, required: false, description: 'First day (hospital time); default 29 days before to', schema: { type: string, format: date } }
+        - { in: query, name: to, required: false, description: 'Last day, inclusive; default today; at most 366 days', schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Active doctors, by name
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffActivity' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /bed-capacity:
+    get:
+      tags: [Inpatient]
+      operationId: getBedCapacity
+      summary: Bed capacity now and its daily trend (implemented)
+      description: |
+        Requires WARD_OCCUPANCY_VIEW. Current numbers come from the bed statuses that GET /wards lists. Trend days are the
+        end-of-day census (today: now) from admissions. Closed wards are left out. No patient data.
+      parameters:
+        - { in: query, name: from, required: false, description: 'First day (hospital time); default 29 days before to', schema: { type: string, format: date } }
+        - { in: query, name: to, required: false, description: 'Last day, inclusive; default today; at most 366 days', schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Totals, breakdowns, trend and alerts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BedCapacity' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /facility/buildings:
+    get:
+      tags: [Facility]
+      operationId: listBuildings
+      summary: Buildings of the hospital map in display order (implemented)
+      description: |
+        Requires WARD_OCCUPANCY_VIEW, WARD_MANAGE or BED_CLEANING_COMPLETE.
+      responses:
+        '200':
+          description: Buildings by sortOrder, then name
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Building' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Facility]
+      operationId: createBuilding
+      summary: Add a building (implemented)
+      description: |
+        Requires WARD_MANAGE. Names are unique, case-insensitive (400 VALIDATION_FAILED on name). The building is added last.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewBuilding' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Building' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /facility/buildings/order:
+    put:
+      tags: [Facility]
+      operationId: reorderBuildings
+      summary: Set the display order of all buildings (implemented)
+      description: |
+        Requires WARD_MANAGE. buildingIds must list every building exactly once (400 VALIDATION_FAILED, code Mismatch).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [buildingIds]
+              properties:
+                buildingIds: { type: array, items: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Buildings in the new order
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Building' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /facility/buildings/{buildingId}:
+    put:
+      tags: [Facility]
+      operationId: renameBuilding
+      summary: Rename a building (implemented)
+      description: |
+        Requires WARD_MANAGE. version must be the version that was read (409 CONCURRENT_UPDATE otherwise). The building
+        name shown on its floors changes with it.
+      parameters:
+        - { in: path, name: buildingId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BuildingChanges' }
+      responses:
+        '200':
+          description: Renamed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Building' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Facility]
+      operationId: deleteBuilding
+      summary: Delete a building without floors (implemented)
+      description: |
+        Requires WARD_MANAGE. 409 BUILDING_NOT_EMPTY while the building has floors; 404 BUILDING_NOT_FOUND.
+      parameters:
+        - { in: path, name: buildingId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204':
+          description: Deleted
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /facility/floors:
+    get:
+      tags: [Facility]
+      operationId: listFloors
+      summary: Floors of the hospital map (implemented)
+      description: |
+        Requires WARD_OCCUPANCY_VIEW, WARD_MANAGE or BED_CLEANING_COMPLETE.
+      responses:
+        '200':
+          description: Floors by building and level
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Floor' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Facility]
+      operationId: createFloor
+      summary: Add an empty floor (implemented)
+      description: |
+        Requires WARD_MANAGE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewFloor' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Floor' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /facility/floors/{floorId}:
+    put:
+      tags: [Facility]
+      operationId: updateFloor
+      summary: Rename or move a floor (implemented)
+      description: |
+        Requires WARD_MANAGE.
+      parameters:
+        - { in: path, name: floorId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FloorChanges' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Floor' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Facility]
+      operationId: deleteFloor
+      summary: Delete an empty floor (implemented)
+      description: |
+        Requires WARD_MANAGE. 409 FLOOR_NOT_EMPTY while the floor has map elements.
+      parameters:
+        - { in: path, name: floorId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204':
+          description: Deleted
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /facility/floors/{floorId}/duplicate:
+    post:
+      tags: [Facility]
+      operationId: duplicateFloor
+      summary: Copy a floor's layout to a new floor as a template (implemented)
+      description: |
+        Requires WARD_MANAGE. Zones, rooms and spaces are copied with new ids; beds are never copied, because a bed has
+        exactly one location. The new floor gets the source grid size. buildingId defaults to the source floor's building.
+      parameters:
+        - { in: path, name: floorId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, level]
+              properties:
+                buildingId: { type: string, format: uuid }
+                name: { type: string, minLength: 1, maxLength: 80 }
+                level: { type: integer, minimum: -10, maximum: 100 }
+      responses:
+        '201':
+          description: The new floor with its copied layout
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FacilityMap' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /facility/floors/{floorId}/map:
+    get:
+      tags: [Facility]
+      operationId: getFacilityMap
+      summary: Map of one floor with live bed statuses (implemented)
+      description: |
+        Requires WARD_OCCUPANCY_VIEW, WARD_MANAGE or BED_CLEANING_COMPLETE. With only BED_CLEANING_COMPLETE, a bed status is
+        returned only for beds that wait for cleaning. No patient data.
+      parameters:
+        - { in: path, name: floorId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Elements in drawing order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FacilityMap' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    put:
+      tags: [Facility]
+      operationId: saveFacilityMap
+      summary: Replace the layout of one floor (implemented)
+      description: |
+        Requires WARD_MANAGE. The whole layout is saved in one transaction; version must be the version that was read
+        (409 CONCURRENT_UPDATE otherwise, nothing is overwritten). A bed belongs to the room whose boundary contains its
+        centre, and that room must belong to the ward of the bed (codes NotInRoom, WrongWard). A bed appears at most once
+        in the whole hospital map. Removing a bed element never deletes the bed record, its status or its admission. Polygons
+        need 3–200 points inside the grid, a positive area and no self-intersection (codes Size, OutOfBounds, Area,
+        SelfIntersecting).
+      parameters:
+        - { in: path, name: floorId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FacilityMapChanges' }
+      responses:
+        '200':
+          description: The saved map
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FacilityMap' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /wards:
     get:
@@ -603,6 +1021,28 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /wards/{wardId}/department:
+    put:
+      tags: [Inpatient]
+      operationId: assignWardDepartment
+      summary: Set the department of a ward (implemented)
+      description: |
+        Requires WARD_MANAGE. A null departmentId removes the assignment.
+      parameters:
+        - $ref: '#/components/parameters/wardId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WardDepartment' }
+      responses:
+        '204':
+          description: Saved
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /wards/{wardId}/beds:
     post:
       tags: [Inpatient]
@@ -649,6 +1089,25 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /beds/{bedId}:
+    get:
+      tags: [Inpatient]
+      operationId: getBed
+      summary: One bed with its room and times (implemented)
+      description: |
+        Requires WARD_OCCUPANCY_VIEW or WARD_MANAGE. admission (the patient in the bed) is returned only with ADMISSION_VIEW.
+        An expected discharge date is not recorded.
+      parameters:
+        - $ref: '#/components/parameters/bedId'
+      responses:
+        '200':
+          description: The bed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BedDetails' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
     put:
       tags: [Inpatient]
       operationId: updateBed
@@ -981,6 +1440,30 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /appointments/slots:
+    get:
+      tags: [Appointments]
+      operationId: listDaySlots
+      summary: Every slot of one day with its status (implemented)
+      description: |
+        Requires APPOINTMENT_CREATE or APPOINTMENT_RESCHEDULE. AVAILABLE can be booked; BOOKED has an appointment; UNAVAILABLE is
+        outside working hours or in the past. POST /appointments still checks the slot and prevents double booking. No patient data.
+      parameters:
+        - { in: query, name: clinicianId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: date, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: 15-minute slots by time; empty when the doctor does not work that day
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DaySlot' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /appointments/available-slots:
     get:
@@ -1584,6 +2067,8 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         active: { type: boolean, description: False for a closed ward (listed only with includeClosed) }
+        departmentId: { type: string, format: uuid, description: Absent while the ward has no department }
+        department: { type: string }
         beds:
           type: array
           items: { $ref: '#/components/schemas/WardBed' }
@@ -1608,6 +2093,7 @@ components:
         statusReason: { type: string, maxLength: 500 }
         statusChangedAt: { type: string, format: date-time }
         version: { type: integer, format: int64 }
+        room: { type: string, description: Number of the room the bed is drawn in on the hospital map }
     WardSummary:
       type: object
       required: [id, name, active]
@@ -2069,10 +2555,12 @@ components:
         firstName: { type: string }
         lastName: { type: string }
         title: { type: string }
+        specialty: { type: string }
         displayName: { type: string }
         role: { $ref: '#/components/schemas/StaffRole' }
         status: { type: string, enum: [ACTIVE, DEACTIVATED] }
         departmentId: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
         version: { type: integer, format: int64 }
     NewStaffAccount:
       type: object
@@ -2082,6 +2570,7 @@ components:
         firstName: { type: string, minLength: 1, maxLength: 100 }
         lastName: { type: string, minLength: 1, maxLength: 100 }
         title: { type: string, maxLength: 50 }
+        specialty: { type: string, maxLength: 100 }
         role: { $ref: '#/components/schemas/StaffRole' }
         password: { type: string, format: password, minLength: 12, description: At most 72 bytes; temporary }
     StaffAccountChanges:
@@ -2095,6 +2584,7 @@ components:
         firstName: { type: string, minLength: 1, maxLength: 100 }
         lastName: { type: string, minLength: 1, maxLength: 100 }
         title: { type: string, maxLength: 50 }
+        specialty: { type: string, maxLength: 100, description: Omitted keeps the current value; blank clears it }
         role: { $ref: '#/components/schemas/StaffRole' }
         version: { type: integer, format: int64 }
     PasswordReset:
@@ -2148,6 +2638,7 @@ components:
         actor: { type: string, description: Username; absent for system events }
         actorRole: { type: string }
         action: { type: string }
+        description: { type: string, description: English description of the action }
         category: { type: string }
         result: { type: string, enum: [SUCCESS, FAILURE, DENIED] }
         entityType: { type: string }
@@ -2163,6 +2654,372 @@ components:
         total: { type: integer, format: int64 }
         limit: { type: integer }
         offset: { type: integer }
+    BedCounts:
+      type: object
+      required: [total, available, occupied, cleaning, outOfService, occupancyRate]
+      properties:
+        total: { type: integer, minimum: 0 }
+        available: { type: integer, minimum: 0 }
+        occupied: { type: integer, minimum: 0 }
+        cleaning: { type: integer, minimum: 0 }
+        outOfService: { type: integer, minimum: 0 }
+        occupancyRate: { type: [number, 'null'], description: Percentage with one decimal; null without beds }
+    BedCapacity:
+      type: object
+      required: [from, to, generatedAt, totals, wards, departments, floors, rooms, trend, alerts]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        generatedAt: { type: string, format: date-time }
+        totals: { $ref: '#/components/schemas/BedCounts' }
+        wards: { type: array, items: { $ref: '#/components/schemas/WardCapacity' } }
+        departments: { type: array, items: { $ref: '#/components/schemas/DepartmentCapacity' } }
+        floors: { type: array, items: { $ref: '#/components/schemas/FloorCapacity' } }
+        rooms: { type: array, items: { $ref: '#/components/schemas/RoomCapacity' } }
+        trend: { type: array, items: { $ref: '#/components/schemas/DayCapacity' } }
+        alerts: { type: array, items: { $ref: '#/components/schemas/CapacityAlert' } }
+    WardCapacity:
+      type: object
+      required: [id, name, floors, beds]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        departmentId: { type: [string, 'null'], format: uuid }
+        department: { type: [string, 'null'] }
+        floors: { type: array, items: { type: string, format: uuid } }
+        beds: { $ref: '#/components/schemas/BedCounts' }
+    DepartmentCapacity:
+      type: object
+      required: [beds]
+      properties:
+        id: { type: [string, 'null'], format: uuid }
+        name: { type: [string, 'null'] }
+        beds: { $ref: '#/components/schemas/BedCounts' }
+    FloorCapacity:
+      type: object
+      required: [beds]
+      properties:
+        id: { type: [string, 'null'], format: uuid }
+        building: { type: [string, 'null'] }
+        name: { type: [string, 'null'] }
+        level: { type: [integer, 'null'] }
+        beds: { $ref: '#/components/schemas/BedCounts' }
+    RoomCapacity:
+      type: object
+      required: [id, number, wardId, floorId, beds]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        wardId: { type: string, format: uuid }
+        floorId: { type: string, format: uuid }
+        beds: { $ref: '#/components/schemas/BedCounts' }
+    DayCapacity:
+      type: object
+      required: [date, occupied, beds, occupancyRate, admissions, discharges, wards]
+      properties:
+        date: { type: string, format: date }
+        occupied: { type: integer, minimum: 0 }
+        beds: { type: integer, minimum: 0 }
+        occupancyRate: { type: [number, 'null'], description: Percentage with one decimal; null without beds }
+        admissions: { type: integer, minimum: 0 }
+        discharges: { type: integer, minimum: 0 }
+        wards: { type: array, items: { type: object, required: [wardId, occupied, beds], properties: { wardId: { type: string, format: uuid }, occupied: { type: integer, minimum: 0 }, beds: { type: integer, minimum: 0 } } } }
+    CapacityAlert:
+      type: object
+      required: [code, severity, wardId, wardName, count]
+      properties:
+        code: { type: string, enum: [WARD_FULL, WARD_NEARLY_FULL, CLEANING_DELAYED, BEDS_OUT_OF_SERVICE] }
+        severity: { $ref: '#/components/schemas/AlertSeverity' }
+        wardId: { type: string, format: uuid }
+        wardName: { type: string }
+        count: { type: integer, minimum: 0 }
+    AlertSeverity:
+      type: string
+      enum: [CRITICAL, WARNING, INFO]
+    Building:
+      type: object
+      required: [id, name, sortOrder, floorCount, version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, maxLength: 80 }
+        sortOrder: { type: integer, minimum: 0 }
+        floorCount: { type: integer, minimum: 0 }
+        version: { type: integer, format: int64 }
+    NewBuilding:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+    BuildingChanges:
+      allOf:
+        - $ref: '#/components/schemas/NewBuilding'
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer, format: int64 }
+    Floor:
+      type: object
+      required: [id, buildingId, building, name, level, gridWidth, gridHeight, elementCount, version]
+      properties:
+        id: { type: string, format: uuid }
+        buildingId: { type: string, format: uuid }
+        building: { type: string, description: 'Name of the building' }
+        name: { type: string }
+        level: { type: integer }
+        gridWidth: { type: integer, minimum: 0 }
+        gridHeight: { type: integer, minimum: 0 }
+        elementCount: { type: integer, minimum: 0 }
+        version: { type: integer, format: int64 }
+        updatedAt: { type: string, format: date-time }
+    NewFloor:
+      type: object
+      required: [name, level]
+      description: Give buildingId; building (a name) is still accepted and finds or creates the building.
+      properties:
+        buildingId: { type: string, format: uuid }
+        building: { type: string, minLength: 1 }
+        name: { type: string, minLength: 1 }
+        level: { type: integer }
+    FloorChanges:
+      allOf:
+        - $ref: '#/components/schemas/NewFloor'
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer, format: int64 }
+    FacilityElementType:
+      type: string
+      description: |
+        ZONE is a logical area (a ward, department or custom district) drawn over the plan; ROOM is a physical patient room
+        of one ward; SPACE is a physical area that belongs to no ward (corridor, waiting area, stairs…); BED is a bed record.
+      enum: [ZONE, ROOM, SPACE, BED]
+    FacilityShape:
+      type: string
+      enum: [RECTANGLE, ELLIPSE, POLYGON]
+    FacilityPoint:
+      type: object
+      required: [x, y]
+      properties:
+        x: { type: number, minimum: 0, description: 'Grid units, two decimals' }
+        y: { type: number, minimum: 0 }
+    FacilityMap:
+      type: object
+      required: [floor, elements]
+      properties:
+        floor: { $ref: '#/components/schemas/Floor' }
+        elements: { type: array, items: { $ref: '#/components/schemas/FacilityMapElement' } }
+    FacilityMapElement:
+      type: object
+      required: [id, type, shape, x, y, width, height]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/FacilityElementType' }
+        shape: { $ref: '#/components/schemas/FacilityShape' }
+        label: { type: string, description: Own label or the name of the ward, department, room or bed }
+        category: { type: string, description: Zone or space category }
+        color: { type: string, pattern: '^#[0-9a-f]{6}$', description: 'Zone colour; the category colour is used when absent' }
+        points: { type: array, minItems: 3, maxItems: 200, items: { $ref: '#/components/schemas/FacilityPoint' }, description: 'Present for POLYGON' }
+        rotation: { type: integer, minimum: 0, maximum: 359, description: 'Beds only' }
+        wardId: { type: string, format: uuid }
+        wardName: { type: string }
+        departmentId: { type: string, format: uuid }
+        departmentName: { type: string }
+        roomId: { type: string, format: uuid }
+        bedId: { type: string, format: uuid }
+        x: { type: integer, minimum: 0 }
+        y: { type: integer, minimum: 0 }
+        width: { type: integer, minimum: 0, description: 'Bounding box of a polygon' }
+        height: { type: integer, minimum: 0 }
+        bed: { type: object, properties: { status: { $ref: '#/components/schemas/BedStatus' }, statusReason: { type: string }, statusChangedAt: { type: string, format: date-time } } }
+        beds: { $ref: '#/components/schemas/BedCounts' }
+    FacilityMapElementInput:
+      type: object
+      required: [type, x, y, width, height]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/FacilityElementType' }
+        shape: { allOf: [{ $ref: '#/components/schemas/FacilityShape' }], default: RECTANGLE }
+        label: { type: string, maxLength: 80, description: 'Room number for ROOM; name of a ZONE or SPACE' }
+        category:
+          type: string
+          description: |
+            Required for ZONE (WARD, DEPARTMENT, CORRIDOR, WAITING, STORAGE, RESTRICTED, CLINICAL, OTHER) and SPACE
+            (CORRIDOR, WAITING, STORAGE, UTILITY, STAIRS, ELEVATOR, OFFICE, RESTROOM, OTHER).
+        color: { type: string, pattern: '^#[0-9a-f]{6}$', description: 'ZONE only' }
+        wardId: { type: string, format: uuid, description: 'Required for ROOM and for a ZONE of category WARD; optional link for other zones' }
+        departmentId: { type: string, format: uuid, description: 'Required for a ZONE of category DEPARTMENT; a zone links a ward or a department, not both' }
+        bedId: { type: string, format: uuid, description: Required for BED }
+        points: { type: array, minItems: 3, maxItems: 200, items: { $ref: '#/components/schemas/FacilityPoint' }, description: 'Required for POLYGON; x, y, width and height are then derived' }
+        rotation: { type: integer, description: 'BED only; normalised to 0–359' }
+        x: { type: integer, minimum: 0 }
+        y: { type: integer, minimum: 0 }
+        width: { type: integer, minimum: 1 }
+        height: { type: integer, minimum: 1 }
+    FacilityMapChanges:
+      type: object
+      required: [version, gridWidth, gridHeight, elements]
+      properties:
+        version: { type: integer, format: int64 }
+        gridWidth: { type: integer, minimum: 0 }
+        gridHeight: { type: integer, minimum: 0 }
+        elements: { type: array, items: { $ref: '#/components/schemas/FacilityMapElementInput' } }
+    WardDepartment:
+      type: object
+      properties:
+        departmentId: { type: [string, 'null'], format: uuid }
+    BedDetails:
+      type: object
+      required: [id, label, wardId, wardName, status, statusChangedAt, version, admissionVisible]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        wardId: { type: string, format: uuid }
+        wardName: { type: string }
+        department: { type: string }
+        roomId: { type: string, format: uuid }
+        roomNumber: { type: string }
+        floorName: { type: string }
+        building: { type: string }
+        status: { $ref: '#/components/schemas/BedStatus' }
+        statusReason: { type: string }
+        statusChangedAt: { type: string, format: date-time }
+        lastCleanedAt: { type: string, format: date-time }
+        lastMaintenanceAt: { type: string, format: date-time }
+        version: { type: integer, format: int64 }
+        admissionVisible: { type: boolean, description: Whether the reader may see admissions }
+        admission: { type: object, required: [id, patientId, patientName, admittedAt], properties: { id: { type: string, format: uuid }, patientId: { type: string, format: uuid }, patientName: { type: string }, admittedAt: { type: string, format: date-time } } }
+    DaySlot:
+      type: object
+      required: [startsAt, endsAt, status]
+      properties:
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        status: { type: string, enum: [AVAILABLE, BOOKED, UNAVAILABLE] }
+    AppointmentTotals:
+      type: object
+      required: [total, scheduled, inExamination, completed, cancelled]
+      properties:
+        total: { type: integer, minimum: 0 }
+        scheduled: { type: integer, minimum: 0 }
+        inExamination: { type: integer, minimum: 0 }
+        completed: { type: integer, minimum: 0 }
+        cancelled: { type: integer, minimum: 0 }
+    StaffActivity:
+      type: object
+      required: [from, to, generatedAt, dates, doctors]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        generatedAt: { type: string, format: date-time }
+        dates: { type: array, items: { type: string, format: date } }
+        doctors: { type: array, items: { $ref: '#/components/schemas/DoctorActivity' } }
+    DoctorActivity:
+      type: object
+      required: [id, displayName, availability, scheduledMinutes, weeklyAverageMinutes, shiftCount, dayShiftCount, nightShiftCount, onCallShiftCount, shiftMinutes, appointments, dailyMinutes, dailyAppointments, coverage]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        departmentId: { type: [string, 'null'], format: uuid }
+        department: { type: [string, 'null'] }
+        specialty: { type: [string, 'null'] }
+        availability: { type: string, enum: [AVAILABLE, BUSY, ON_CALL, OFF_DUTY] }
+        dutyUntil: { type: [string, 'null'], format: date-time }
+        nextDutyAt: { type: [string, 'null'], format: date-time }
+        scheduledMinutes: { type: integer, minimum: 0, description: Planned duty in the range }
+        weeklyAverageMinutes: { type: integer, minimum: 0 }
+        shiftCount: { type: integer, minimum: 0 }
+        dayShiftCount: { type: integer, minimum: 0 }
+        nightShiftCount: { type: integer, minimum: 0 }
+        onCallShiftCount: { type: integer, minimum: 0 }
+        shiftMinutes: { type: array, items: { type: integer, minimum: 0 } }
+        averageShiftMinutes: { type: [integer, 'null'] }
+        appointments: { $ref: '#/components/schemas/AppointmentTotals' }
+        dailyMinutes: { type: array, items: { type: integer, minimum: 0 } }
+        dailyAppointments: { type: array, items: { type: integer, minimum: 0 } }
+        coverage: { type: array, minItems: 84, maxItems: 84, description: 'Monday to Sunday, twelve 2-hour blocks each: percentage on duty', items: { type: integer, minimum: 0, maximum: 100 } }
+    Dashboard:
+      type: object
+      required: [from, to, today, generatedAt, patients, appointments, admissions, beds, staff, laboratory, alerts]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        today: { type: string, format: date }
+        generatedAt: { type: string, format: date-time }
+        patients: { oneOf: [{ $ref: '#/components/schemas/DashboardPatients' }, { type: 'null' }] }
+        appointments: { oneOf: [{ $ref: '#/components/schemas/DashboardAppointments' }, { type: 'null' }] }
+        admissions: { oneOf: [{ $ref: '#/components/schemas/DashboardAdmissions' }, { type: 'null' }] }
+        beds: { oneOf: [{ $ref: '#/components/schemas/BedCounts' }, { type: 'null' }] }
+        staff: { oneOf: [{ $ref: '#/components/schemas/DashboardStaff' }, { type: 'null' }] }
+        laboratory: { oneOf: [{ $ref: '#/components/schemas/DashboardLaboratory' }, { type: 'null' }] }
+        alerts: { type: array, items: { $ref: '#/components/schemas/OperationalAlert' } }
+    DashboardPatients:
+      type: object
+      required: [total, registered]
+      properties:
+        total: { type: integer, minimum: 0 }
+        registered: { type: integer, minimum: 0, description: Registered in the range }
+    DashboardAppointments:
+      type: object
+      required: [scope, today, range, daily, departments]
+      properties:
+        scope: { type: string, enum: [ALL, OWN] }
+        today: { $ref: '#/components/schemas/AppointmentTotals' }
+        range: { $ref: '#/components/schemas/AppointmentTotals' }
+        daily: { type: array, items: { allOf: [{ $ref: '#/components/schemas/AppointmentTotals' }, { type: object, required: [date], properties: { date: { type: string, format: date } } }] } }
+        departments: { type: array, items: { allOf: [{ $ref: '#/components/schemas/AppointmentTotals' }, { type: object, properties: { departmentId: { type: [string, 'null'], format: uuid }, department: { type: [string, 'null'] } } }] } }
+    DashboardAdmissions:
+      type: object
+      required: [current, admitted, discharged, daily]
+      properties:
+        current: { type: integer, minimum: 0 }
+        admitted: { type: integer, minimum: 0 }
+        discharged: { type: integer, minimum: 0 }
+        daily: { type: array, items: { type: object, required: [date, admissions, discharges, inpatients], properties: { date: { type: string, format: date }, admissions: { type: integer, minimum: 0 }, discharges: { type: integer, minimum: 0 }, inpatients: { type: integer, minimum: 0 } } } }
+    DashboardStaff:
+      type: object
+      required: [activeDoctors, onDuty, available, busy, onCall, offDuty, departments, coverage]
+      properties:
+        activeDoctors: { type: integer, minimum: 0 }
+        onDuty: { type: integer, minimum: 0 }
+        available: { type: integer, minimum: 0 }
+        busy: { type: integer, minimum: 0 }
+        onCall: { type: integer, minimum: 0 }
+        offDuty: { type: integer, minimum: 0 }
+        departments: { type: array, items: { type: object, required: [available, busy, onCall, offDuty], properties: { departmentId: { type: [string, 'null'], format: uuid }, department: { type: [string, 'null'] }, available: { type: integer, minimum: 0 }, busy: { type: integer, minimum: 0 }, onCall: { type: integer, minimum: 0 }, offDuty: { type: integer, minimum: 0 } } } }
+        coverage: { type: array, minItems: 84, maxItems: 84, description: 'Monday to Sunday, twelve 2-hour blocks each: average number of doctors on duty', items: { type: number, minimum: 0 } }
+    DashboardLaboratory:
+      type: object
+      required: [pending, completed, flags, daily]
+      properties:
+        pending: { type: integer, minimum: 0, description: Ordered in the range and without a result }
+        completed: { type: integer, minimum: 0 }
+        flags: { type: object, required: [low, normal, high], properties: { low: { type: integer, minimum: 0 }, normal: { type: integer, minimum: 0 }, high: { type: integer, minimum: 0 } } }
+        daily: { type: array, items: { type: object, required: [date, pending, completed], properties: { date: { type: string, format: date }, pending: { type: integer, minimum: 0 }, completed: { type: integer, minimum: 0 } } } }
+    OperationalAlert:
+      type: object
+      required: [code, severity, count]
+      properties:
+        code: { type: string, enum: [WARD_FULL, WARD_NEARLY_FULL, CLEANING_DELAYED, BEDS_OUT_OF_SERVICE, LAB_RESULTS_DELAYED, NO_DOCTOR_ON_DUTY, APPOINTMENTS_NOT_STARTED] }
+        severity: { $ref: '#/components/schemas/AlertSeverity' }
+        subject: { type: [string, 'null'], description: Ward or department; null for the whole hospital }
+        count: { type: integer, minimum: 0 }
+    AuditEventDetails:
+      allOf:
+        - $ref: '#/components/schemas/AuditEvent'
+        - type: object
+          required: [changes, fields, information]
+          properties:
+            changes: { type: array, items: { type: object, required: [field, masked], properties: { field: { type: string }, before: { type: [string, 'null'] }, after: { type: [string, 'null'] }, masked: { type: boolean, description: The values are hidden } } } }
+            fields: { type: array, description: Fields set or removed whose values are not recorded, items: { type: string } }
+            information: { type: array, items: { type: object, required: [name, masked], properties: { name: { type: string }, value: { type: [string, 'null'] }, masked: { type: boolean } } } }
+    AuditExport:
+      type: object
+      required: [exportedAt, timeZone, count, events]
+      properties:
+        exportedAt: { type: string, format: date-time }
+        timeZone: { type: string }
+        count: { type: integer, minimum: 0 }
+        events: { type: array, items: { allOf: [{ $ref: '#/components/schemas/AuditEventDetails' }, { type: object, required: [occurredAtLocal], properties: { occurredAtLocal: { type: string, examples: ['21 Dec 2026, 14:35:20 (UTC+03:00)'] } } }] } }
     Problem:
       type: object
       required: [title, status, code]

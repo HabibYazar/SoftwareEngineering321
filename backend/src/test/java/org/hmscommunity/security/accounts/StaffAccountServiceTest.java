@@ -3,6 +3,7 @@ package org.hmscommunity.security.accounts;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -38,8 +39,8 @@ class StaffAccountServiceTest {
 
         UUID add(String username, StaffRole role) {
             UUID id = UUID.randomUUID();
-            rows.put(id, new StaffAccountView(id, UUID.randomUUID(), username, "Sentetik", "Personel", null,
-                "Sentetik Personel", role, "ACTIVE", null, 0));
+            rows.put(id, new StaffAccountView(id, UUID.randomUUID(), username, "Sentetik", "Personel", null, "Kardiyoloji",
+                "Sentetik Personel", role, "ACTIVE", null, Instant.EPOCH, 0));
             return id;
         }
 
@@ -60,8 +61,8 @@ class StaffAccountServiceTest {
                 return false;
             }
             rows.put(current.id(), new StaffAccountView(current.id(), staffMemberId, current.username(), changes.firstName(),
-                changes.lastName(), changes.title(), current.displayName(), changes.role(), current.status(), null,
-                current.version() + 1));
+                changes.lastName(), changes.title(), changes.specialty(), current.displayName(), changes.role(), current.status(), null,
+                current.createdAt(), current.version() + 1));
             return true;
         }
 
@@ -70,7 +71,7 @@ class StaffAccountServiceTest {
             StaffAccountView c = rows.get(accountId);
             renames.add(username);
             rows.put(accountId, new StaffAccountView(c.id(), c.staffMemberId(), username, c.firstName(), c.lastName(), c.title(),
-                c.displayName(), c.role(), c.status(), c.departmentId(), c.version()));
+                c.specialty(), c.displayName(), c.role(), c.status(), c.departmentId(), c.createdAt(), c.version()));
         }
     }
 
@@ -78,7 +79,7 @@ class StaffAccountServiceTest {
     private final StaffAccountService service = new StaffAccountService(accounts, NoOpPasswordEncoder.getInstance());
 
     private static StaffAccountChanges changes(StaffRole role, long version, String username) {
-        return new StaffAccountChanges("Sentetik", "Personel", null, role, version, username);
+        return new StaffAccountChanges("Sentetik", "Personel", null, null, role, version, username);
     }
 
     private List<String> violations(UUID id, String username) {
@@ -147,5 +148,17 @@ class StaffAccountServiceTest {
         assertThatThrownBy(() -> service.update(self, changes(StaffRole.NURSE, 1, null), me))
             .isInstanceOfSatisfying(org.hmscommunity.common.web.ApiException.class,
                 ex -> assertThat(ex.code()).isEqualTo("SELF_ROLE_CHANGE"));
+    }
+
+    @Test
+    void specialtyIsKeptWhenOmittedAndClearedWhenBlank() {
+        UUID id = accounts.add("test.physician", StaffRole.PHYSICIAN);
+        AuthenticatedStaff admin = new AuthenticatedStaff(UUID.randomUUID(), "admin", StaffRole.ADMINISTRATOR, UUID.randomUUID());
+
+        assertThat(service.update(id, changes(StaffRole.PHYSICIAN, 0, null), admin).specialty()).isEqualTo("Kardiyoloji");
+        assertThat(service.update(id, new StaffAccountChanges("Sentetik", "Personel", null, "  Nöroloji ", StaffRole.PHYSICIAN, 1L, null), admin)
+            .specialty()).isEqualTo("Nöroloji");
+        assertThat(service.update(id, new StaffAccountChanges("Sentetik", "Personel", null, " ", StaffRole.PHYSICIAN, 2L, null), admin)
+            .specialty()).isNull();
     }
 }

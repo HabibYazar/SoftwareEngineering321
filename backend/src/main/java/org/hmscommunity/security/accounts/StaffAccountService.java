@@ -36,6 +36,7 @@ public class StaffAccountService {
     static final Pattern USERNAME = Pattern.compile("^[a-z0-9._-]{3,50}$");
     static final int MAX_NAME_LENGTH = 100;
     static final int MAX_TITLE_LENGTH = 50;
+    static final int MAX_SPECIALTY_LENGTH = 100;
     static final int MIN_PASSWORD_LENGTH = 12;
     /** BCrypt yalnızca ilk 72 baytı kullanır; daha uzun parolalar sessizce kısalmasın diye reddedilir. */
     static final int MAX_PASSWORD_BYTES = 72;
@@ -68,6 +69,7 @@ public class StaffAccountService {
         String firstName = required("firstName", input.firstName(), MAX_NAME_LENGTH, violations);
         String lastName = required("lastName", input.lastName(), MAX_NAME_LENGTH, violations);
         String title = optional("title", input.title(), MAX_TITLE_LENGTH, violations);
+        String specialty = optional("specialty", input.specialty(), MAX_SPECIALTY_LENGTH, violations);
         if (input.role() == null) {
             violations.add(new FieldViolation("role", "NotNull", "must not be null"));
         }
@@ -78,7 +80,7 @@ public class StaffAccountService {
         if (!violations.isEmpty()) {
             throw new RequestValidationException(violations);
         }
-        NewStaffAccount account = new NewStaffAccount(username, firstName, lastName, title, input.role(), null);
+        NewStaffAccount account = new NewStaffAccount(username, firstName, lastName, title, specialty, input.role(), null);
         UUID accountId = accounts.create(account, passwordEncoder.encode(input.password()), actor);
         return accounts.find(accountId).orElseThrow(StaffAccountNotFoundException::new);
     }
@@ -98,6 +100,7 @@ public class StaffAccountService {
         String firstName = required("firstName", input.firstName(), MAX_NAME_LENGTH, violations);
         String lastName = required("lastName", input.lastName(), MAX_NAME_LENGTH, violations);
         String title = optional("title", input.title(), MAX_TITLE_LENGTH, violations);
+        String specialty = optional("specialty", input.specialty(), MAX_SPECIALTY_LENGTH, violations);
         if (input.role() == null) {
             violations.add(new FieldViolation("role", "NotNull", "must not be null"));
         }
@@ -120,7 +123,8 @@ public class StaffAccountService {
         if (renamed && accounts.usernameTaken(username, accountId)) {
             throw new RequestValidationException(List.of(new FieldViolation("username", "Unique", "is already in use")));
         }
-        StaffAccountChanges changes = new StaffAccountChanges(firstName, lastName, title, input.role(), input.version(), null);
+        StaffAccountChanges changes = new StaffAccountChanges(firstName, lastName, title,
+            input.specialty() == null ? current.specialty() : specialty, input.role(), input.version(), null);
         if (!accounts.updateProfile(current.staffMemberId(), changes, actor)) {
             throw new ConcurrentUpdateException();
         }

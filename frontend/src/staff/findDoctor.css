@@ -1,0 +1,35 @@
+/* Liste ve grafikler aynı ekrandadır: liste kendi içinde kayar, sayfa kaymaz. */
+.doctor-board { display: grid; gap: var(--space-3); min-block-size: 0; }
+.doctor-list > ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-block-size: 0; max-block-size: 26rem; }
+.doctor-list li + li { border-block-start: 1px solid var(--border); }
+.doctor-list li button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-2);
+  inline-size: 100%;
+  padding: 0.4375rem var(--space-3);
+  color: var(--text);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+.doctor-list li button:hover { background: var(--surface-hover); }
+.doctor-list li button:focus-visible { outline-offset: -2px; }
+.doctor-list li strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.doctor-list li .muted { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
+.doctor-list .state-label { font-size: var(--text-xs); }
+.doctor-list .table-toolbar { justify-content: space-between; padding-block: var(--space-2); }
+.app-drawer h3 { margin-block: var(--space-4) var(--space-2); }
+.drawer-chart { display: grid; block-size: 11rem; }
+.filter-row .search-field { max-inline-size: none; }
+@media (min-width: 64rem) { .doctor-board { grid-template-columns: minmax(14rem, 1fr) minmax(0, 4.2fr); } }
+@media (min-width: 64rem) and (min-height: 38rem) {
+  .screen-page > .doctor-board { flex: 1; }
+  .doctor-board > .doctor-list > ul { flex: 1; max-block-size: none; }
+  .doctor-board > .chart-grid-layout { grid-auto-rows: minmax(0, 1fr); }
+  .doctor-board > .chart-grid-layout > .chart-card { min-block-size: 0; }
+}

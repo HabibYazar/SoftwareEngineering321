@@ -1,5 +1,6 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
-import { homePath, listWorkflowGroups, patientSearchPath, readPatientProfilePath, roleLabels } from '../auth/routing'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { categoryOfPath, homePath, listPrimaryRoutes, listWorkflowGroups, patientSearchPath, readPatientProfilePath,
+  roleLabels } from '../auth/routing'
 import type { Role } from '../auth/types'
 import { Button, Icon } from './ui'
 
@@ -12,9 +13,24 @@ interface SidebarProps {
 
 export function Sidebar({ role, route, busy, onSignOut }: SidebarProps) {
   const [expanded, setExpanded] = useState(false)
+  const activeCategory = categoryOfPath(route)?.id
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(activeCategory ? [activeCategory] : []))
   const menuButton = useRef<HTMLButtonElement>(null)
+  const groupId = useId()
   const workspace = role ? homePath(role) : '/login'
-  const groups = listWorkflowGroups(role)
+
+  // Etkin sayfanın kategorisi her gezinmede açılır; kullanıcının açtığı diğer kategoriler korunur.
+  useEffect(() => {
+    if (activeCategory) setOpen(previous => previous.has(activeCategory) ? previous : new Set([...previous, activeCategory]))
+  }, [activeCategory, route])
+
+  function toggle(category: string) {
+    setOpen(previous => {
+      const next = new Set(previous)
+      if (!next.delete(category)) next.add(category)
+      return next
+    })
+  }
 
   function closeMenu() {
     setExpanded(false)
@@ -28,11 +44,15 @@ export function Sidebar({ role, route, busy, onSignOut }: SidebarProps) {
     }
   }
 
+  function current(path: string) {
+    return route === path ? 'page' : path === patientSearchPath && readPatientProfilePath(route) ? 'location' : undefined
+  }
+
   return <aside className="sidebar" onKeyDown={handleMenuKeys}>
     <div className="sidebar-heading">
       <a className="brand" href={'#' + workspace} onClick={closeMenu}>
         <span className="mark"><Icon name="medical" /></span>
-        <span className="brand-name">HMS Community<strong>Hospital management</strong></span>
+        <span className="brand-name">HMS Community<strong>Hospital Management</strong></span>
       </a>
       <button ref={menuButton} type="button" className="menu-toggle button button--secondary" aria-expanded={expanded}
         aria-controls="sidebar-menu" onClick={() => setExpanded(previous => !previous)}>
@@ -44,14 +64,23 @@ export function Sidebar({ role, route, busy, onSignOut }: SidebarProps) {
         <a href={'#' + workspace} aria-current={route === workspace ? 'page' : undefined} onClick={closeMenu}>
           <Icon name={role ? 'home' : 'signIn'} /> {role ? 'Home' : 'Sign in'}
         </a>
-        {groups.map(group => <div key={group.label} className="sidebar-nav-group" role="group" aria-label={group.label}>
-          <span className="menu-caption" aria-hidden="true">{group.label}</span>
-          {group.routes.map(({ path, label, icon }) =>
-          <a key={path} href={'#' + path} aria-current={route === path ? 'page'
-            : path === patientSearchPath && readPatientProfilePath(route) ? 'location' : undefined} onClick={closeMenu}>
-            <Icon name={icon} /> {label}
-          </a>)}
-        </div>)}
+        {listPrimaryRoutes(role).map(({ path, label, icon }) =>
+          <a key={path} href={'#' + path} aria-current={current(path)} onClick={closeMenu}><Icon name={icon} /> {label}</a>)}
+        {listWorkflowGroups(role).map(({ id, label, icon, routes }) => {
+          const isOpen = open.has(id)
+          return <div key={id} className="sidebar-nav-group" data-open={isOpen}>
+            <button type="button" className="sidebar-category" aria-expanded={isOpen} aria-controls={groupId + id}
+              data-active={activeCategory === id || undefined} onClick={() => toggle(id)}>
+              <Icon name={icon} /> <span>{label}</span> <span className="sidebar-chevron"><Icon name="chevronDown" /></span>
+            </button>
+            <div id={groupId + id} className="sidebar-subpages" role="group" aria-label={label} inert={!isOpen}>
+              <div>
+                {routes.map(({ path, label: page, icon: pageIcon }) =>
+                  <a key={path} href={'#' + path} aria-current={current(path)} onClick={closeMenu}><Icon name={pageIcon} /> {page}</a>)}
+              </div>
+            </div>
+          </div>
+        })}
       </nav>
       {role && <div className="sidebar-session">
         <div className="sidebar-role">

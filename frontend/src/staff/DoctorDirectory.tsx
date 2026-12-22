@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { doctorsPath } from '../auth/routing'
 import { useReportRefresh, type RefreshReport } from '../components/refreshFeedback'
-import { MetricChart } from '../components/MetricChart'
+import { PageHeading } from '../components/PageHeading'
 import { useResource } from '../components/useResource'
 import { Alert, Button, Card, Icon, TextField } from '../components/ui'
 import { DepartmentError, directoryDepartmentNames } from './departments'
@@ -17,7 +18,7 @@ function DepartmentSelector({ departments, selected, onSelect }: {
     {[null, ...departments].map(department => <Button key={department === null ? 'all' : 'department:' + department}
       variant="secondary" className="department-button" aria-pressed={selected === department}
       onClick={() => onSelect(department)}>
-      <Icon name={department === null ? 'all' : 'department'} />
+      <Icon name={department === null ? 'grid' : 'hospital'} />
       <span>{department ?? 'All Departments'}</span>
     </Button>)}
   </div>
@@ -51,6 +52,7 @@ function DoctorResults({ clinicians, department, query }: {
   </>
 }
 
+// Analiz ucu olmayan önizleme ve demo kurulumlarının dizini; canlı sunucuda FindDoctorPage gösterilir.
 // Departman ve doktor istekleri birbirini engellemez. Başarılı doktor verisiyle sınırlı filtreleme yapılabilir.
 export function DoctorDirectory({ directory, refreshVersion, reportRefresh }: {
   directory: DirectoryServices; refreshVersion: number; reportRefresh?: RefreshReport
@@ -83,15 +85,9 @@ export function DoctorDirectory({ directory, refreshVersion, reportRefresh }: {
   const departmentError = departmentState.status === 'error' ? departmentState.error : null
   const canRetryDoctors = !(doctorError instanceof StaffError && ['access', 'unavailable'].includes(doctorError.code))
   const canRetryDepartments = !(departmentError instanceof DepartmentError && ['access', 'unavailable'].includes(departmentError.code))
-  const overview = modes.staff === 'http' && selected === null && !query.trim() && results.lastSuccess
-  const doctorCounts = new Map(names.map(name => [name, 0]))
-  if (overview) for (const clinician of overview.data) doctorCounts.set(clinician.department, (doctorCounts.get(clinician.department) ?? 0) + 1)
 
   return <section className="intro directory" aria-labelledby="page-title">
-    <div className="page-heading">
-      <h1 id="page-title" tabIndex={-1}>Find a doctor</h1>
-      <p className="muted">Browse doctors by department or search by name.</p>
-    </div>
+    <PageHeading path={doctorsPath} />
     {modes.staff === 'mock' && <Alert tone="warning">Demo directory. All doctor names are synthetic.</Alert>}
     {modes.preview && <Alert tone="warning">
       Development HTTP preview. Endpoint availability depends on the local backend.
@@ -119,12 +115,7 @@ export function DoctorDirectory({ directory, refreshVersion, reportRefresh }: {
       {results.state.status === 'error' && <DirectoryFailure
         message={doctorError instanceof StaffError ? doctorError.message : 'Unable to load doctors.'}
         retry={canRetryDoctors ? results.retry : undefined} />}
-      {overview ? <Card className="sprint-stack">
-        <h2>Directory overview</h2>
-        <p><strong>{overview.data.length}</strong> doctors in the directory{canonical ? <> · <strong>{canonical.length}</strong> active departments</> : null}</p>
-        <MetricChart title={canonical ? 'Doctors by department' : 'Departments represented in the directory'}
-          metrics={[...doctorCounts].map(([label, value]) => ({ label, value }))} distribution />
-      </Card> : results.lastSuccess && <DoctorResults clinicians={results.lastSuccess.data} department={selected} query={query} />}
+      {results.lastSuccess && <DoctorResults clinicians={results.lastSuccess.data} department={selected} query={query} />}
     </section>
   </section>
 }

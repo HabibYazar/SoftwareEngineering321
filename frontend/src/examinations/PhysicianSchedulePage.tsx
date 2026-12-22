@@ -5,6 +5,7 @@ import { ClinicalNoteEditor } from '../clinicalRecords/ClinicalNoteEditor'
 import { ClinicalPanels } from '../clinicalRecords/ClinicalPanels'
 import type { ClinicalRecordsService } from '../clinicalRecords/model'
 import { useClinicalDrafts } from '../clinicalRecords/usePanelDraft'
+import { physicianSchedulePath } from '../auth/routing'
 import { DateField } from '../components/DateField'
 import { adjacentCalendarDate, formatDateOnly, isDateOnly } from '../components/dateOnly'
 import { useFeedback } from '../components/FeedbackProvider'
@@ -29,7 +30,7 @@ const ignoreDraft = () => {}
 
 export function PhysicianSchedulePage(props: ScheduleProps) {
   const demo = props.services.mode === 'demo'
-  return <WorkflowPage title="Physician schedule" description={props.selectClinician
+  return <WorkflowPage path={physicianSchedulePath} description={props.selectClinician
     ? 'Select a doctor and date to review appointments and clinical records.'
     : 'Review your own appointments and open patient clinical records.'} demo={demo}>
     {props.services.appointments

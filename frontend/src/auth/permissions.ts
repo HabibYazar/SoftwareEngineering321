@@ -1,4 +1,4 @@
-import { physicianRoles, type Role } from './types.ts'
+import { physicianRoles, roles, type Role } from './types.ts'
 
 const patientManagementRoles: readonly Role[] = ['Administrator', 'Receptionist']
 // V12, hekime yalnızca PATIENT_VIEW iznini verir.
@@ -26,6 +26,9 @@ const allowedRoles = {
   requestLabTests: physicianRoles,
   viewLabResults: physicianRoles,
   viewWardDemo: [...physicianRoles, 'Nurse', 'Receptionist'],
+  viewBedCapacity: [...physicianRoles, 'Nurse', 'Receptionist'],
+  viewDashboard: roles,
+  viewFloorMap: [...physicianRoles, 'Nurse', 'Receptionist', 'CleaningStaff'],
   viewAdmissions: [...physicianRoles, 'Nurse', 'Receptionist'],
   manageAdmissions: [...physicianRoles, 'Nurse'],
   manageWardStatus: ['Nurse'],

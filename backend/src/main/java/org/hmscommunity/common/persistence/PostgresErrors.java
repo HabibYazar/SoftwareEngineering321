@@ -58,6 +58,9 @@ public final class PostgresErrors {
     /** V20: vardiya yalnızca hekim kategorisindeki personele yazılır (katalogda 400). */
     public static final String SHIFT_STAFF_NOT_PHYSICIAN = "HB012";
 
+    /** V22: yatak yalnızca kendi servisinin odasına yerleştirilebilir. */
+    public static final String MAP_PLACEMENT_CONFLICT = "HB013";
+
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<List<Map<String, Object>>> FIELD_ERRORS = new TypeReference<>() {
     };
@@ -148,6 +151,8 @@ public final class PostgresErrors {
                 "A physician's shifts must not overlap.");
             case SHIFT_STAFF_NOT_PHYSICIAN -> new ApiException(HttpStatus.BAD_REQUEST, "SHIFT_STAFF_NOT_PHYSICIAN",
                 "Not a physician", "Shifts and on-call duty can only be assigned to Physician or Doctor staff.");
+            case MAP_PLACEMENT_CONFLICT -> new ApiException(HttpStatus.CONFLICT, "MAP_PLACEMENT_CONFLICT", "Placement conflict",
+                "A bed can only be placed in a room of its own ward.");
             case ADMINISTRATOR_PERMISSIONS_LOCKED -> new ApiException(HttpStatus.CONFLICT,
                 "ADMINISTRATOR_PERMISSIONS_LOCKED", "Administrator permissions locked",
                 "Administrators always hold every permission.");

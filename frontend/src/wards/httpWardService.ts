@@ -7,19 +7,21 @@ const statusKeys = Object.keys(bedStatusLabels) as BedStatus[]
 const validStatus = (value: unknown): value is BedStatus =>
   typeof value === 'string' && Object.hasOwn(bedStatusLabels, value)
 const text = (value: unknown): value is string => typeof value === 'string' && Boolean(value.trim())
+const optionalText = (value: unknown) => value === undefined || text(value)
 const version = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
-type BedDto = { id: string; label: string; occupied: boolean; status: BedStatus; statusReason?: string | null; version: number }
-type WardDto = { id: string; name: string; active: boolean; beds: BedDto[]; statusCounts: Record<BedStatus, number>; total: number }
+type BedDto = { id: string; label: string; occupied: boolean; status: BedStatus; statusReason?: string | null; version: number; room?: string }
+type WardDto = { id: string; name: string; active: boolean; departmentId?: string; department?: string; beds: BedDto[]; statusCounts: Record<BedStatus, number>; total: number }
 
 const validBed = (value: unknown): value is BedDto =>
   object(value) && isPatientId(value.id) && text(value.label) && validStatus(value.status)
   && value.occupied === (value.status === 'OCCUPIED') && version(value.version)
   && (value.status === 'OUT_OF_SERVICE' ? text(value.statusReason) : value.statusReason == null || text(value.statusReason))
-  && typeof value.statusChangedAt === 'string' && Number.isFinite(Date.parse(value.statusChangedAt))
+  && optionalText(value.room) && typeof value.statusChangedAt === 'string' && Number.isFinite(Date.parse(value.statusChangedAt))
 
 function validWard(value: unknown): value is WardDto {
   if (!object(value) || !isPatientId(value.id) || !text(value.name) || typeof value.active !== 'boolean'
+    || !optionalText(value.department) || (value.departmentId !== undefined && !isPatientId(value.departmentId))
     || !Array.isArray(value.beds) || !value.beds.every(validBed) || value.total !== value.beds.length) return false
   const counts = value.statusCounts
   const beds: BedDto[] = value.beds
@@ -38,8 +40,8 @@ async function loadWards(request: typeof fetch, signal: AbortSignal, includeClos
       seenBeds.add(bed.id)
     }
   }
-  return wards.map(({ id, name, active, statusCounts, beds }) => ({
-    id, name, active, statusCounts,
+  return wards.map(({ id, name, active, departmentId, department, statusCounts, beds }) => ({
+    id, name, active, statusCounts, ...(departmentId ? { departmentId, department } : {}),
     beds: beds.map(({ statusReason, ...bed }) => ({ ...bed, ...(statusReason ? { reason: statusReason } : {}) })),
   }))
 }
@@ -63,16 +65,14 @@ export function createHttpWardInventory({ read, manage, status, cleaning, includ
   }
   return {
     async list(signal) {
-      return (await loadWards(read, signal, includeClosed)).map(({ id, name, active, beds }) => ({
-        id, name, active: active === true, beds,
-      }))
+      return (await loadWards(read, signal, includeClosed)).map(({ statusCounts: _, active, ...ward }) => ({ ...ward, active: active === true }))
     },
     async cleaning(signal) {
       return listOf(await httpJson(cleaning, '/beds/cleaning', { signal }),
-        (row): row is { bedId: string; label: string; wardName: string } =>
+        (row): row is { bedId: string; label: string; wardName: string; waitingSince: string } =>
           object(row) && isPatientId(row.bedId) && isPatientId(row.wardId) && text(row.label) && text(row.wardName)
           && typeof row.waitingSince === 'string' && Number.isFinite(Date.parse(row.waitingSince)))
-        .map(({ bedId, label, wardName }) => ({ id: bedId, label, wardName }))
+        .map(({ bedId, label, wardName, waitingSince }) => ({ id: bedId, label, wardName, waitingSince }))
     },
     saveWard({ id, name, active }, signal) {
       if (id && typeof active !== 'boolean') throw new WorkflowError('Refresh the ward inventory before editing this ward.')

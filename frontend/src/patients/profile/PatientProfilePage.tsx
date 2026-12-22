@@ -77,12 +77,12 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
 
   return <section className="intro registration patient-profile" aria-labelledby="page-title">
     <div className="page-heading">
-      <h1 id="page-title" tabIndex={-1}>{props.mode === 'edit' ? 'Edit patient profile' : 'View patient profile'}</h1>
+      <h1 id="page-title" tabIndex={-1}>{props.mode === 'edit' ? 'Edit Patient Profile' : 'Patient Profile'}</h1>
     </div>
     {patientProfileMockEnabled && <Alert tone="warning">{props.mode === 'edit' ? 'Demo profile editing is active.' : 'Demo profile viewing is active.'} Records are synthetic and temporary.</Alert>}
     {props.mode === 'edit' && !props.service.canUpdate && <Alert tone="warning">{new PatientProfileError('unavailable').message}</Alert>}
     {record.status === 'success' && !error && <Card className="patient-identity">
-      <span className="feature-icon"><Icon name="patient" /></span>
+      <span className="feature-icon"><Icon name="staff" /></span>
       <div><h2>{record.data.firstName} {record.data.lastName}</h2>
         <p>T.C. Kimlik No <bdi>{record.data.nationalId}</bdi></p>
       </div>

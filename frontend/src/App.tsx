@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AdmissionsPage } from './admissions/AdmissionsPage'
 import { AuditLogsPage } from './admin/audit/AuditLogsPage'
-import { HttpAuditLogsPage, HttpStaffManagementPage } from './admin/HttpAdminPages'
+import { HttpAuditLogsPage } from './admin/audit/HttpAuditLogsPage'
+import { HttpStaffManagementPage } from './admin/staff/HttpStaffManagementPage'
 import type { AdminServices } from './admin/service'
 import { StaffManagementPage } from './admin/staff/StaffManagementPage'
 import { WorkingHoursPage } from './admin/hours/WorkingHoursPage'
@@ -11,8 +12,8 @@ import { useAuth } from './auth/AuthProvider'
 import { LoginPage } from './auth/LoginPage'
 import { hasPermission } from './auth/permissions'
 import { ProtectedRoute } from './auth/ProtectedRoute'
-import { admissionsPath, appointmentsPath, auditLogsPath, doctorsPath, homePath, laboratoryPath, patientSearchPath, physicianSchedulePath,
-  readPatientProfilePath, registrationPath, roleLabels, staffManagementPath, wardOccupancyPath, workflowRoutes, workingHoursPath,
+import { admissionsPath, appointmentsPath, auditLogsPath, bedCapacityPath, doctorsPath, homePath, laboratoryPath, patientSearchPath, physicianSchedulePath,
+  readPatientProfilePath, registrationPath, staffManagementPath, wardOccupancyPath, workflowRoutes, workingHoursPath,
   bedCleaningPath, physicianShiftsPath, wardManagementPath } from './auth/routing'
 import { AppLayout } from './components/AppLayout'
 import { useFeedback, type Announce } from './components/FeedbackProvider'
@@ -21,6 +22,7 @@ import type { RefreshReport } from './components/refreshFeedback'
 import { PhysicianSchedulePage } from './examinations/PhysicianSchedulePage'
 import { LaboratoryPage } from './laboratory/LaboratoryPages'
 import { useAppNavigation } from './navigation/useAppNavigation'
+import { BedCapacityPage } from './capacity/BedCapacityPage'
 import { WorkspacePage } from './pages/WorkspacePage'
 import { PatientRegistrationPage } from './patients/PatientRegistrationPage'
 import { PatientProfilePage } from './patients/profile/PatientProfilePage'
@@ -30,6 +32,7 @@ import type { PatientSearchService } from './patients/search/model'
 import { appendRecentPatient, updateRecentPatient, type PatientSummary } from './patients/recentPatients'
 import type { Patient, PatientRegistrationService } from './patients/types'
 import { DoctorDirectory } from './staff/DoctorDirectory'
+import { FindDoctorPage } from './staff/FindDoctorPage'
 import type { DirectoryServices } from './staff/service'
 import type { SprintServices } from './sprintWorkflows/model'
 import { WardOccupancyPage } from './wards/WardOccupancyPage'
@@ -40,6 +43,7 @@ const leaveMessages = {
   profile: 'Leave patient editing? Unsaved changes will be lost. If a save is in progress, its outcome may be unknown.',
   examination: 'Leave the clinical record? Unsaved changes will be lost. If a save is in progress, its outcome may be unknown.',
   hours: 'Leave doctor working hours? Unsaved changes to the weekly schedule will be lost.',
+  map: 'Leave the map editor? Changes to the floor plan that were not saved will be lost.',
 }
 
 // Geçmiş ve yenileme ortak yerleşimde paylaşılır. Korunan ekranların izni rota tanımından gelir.
@@ -60,6 +64,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   const setProfileDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'profile' : null }, [])
   const setExaminationDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'examination' : null }, [])
   const setHoursDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'hours' : null }, [])
+  const setMapDirty = useCallback((dirty: boolean) => { dirtyForm.current = dirty ? 'map' : null }, [])
   const setNoteSaving = useCallback((saving: boolean) => { noteSaving.current = saving }, [])
   const setProfileClinicalDraft = useCallback((dirty: boolean, saving: boolean) => {
     setExaminationDirty(dirty)
@@ -149,9 +154,9 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   }
 
   useEffect(() => {
-    const title = profileMode ? (profileMode === 'edit' ? 'Edit patient profile' : 'View patient profile')
+    const title = profileMode ? (profileMode === 'edit' ? 'Edit Patient Profile' : 'Patient Profile')
       : workflowRoutes.find(workflow => workflow.path === route)?.label
-        ?? (role ? roleLabels[role] + ' home' : 'Staff sign in')
+        ?? (role ? 'Hospital Overview' : 'Staff Sign In')
     document.title = title + ' | HMS Community'
   }, [profileMode, role, route])
 
@@ -182,12 +187,13 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
       {apiAudit ? <HttpAuditLogsPage service={apiAudit} refreshVersion={refreshVersion} reportRefresh={reportRefresh} /> : <AuditLogsPage service={audit} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />}
     </ProtectedRoute>}
     {route === staffManagementPath && <ProtectedRoute path={staffManagementPath}>
-      {apiStaff ? <HttpStaffManagementPage service={apiStaff} username={username} refreshVersion={refreshVersion} reportRefresh={reportRefresh}
+      {apiStaff ? <HttpStaffManagementPage service={apiStaff} analytics={sprint?.analytics} username={username} refreshVersion={refreshVersion} reportRefresh={reportRefresh}
         onRenameSelf={renameSignedInUser} /> : <StaffManagementPage service={staffManagement} username={username}
         refreshVersion={refreshVersion} reportRefresh={reportRefresh} onRenameSelf={renameSignedInUser} />}
     </ProtectedRoute>}
     {route === doctorsPath && <ProtectedRoute path={doctorsPath}>
-      <DoctorDirectory directory={directory} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
+      {sprint?.analytics && directory.modes.staff !== 'mock' ? <FindDoctorPage analytics={sprint.analytics} registerHeader={registerHeader} />
+        : <DoctorDirectory directory={directory} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />}
     </ProtectedRoute>}
     {route === registrationPath && <ProtectedRoute path={registrationPath}>
       <PatientRegistrationPage service={registrationService} onDirtyChange={setRegistrationDirty} onRegistered={recordRegistration} />
@@ -217,30 +223,34 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     </ProtectedRoute>}
     {sprint && route === workingHoursPath && <ProtectedRoute path={route}>
       <WorkingHoursPage service={sprint.hours} demo={sprint.mode === 'demo'} refreshVersion={refreshVersion}
-        reportRefresh={reportRefresh} onDirtyChange={setHoursDirty} />
+        reportRefresh={reportRefresh} onDirtyChange={setHoursDirty}
+        analytics={sprint.analytics} shifts={sprint.shifts} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === laboratoryPath && <ProtectedRoute path={route}>
       <LaboratoryPage service={sprint.laboratory} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
+    {sprint && route === bedCapacityPath && <ProtectedRoute path={route}>
+      <BedCapacityPage analytics={sprint.analytics} canManage={hasPermission(role, 'manageWardInventory')} registerHeader={registerHeader} />
+    </ProtectedRoute>}
     {sprint && route === wardOccupancyPath && <ProtectedRoute path={route}>
-      <WardOccupancyPage service={sprint.wards} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
+      <WardOccupancyPage service={sprint.wards} analytics={sprint.analytics} facility={sprint.facility} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === admissionsPath && <ProtectedRoute path={route}>
-      <AdmissionsPage service={sprint.admissions} demo={sprint.mode === 'demo'}
+      <AdmissionsPage service={sprint.admissions} facility={sprint.facility} demo={sprint.mode === 'demo'}
         canManage={hasPermission(role, 'manageAdmissions')}
         registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === wardManagementPath && <ProtectedRoute path={route}>
-      <WardInventoryPage service={sprint.wardInventory} demo={sprint.mode === 'demo'} canManage={hasPermission(role, 'manageWardInventory')}
+      <WardInventoryPage service={sprint.wardInventory} facility={sprint.facility} onMapDirty={setMapDirty} demo={sprint.mode === 'demo'} canManage={hasPermission(role, 'manageWardInventory')}
         registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === bedCleaningPath && <ProtectedRoute path={route}>
-      <BedCleaningPage service={sprint.wardInventory} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
+      <BedCleaningPage service={sprint.wardInventory} facility={sprint.facility} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === physicianShiftsPath && <ProtectedRoute path={route}>
       <PhysicianShiftsPage service={sprint.shifts} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
-    {role && route === homePath(role) && <WorkspacePage role={role} sprint={sprint} directory={directory} registerHeader={registerHeader} />}
+    {role && route === homePath(role) && <WorkspacePage role={role} analytics={sprint?.analytics} registerHeader={registerHeader} />}
   </AppLayout>
 }
 

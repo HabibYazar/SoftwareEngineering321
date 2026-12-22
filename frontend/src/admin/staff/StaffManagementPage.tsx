@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
-import { roleLabels } from '../../auth/routing'
+import { roleLabels, staffManagementPath } from '../../auth/routing'
+import { PageHeading } from '../../components/PageHeading'
 import { roles, type Role } from '../../auth/types'
 import { useResource } from '../../components/useResource'
 import { useFeedback } from '../../components/FeedbackProvider'
@@ -43,10 +44,7 @@ export function StaffManagementPage({ service, username, refreshVersion, reportR
   }
 
   return <section className="intro admin-page" aria-labelledby="page-title">
-    <div className="page-heading">
-      <h1 id="page-title" tabIndex={-1}>Staff management</h1>
-      <p className="muted">Manage synthetic accounts, roles and doctor assignments.</p>
-    </div>
+    <PageHeading path={staffManagementPath} />
     {!service ? <Alert>Staff management is unavailable. This release has no approved staff management API.</Alert> : <>
       <Alert tone="warning">DEMO MODE — All staff, permission and assignment changes are simulated.</Alert>
       {!username && <Alert>Sign in as a demo Administrator to manage staff.</Alert>}

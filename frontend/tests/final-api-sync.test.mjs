@@ -194,7 +194,7 @@ test('ward inventory preserves row versions, requires a real case-specific clean
   await assert.rejects(admin.removeBed(id(13), signal), { code: 'BED_HAS_HISTORY',
     message: 'This bed has admission history and cannot be removed.' })
   const cleaner = create('CleaningStaff', false)
-  assert.deepEqual(await cleaner.cleaning(signal), [{ id: id(14), label: 'A14', wardName: ward.name }])
+  assert.deepEqual(await cleaner.cleaning(signal), [{ id: id(14), label: 'A14', wardName: ward.name, waitingSince: clock }])
   await cleaner.finishCleaning(id(14), signal)
   const authorizedCalls = calls.length
   await assert.rejects(cleaner.setStatus(id(14), 'OUT_OF_SERVICE', 'Synthetic', signal), { code: '403' })

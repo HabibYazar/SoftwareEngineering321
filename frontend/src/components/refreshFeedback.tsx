@@ -1,13 +1,10 @@
 import { useLayoutEffect, useRef } from 'react'
 import { workflowMessage } from '../sprintWorkflows/http'
 import { useFeedback, type Announce } from './FeedbackProvider'
+import { formatTimestamp } from './time'
 import { refreshOutcome, type RefreshRequest, type RegisterHeaderRefresh } from './refresh'
 import { Button } from './ui'
 import { useResource } from './useResource'
-
-const hospitalTime = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit', second: '2-digit',
-})
 
 export type RefreshReport = (version: number, outcome: 'loading' | 'success' | 'error' | 'cancelled', demo?: boolean) => void
 
@@ -73,6 +70,6 @@ export function RefreshControl({ label, pending, refreshing, lastSuccess, onRefr
     <Button variant="secondary" disabled={blocked} loading={refreshing}
       onClick={onRefresh}>{refreshing ? 'Refreshing…' : label}</Button>
     {lastSuccess && <small className="muted">Last updated <time dateTime={new Date(lastSuccess.timestamp).toISOString()}>
-      {hospitalTime.format(lastSuccess.timestamp)}</time> (hospital time)</small>}
+      {formatTimestamp(lastSuccess.timestamp)}</time></small>}
   </div>
 }

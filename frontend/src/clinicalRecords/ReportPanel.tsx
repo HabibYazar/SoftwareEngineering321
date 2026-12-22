@@ -1,3 +1,4 @@
+import { downloadBlob } from '../components/download'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { hospitalDate } from '../appointments/model'
 import { DateField } from '../components/DateField'
@@ -51,14 +52,7 @@ export function ReportPanel({ service, patientId, demo, demoPdf, onDraft }: {
     const fileName = report.attachment!.fileName
     void download.run(signal => service.download(patientId, report.id, signal), blob => {
       // PDF uygulamanın origin'inde gösterilmez. Geçici bağlantı yalnızca indirme için kullanılır.
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = fileName
-      document.body.append(anchor)
-      anchor.click()
-      anchor.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      downloadBlob(blob, fileName)
       return (demo ? 'Demo: ' : '') + 'PDF download started.'
     })
   }

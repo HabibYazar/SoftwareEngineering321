@@ -1,0 +1,45 @@
+/* 24 saatlik gün şeridi: saat çizgileri arka plandadır, vardiya çubuğu metniyle birlikte okunur. */
+.week-schedule { display: grid; gap: var(--space-1); }
+.week-schedule ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.week-schedule button, .week-scale {
+  display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; gap: var(--space-2); inline-size: 100%;
+}
+.week-schedule button { padding: 0.125rem var(--space-1); color: var(--text); background: none; border: 1px solid transparent; border-radius: 0.375rem; font: inherit; font-size: var(--text-xs); text-align: start; cursor: pointer; }
+.week-schedule button:hover { background: var(--surface-hover); }
+.week-schedule button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.week-schedule button[data-today] .week-day strong { color: var(--accent); }
+.week-day { white-space: nowrap; }
+.week-scale { box-sizing: border-box; padding-inline: var(--space-1); }
+.week-scale > div { position: relative; block-size: 1rem; }
+.week-scale > div > span { position: absolute; translate: -50% 0; font-size: 0.6875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.week-scale > div > span:first-child { translate: 0 0; }
+.week-scale > div > span:last-child { translate: -100% 0; }
+.week-track {
+  position: relative; display: block; block-size: 1.75rem; border-radius: 0.25rem; overflow: hidden;
+  background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px 25%), var(--inset);
+}
+.week-shift, .week-bookable { position: absolute; box-sizing: border-box; }
+.week-shift { inset-block: 0.1875rem 0.5rem; display: flex; align-items: center; padding-inline: 0.375rem; border-radius: 0.25rem; background: color-mix(in srgb, var(--swatch) 24%, var(--surface)); border-inline-start: 3px solid var(--swatch); overflow: hidden; }
+.week-shift > span { font-size: 0.6875rem; font-weight: 600; white-space: nowrap; }
+.week-bookable { inset-block-end: 0.125rem; block-size: 0.1875rem; border-radius: 0.125rem; background: var(--muted); }
+.week-bookable-swatch { background: var(--muted); block-size: 0.1875rem; }
+.duty-roster { overflow-x: auto; }
+.duty-roster table { border-collapse: collapse; inline-size: 100%; min-inline-size: 60rem; table-layout: fixed; font-size: var(--text-xs); }
+.duty-roster th { font-weight: 600; text-align: start; padding: var(--space-1) var(--space-2); }
+.duty-roster thead th { background: var(--inset); color: var(--muted); border-block-end: 1px solid var(--border); }
+.duty-roster thead th[data-today] { color: var(--accent); }
+.duty-roster tbody th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-block-end: 1px solid var(--border); }
+.duty-roster td { padding: 0; border-block-end: 1px solid var(--border); }
+.duty-roster .roster-doctor { inline-size: 14rem; }
+.roster-track { position: relative; block-size: 2.25rem; background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px calc(100% / var(--days))); }
+.roster-shift {
+  position: absolute; inset-block: 0.3125rem; box-sizing: border-box; padding: 0 0.25rem; overflow: hidden; color: var(--text); font: inherit; font-size: 0.6875rem; font-weight: 600; text-align: start; white-space: nowrap;
+  background: color-mix(in srgb, var(--swatch) 24%, var(--surface)); border: 0; border-inline-start: 3px solid var(--swatch); border-radius: 0.25rem; cursor: pointer;
+}
+.roster-shift:hover { background: color-mix(in srgb, var(--swatch) 40%, var(--surface)); }
+.shift-form { display: grid; gap: var(--space-3); }
+.shift-tools { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-3); }
+.shift-tools > .button:last-child { margin-inline-start: auto; }
+.shift-tools .filter-row > .field { flex: 0 1 11rem; }
+.shift-filters { padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--border); }
+.shift-table { min-inline-size: 62rem; }

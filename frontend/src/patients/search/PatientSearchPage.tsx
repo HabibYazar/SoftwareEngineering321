@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
+import { patientSearchPath } from '../../auth/routing'
+import { PageHeading } from '../../components/PageHeading'
 import type { RefreshReport } from '../../components/refreshFeedback'
 import { Alert, Button, Card, Icon, TextField } from '../../components/ui'
 import type { PatientSummary } from '../recentPatients'
@@ -106,10 +108,7 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
       : ''
 
   return <section className="intro patient-search" aria-labelledby={headingId}>
-    <div className="page-heading">
-      <h1 id={headingId} tabIndex={-1}>Search patients</h1>
-      <p className="muted">Enter an 11-digit T.C. Kimlik No or part of a patient’s name.</p>
-    </div>
+    <PageHeading path={patientSearchPath} id={headingId} />
     {patientSearchMockEnabled && <Alert tone="warning">Demo patient search is active. Results are synthetic.</Alert>}
     <Card className="patient-search-controls">
       <form ref={form} className="patient-search-form" autoComplete="off" noValidate onSubmit={submit}>

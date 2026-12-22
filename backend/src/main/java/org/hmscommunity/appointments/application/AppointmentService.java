@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.hmscommunity.appointments.domain.Appointment;
 import org.hmscommunity.appointments.domain.AppointmentStatus;
+import org.hmscommunity.appointments.domain.DaySlot;
 import org.hmscommunity.appointments.domain.SlotCalendar;
 import org.hmscommunity.appointments.domain.TimeSlot;
 import org.hmscommunity.common.web.FieldViolation;
@@ -62,6 +63,19 @@ public class AppointmentService {
         return SlotCalendar.slots(appointments.availablePeriods(clinicianId, dayStart, dayEnd)).stream()
             .filter(slot -> slot.startsAt().isAfter(now) && !occupied.contains(slot.startsAt()))
             .toList();
+    }
+
+    /**
+     * Randevu ekranı için günün tüm slotları: müsait, dolu veya kullanılamaz. Dolu slotun hastası dönmez. Seçimin
+     * geçerliliği yine {@link #book} içinde ve veritabanının benzersizlik kısıtıyla denetlenir.
+     */
+    public List<DaySlot> daySlots(UUID clinicianId, LocalDate date) {
+        requireBookable(clinicianId);
+        ZoneId zone = appointments.hospitalZone();
+        Instant dayStart = date.atStartOfDay(zone).toInstant();
+        Instant dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant();
+        return DaySlot.of(appointments.availablePeriods(clinicianId, dayStart, dayEnd),
+            appointments.occupiedStarts(clinicianId, dayStart, dayEnd), clock.instant());
     }
 
     /**

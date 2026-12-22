@@ -1,25 +1,32 @@
-import { useCallback, useState } from 'react'
-import { PatientPicker } from '../appointments/AppointmentsPage'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { PatientChoice } from '../appointments/model'
-import { wardOccupancyPath } from '../auth/routing'
+import '../appointments/appointments.css'
+import { admissionsPath, wardOccupancyPath } from '../auth/routing'
+import { Pagination, SortHeader, useTable, type Sort } from '../components/DataTable'
 import { useFeedback } from '../components/FeedbackProvider'
 import type { RegisterHeaderRefresh } from '../components/refresh'
 import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
+import { formatDateTime } from '../components/time'
 import { useResource } from '../components/useResource'
-import { Alert, Button, Card, TextField } from '../components/ui'
+import { Alert, Button, Card, Icon, TextField } from '../components/ui'
+import { FacilityMapView } from '../facility/FacilityMapView'
+import type { FacilityService } from '../facility/model'
+import { PatientPicker } from '../patients/PatientPicker'
 import { WorkflowError } from '../sprintWorkflows/http'
 import { Resource, SelectField, useAction, WorkflowPage } from '../sprintWorkflows/ui'
 import type { Admission, AdmissionsService } from './model'
 
-const hospitalTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' })
+type Column = 'patientName' | 'wardName' | 'bedLabel' | 'admittedAt' | 'dischargedAt'
+const readColumn = (row: Admission, column: Column) => column.endsWith('At') ? Date.parse(row[column] ?? '') || null : row[column] ?? null
+const newest: Sort<Column> = { column: 'admittedAt', descending: true }
 
-export function AdmissionsPage({ service, demo, canManage, registerHeader }: {
-  service: AdmissionsService | null; demo: boolean; canManage: boolean; registerHeader?: RegisterHeaderRefresh
+export function AdmissionsPage({ service, facility, demo, canManage, registerHeader }: {
+  service: AdmissionsService | null; facility?: FacilityService; demo: boolean; canManage: boolean; registerHeader?: RegisterHeaderRefresh
 }) {
-  return <WorkflowPage title="Admissions" description="Review inpatient admissions and bed assignments." demo={demo}>
-    {service ? <AdmissionsWorkflow service={service} canManage={canManage} demo={demo} registerHeader={registerHeader} />
+  return <WorkflowPage path={admissionsPath} demo={demo}>
+    {service ? <AdmissionsWorkflow service={service} facility={facility} canManage={canManage} demo={demo} registerHeader={registerHeader} />
       : <>
-        {canManage && <Card className="sprint-stack"><h2>Admit a patient</h2>
+        {canManage && <Card className="sprint-stack"><h2>Admit a Patient</h2>
           <div className="admin-filters">
             <TextField label="Patient search" type="search" disabled />
             <SelectField label="Ward" value="" disabled><option value="">Unavailable</option></SelectField>
@@ -28,16 +35,16 @@ export function AdmissionsPage({ service, demo, canManage, registerHeader }: {
           </div>
         </Card>}
         <Card className="sprint-stack"><h2 id="admissions-unavailable">Current admissions</h2>
-          <Alert>Inpatient admissions and discharge are unavailable in this release. The admissions list requires a server API.</Alert>
-          <AdmissionTable rows={[]} heading="admissions-unavailable" unavailable canDischarge={canManage} />
+          <Alert>Inpatient admissions and discharge are unavailable for this sign-in.</Alert>
+          {canManage && <div><Button disabled>Discharge patient</Button></div>}
           <p><a href={'#' + wardOccupancyPath}>View ward occupancy</a> for the current bed census.</p>
         </Card>
       </>}
   </WorkflowPage>
 }
 
-function AdmissionsWorkflow({ service, canManage, demo, registerHeader }: {
-  service: AdmissionsService; canManage: boolean; demo: boolean; registerHeader?: RegisterHeaderRefresh
+function AdmissionsWorkflow({ service, facility, canManage, demo, registerHeader }: {
+  service: AdmissionsService; facility?: FacilityService; canManage: boolean; demo: boolean; registerHeader?: RegisterHeaderRefresh
 }) {
   const [patient, setPatient] = useState<PatientChoice | null>(null)
   const [wardId, setWardId] = useState('')
@@ -51,6 +58,11 @@ function AdmissionsWorkflow({ service, canManage, demo, registerHeader }: {
   const beds = useResource(canManage ? loadBeds : null, revision)
   const prefix = demo ? 'Demo: ' : ''
   const refresh = () => setRevision(previous => previous + 1)
+  const choices = beds.lastSuccess?.data ?? []
+  const wards = [...new Map(choices.flatMap(bed => bed.wardId && bed.wardName ? [[bed.wardId, bed.wardName] as const] : [])).entries()]
+  const selectable = wards.length ? choices.filter(bed => !wardId || bed.wardId === wardId) : choices
+  const selectedBed = selectable.find(bed => bed.id === bedId)
+  const checking = beds.state.status === 'loading'
 
   function reconcile(error: unknown) {
     if (error instanceof WorkflowError && ['BED_NOT_AVAILABLE', 'ADMISSION_STATE_CONFLICT'].includes(error.code)) {
@@ -59,83 +71,106 @@ function AdmissionsWorkflow({ service, canManage, demo, registerHeader }: {
     }
   }
 
-  function discharge(row: Admission) {
+  function admit() {
+    if (!patient || !selectedBed) return
+    void action.run(signal => service.admit(patient.id, selectedBed.id, signal), saved => {
+      setBedId(''); setPatient(null); refresh()
+      return prefix + 'Patient admitted to ' + saved.wardName + ' · ' + saved.bedLabel + '.'
+    }, reconcile)
+  }
+
+  function discharge(row: Pick<Admission, 'id' | 'patientName' | 'bedLabel'>) {
     if (action.pending()) return
     confirm({ title: 'Discharge patient?', description: 'Discharge ' + row.patientName + ' from bed ' + row.bedLabel + '.'
       + ' The bed will wait for cleaning.',
       action: 'Discharge patient', danger: true }, () => void action.run(signal => service.discharge(row.id, signal), saved => {
       refresh()
-      return prefix + 'Patient discharged' + (saved.dischargedAt ? ' at ' + hospitalTime.format(new Date(saved.dischargedAt)) : '')
+      return prefix + 'Patient discharged' + (saved.dischargedAt ? ' on ' + formatDateTime(saved.dischargedAt) : '')
         + '. The bed is waiting for cleaning.'
     }, reconcile))
   }
 
   return <>
-    {canManage && <Card className="sprint-stack"><h2>Admit a patient</h2>
-      <PatientPicker service={service} selected={patient} onSelect={setPatient} disabled={action.busy} />
-      <Resource resource={beds} loading="Checking available beds…">{choices => {
-        if (!choices.length) return <p role="status">No beds are available in active wards.</p>
-        const wards = [...new Map(choices.flatMap(bed => bed.wardId && bed.wardName ? [[bed.wardId, bed.wardName] as const] : [])).entries()]
-        const selectedBeds = wards.length ? choices.filter(bed => bed.wardId === wardId) : choices
-        const currentBed = selectedBeds.some(bed => bed.id === bedId) ? bedId : ''
-        return <form className="admin-filters" onSubmit={event => {
-        event.preventDefault()
-        if (!patient || !currentBed) return
-        void action.run(signal => service.admit(patient.id, currentBed, signal), saved => {
-          setBedId(''); setPatient(null); refresh()
-          return prefix + 'Patient admitted to ' + saved.wardName + ' · ' + saved.bedLabel + '.'
-        }, reconcile)
-      }}>
-        {wards.length > 0 && <SelectField label="Ward" value={wardId} disabled={action.busy} onChange={event => {
-          setWardId(event.target.value); setBedId('')
-        }}><option value="">Select a ward</option>
-          {wards.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </SelectField>}
-        <SelectField label="Available bed" value={currentBed} disabled={action.busy || !selectedBeds.length} onChange={event => setBedId(event.target.value)}>
-          <option value="">Select a bed</option>
-          {selectedBeds.map(bed => <option key={bed.id} value={bed.id}>{bed.name}</option>)}
-        </SelectField>
-        <div className="admin-actions">
-          <Button type="submit" disabled={!patient || !currentBed || action.busy} loading={action.busy}>Admit patient</Button>
+    {canManage && <Card className="sprint-stack"><h2>Admit a Patient</h2>
+      <section className="booking-step" aria-labelledby="admit-patient"><h3 id="admit-patient">1. Patient</h3>
+        <PatientPicker service={service} selected={patient} onSelect={setPatient} disabled={action.busy} /></section>
+      <form className="booking-step" aria-labelledby="admit-bed" onSubmit={event => { event.preventDefault(); admit() }}>
+        <h3 id="admit-bed">2. Bed</h3>
+        {beds.state.status === 'error' ? <Resource resource={beds}>{() => null}</Resource>
+          : beds.state.status === 'success' && !choices.length ? <p role="status">No beds are available in active wards.</p>
+          : <div className="booking-fields">
+            {wards.length > 0 && <SelectField label="Ward" value={wardId} disabled={action.busy} onChange={event => { setWardId(event.target.value); setBedId('') }}>
+              <option value="">All wards</option>{wards.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</SelectField>}
+            <SelectField label="Available bed" value={selectedBed?.id ?? ''} disabled={action.busy || checking || !selectable.length} onChange={event => setBedId(event.target.value)}>
+              <option value="">{checking ? 'Checking available beds…' : 'Select a bed'}</option>
+              {selectable.map(bed => <option key={bed.id} value={bed.id}>{bed.name}</option>)}</SelectField>
+          </div>}
+        {facility && <p className="field-hint">You can also select an available bed on the map.</p>}
+        <div className="booking-actions">
+          {patient && selectedBed && <p className="muted">{patient.name} · {selectedBed.name}</p>}
+          <Button type="submit" disabled={!patient || !selectedBed || action.busy} loading={action.busy}>Admit patient</Button>
         </div>
-      </form>}}</Resource>
+      </form>
     </Card>}
-    <Card className="sprint-stack">
-      <div className="admin-heading-row"><h2 id="admissions-list">Current admissions</h2>
-        <RefreshControl label="Refresh admissions" pending={admissions.state.status === 'loading' || beds.state.status === 'loading'}
-          refreshing={admissions.refreshing} lastSuccess={admissions.lastSuccess} disabled={action.busy} registerHeader={registerHeader}
-          onRefresh={() => { if (admissions.refresh() && canManage) beds.retry() }} />
-      </div>
-      <Resource resource={admissions.display} loading="Loading admissions…">{rows => <>
-        <AdmissionTable rows={rows.filter(row => !row.dischargedAt)} heading="admissions-list" busy={action.busy || admissions.state.status === 'loading'}
-          onDischarge={canManage ? discharge : undefined} />
-        {rows.some(row => row.dischargedAt) && <>
-          <h2 id="discharged-patients">Discharged patients</h2>
-          <AdmissionTable rows={rows.filter(row => row.dischargedAt)} heading="discharged-patients" />
-        </>}
-      </>}</Resource>
-    </Card>
+    {facility && <Card className="sprint-stack"><h2>{canManage ? 'Select a Bed on the Map' : 'Bed Map'}</h2>
+      <FacilityMapView service={facility} revision={revision} behavior={{
+        ...(canManage ? { highlight: ['AVAILABLE'], pick: { bedId, canPick: element => element.bed?.status === 'AVAILABLE' && choices.some(bed => bed.id === element.bedId),
+          onPick: element => { setWardId(element.wardId ?? ''); setBedId(element.bedId ?? '') } } } : {}),
+        bedActions: element => canManage && element.bedId && element.bedId === bedId ? <p className="picked-bed" role="status"><Icon name="check" /> Selected for this admission.</p> : null,
+        admissionActions: bed => canManage ? <Button variant="secondary" disabled={action.busy}
+          onClick={() => discharge({ id: bed.admission!.id, patientName: bed.admission!.patientName, bedLabel: bed.label })}>Discharge patient</Button> : null,
+      }} /></Card>}
+    <Resource resource={admissions.display} loading="Loading admissions…">{rows => <AdmissionTable rows={rows}
+      busy={action.busy || admissions.state.status === 'loading'} onDischarge={canManage ? discharge : undefined}
+      toolbar={<RefreshControl label="Refresh admissions" pending={admissions.state.status === 'loading' || checking}
+        refreshing={admissions.refreshing} lastSuccess={admissions.lastSuccess} disabled={action.busy} registerHeader={registerHeader}
+        onRefresh={() => { if (admissions.refresh() && canManage) beds.retry() }} />} />}</Resource>
   </>
 }
 
-function AdmissionTable({ rows, heading, onDischarge, busy, unavailable, canDischarge }: {
-  rows: Admission[]; heading: string; onDischarge?: (row: Admission) => void; busy?: boolean
-  unavailable?: boolean; canDischarge?: boolean
+function AdmissionTable({ rows, onDischarge, busy, toolbar }: {
+  rows: Admission[]; onDischarge?: (row: Admission) => void; busy: boolean; toolbar: ReactNode
 }) {
-  if (!rows.length && !unavailable) return <p role="status">No patients are currently admitted.</p>
-  const action = Boolean(onDischarge || canDischarge)
-  return <div className="table-scroll" role="region" aria-labelledby={heading} tabIndex={0}>
-    <table className="data-table admission-table"><thead><tr>
-      <th scope="col">Patient</th><th scope="col">Ward and bed</th><th scope="col">Admitted</th><th scope="col">Discharged</th>
-      {action && <th scope="col">Action</th>}
-    </tr></thead><tbody>{unavailable && <tr><td colSpan={4}>Admission records unavailable</td>
-      {canDischarge && <td><Button disabled>Discharge patient</Button></td>}</tr>}
-    {rows.map(row => <tr key={row.id}>
-      <th scope="row">{row.patientName}</th><td>{row.wardName} · {row.bedLabel}</td>
-      <td><time dateTime={row.admittedAt}>{hospitalTime.format(new Date(row.admittedAt))}</time></td>
-      <td>{row.dischargedAt ? <time dateTime={row.dischargedAt}>{hospitalTime.format(new Date(row.dischargedAt))}</time> : '—'}</td>
-      {onDischarge && <td><Button variant="secondary" disabled={busy} onClick={() => onDischarge(row)}
-        aria-label={'Discharge ' + row.patientName}>Discharge</Button></td>}
-    </tr>)}</tbody></table>
-  </div>
+  const [showDischarged, setDischarged] = useState(false)
+  const [text, setText] = useState('')
+  const current = rows.filter(row => !row.dischargedAt).length
+  const discharged = showDischarged && current < rows.length
+  const shown = useMemo(() => {
+    const query = text.trim().toLocaleLowerCase('tr-TR')
+    return rows.filter(row => Boolean(row.dischargedAt) === discharged
+      && (!query || [row.patientName, row.wardName, row.bedLabel].some(value => value.toLocaleLowerCase('tr-TR').includes(query))))
+  }, [rows, discharged, text])
+  const table = useTable(shown, newest, readColumn)
+  const title = discharged ? 'Discharged Patients' : 'Current Admissions'
+  return <section className="table-card" aria-labelledby="admissions-list">
+    <div className="table-toolbar"><h2 id="admissions-list">{title}</h2>
+      {/* Sunucu yalnızca açık yatışları döndürür; taburcu listesi yalnızca kayıt varsa sunulur. */}
+      {current < rows.length && <div className="segmented" role="group" aria-label="Admission status">
+        <button type="button" aria-pressed={!discharged} onClick={() => setDischarged(false)}>Current ({current})</button>
+        <button type="button" aria-pressed={discharged} onClick={() => setDischarged(true)}>Discharged ({rows.length - current})</button>
+      </div>}
+      <label className="search-field"><span className="sr-only">Search admissions</span><Icon name="search" />
+        <input className="text-field" type="search" placeholder="Patient, ward or bed" value={text} onChange={event => setText(event.target.value)} /></label>
+      {toolbar}
+    </div>
+    <div className="table-scroll" role="region" aria-labelledby="admissions-list" tabIndex={0}>
+      <table className="data-table admission-table"><thead><tr>
+        <SortHeader column="patientName" sort={table.sort} onSort={table.setSort}>Patient</SortHeader>
+        <SortHeader column="wardName" sort={table.sort} onSort={table.setSort}>Ward</SortHeader>
+        <SortHeader column="bedLabel" sort={table.sort} onSort={table.setSort}>Bed</SortHeader>
+        <SortHeader column="admittedAt" sort={table.sort} onSort={table.setSort}>Admitted</SortHeader>
+        {discharged && <SortHeader column="dischargedAt" sort={table.sort} onSort={table.setSort}>Discharged</SortHeader>}
+        {onDischarge && !discharged && <th scope="col">Action</th>}
+      </tr></thead><tbody>{table.rows.map(row => <tr key={row.id}>
+        <th scope="row">{row.patientName}</th><td>{row.wardName}</td><td>{row.bedLabel}</td>
+        <td><time dateTime={row.admittedAt}>{formatDateTime(row.admittedAt)}</time></td>
+        {discharged && <td>{row.dischargedAt && <time dateTime={row.dischargedAt}>{formatDateTime(row.dischargedAt)}</time>}</td>}
+        {onDischarge && !discharged && <td><Button variant="secondary" className="button--compact" disabled={busy} onClick={() => onDischarge(row)}
+          aria-label={'Discharge ' + row.patientName}>Discharge</Button></td>}
+      </tr>)}</tbody></table>
+      {!shown.length && <p className="table-empty" role="status">{text.trim() ? 'No admissions match this search.'
+        : discharged ? 'No patients have been discharged.' : 'No patients are currently admitted.'}</p>}
+    </div>
+    {shown.length > 10 && <Pagination {...table.pagination} />}
+  </section>
 }

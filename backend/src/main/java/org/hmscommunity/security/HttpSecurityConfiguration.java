@@ -51,8 +51,15 @@ public class HttpSecurityConfiguration {
                 // US-09: doktor dizini ve departman listesi anonim değildir (SRS FR-09.10).
                 .requestMatchers(HttpMethod.GET, "/api/v1/staff", "/api/v1/departments")
                     .hasAuthority(Permission.DOCTOR_DIRECTORY_VIEW.authority())
+                // Hekim etkinliği (doktor dizini ve çalışma saatleri analizleri): yalnızca toplam sayılar.
+                .requestMatchers(HttpMethod.GET, "/api/v1/staff/activity")
+                    .hasAuthority(Permission.DOCTOR_DIRECTORY_VIEW.authority())
+                // Gösterge paneli: bölümleri personelin izinlerine göre DashboardService belirler.
+                .requestMatchers(HttpMethod.GET, "/api/v1/dashboard").authenticated()
                 // US-11: randevu ve boş slotlar.
                 .requestMatchers(HttpMethod.GET, "/api/v1/appointments/available-slots")
+                    .hasAnyAuthority(Permission.APPOINTMENT_CREATE.authority(), Permission.APPOINTMENT_RESCHEDULE.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/appointments/slots")
                     .hasAnyAuthority(Permission.APPOINTMENT_CREATE.authority(), Permission.APPOINTMENT_RESCHEDULE.authority())
                 .requestMatchers(HttpMethod.POST, "/api/v1/appointments")
                     .hasAuthority(Permission.APPOINTMENT_CREATE.authority())
@@ -90,7 +97,8 @@ public class HttpSecurityConfiguration {
                 .requestMatchers(HttpMethod.PUT, "/api/v1/encounters/*/clinical-note")
                     .hasAuthority(Permission.CLINICAL_NOTE_EDIT.authority())
                 // US-04: denetim kayıtları yalnızca okunur; değiştiren/silen bir yol yoktur (#145).
-                .requestMatchers(HttpMethod.GET, "/api/v1/audit-events", "/api/v1/audit-actions")
+                .requestMatchers(HttpMethod.GET, "/api/v1/audit-events", "/api/v1/audit-events/*", "/api/v1/audit-actions",
+                        "/api/v1/audit-entity-types")
                     .hasAuthority(Permission.AUDIT_LOG_VIEW.authority())
                 // US-05: hekim–departman ataması departman yönetimidir; diğer hesap işlemleri hesap yönetimidir.
                 .requestMatchers(HttpMethod.PUT, "/api/v1/staff-accounts/*/department")
@@ -136,6 +144,22 @@ public class HttpSecurityConfiguration {
                     .hasAuthority(Permission.WARD_MANAGE.authority())
                 .requestMatchers(HttpMethod.GET, "/api/v1/beds/cleaning")
                     .hasAuthority(Permission.BED_CLEANING_COMPLETE.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/beds/*")
+                    .hasAnyAuthority(Permission.WARD_OCCUPANCY_VIEW.authority(), Permission.WARD_MANAGE.authority())
+                // Yatak kapasitesi ve hastane haritası; düzenleme servis yönetimi iznidir.
+                .requestMatchers(HttpMethod.GET, "/api/v1/bed-capacity")
+                    .hasAuthority(Permission.WARD_OCCUPANCY_VIEW.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/wards/*/department")
+                    .hasAuthority(Permission.WARD_MANAGE.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/facility/floors", "/api/v1/facility/floors/*/map", "/api/v1/facility/buildings")
+                    .hasAnyAuthority(Permission.WARD_OCCUPANCY_VIEW.authority(), Permission.WARD_MANAGE.authority(),
+                        Permission.BED_CLEANING_COMPLETE.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/facility/floors", "/api/v1/facility/floors/*/duplicate",
+                    "/api/v1/facility/buildings").hasAuthority(Permission.WARD_MANAGE.authority())
+                .requestMatchers(HttpMethod.PUT, "/api/v1/facility/floors/*", "/api/v1/facility/floors/*/map",
+                    "/api/v1/facility/buildings/*").hasAuthority(Permission.WARD_MANAGE.authority())
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/facility/floors/*", "/api/v1/facility/buildings/*")
+                    .hasAuthority(Permission.WARD_MANAGE.authority())
                 // US-23 (#299): yatış ve taburcu; hasta araması yatış formu içindir.
                 .requestMatchers(HttpMethod.GET, "/api/v1/admissions")
                     .hasAuthority(Permission.ADMISSION_VIEW.authority())

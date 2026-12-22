@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { hasPermission } from '../auth/permissions'
 import { useAuth } from '../auth/AuthProvider'
+import { registrationPath } from '../auth/routing'
+import { PageHeading } from '../components/PageHeading'
 import { Alert, Button, Card, TextField } from '../components/ui'
 import { PatientDetailFields, PatientRelativeFields } from './PatientDetailFields'
 import { phoneCountryField, type PhoneCountry, type PhoneField } from './phoneNumbers'
@@ -116,10 +118,7 @@ export function PatientRegistrationPage({ service, onDirtyChange, onRegistered }
 
   const fields = { prefix: 'registration', draft, errors, onChange: update, onBlur: fieldsFeedback.touch, onPhoneChange: updatePhone, disabled: saving }
   return <section className="intro registration" aria-labelledby="page-title">
-    <div className="page-heading">
-      <h1 id="page-title" tabIndex={-1}>Register a patient</h1>
-      <p className="muted">Enter the patient’s details using synthetic data only.</p>
-    </div>
+    <PageHeading path={registrationPath} />
     {registrationMockEnabled && <Alert tone="warning">Demo registration is active. Records are synthetic and temporary.</Alert>}
     {registered ? <RegistrationSuccess patient={registered} canEdit={hasPermission(role, 'editPatients')}
       noticeRef={notice} onRegisterAnother={() => { focusAfterRender.current = 'first'; setEntry(current => ({ ...current, registered: null })) }} /> : <Card className="form-surface">

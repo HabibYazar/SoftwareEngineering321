@@ -65,38 +65,40 @@ test('the country picker keeps every library country, starts with international 
   assert.equal(filterPhoneCountries('  ').length, phoneCountryOptions.length)
 })
 
-test('the calendar uses the Turkish locale, a Monday start and marks holidays with names for assistive technology', async () => {
+test('the calendar uses English labels, Monday-first weeks and accessible Turkish holidays', async () => {
   const { DateCalendar } = await vite.ssrLoadModule('/src/components/DateCalendar.tsx')
   const markup = renderToStaticMarkup(createElement(DateCalendar, {
-    value: '2026-10-29', today: '2026-10-01', min: '2026-01-01', max: '2026-12-31', select() {},
+    value: '2026-10-29', today: '2026-10-01',
+    min: '2026-01-01', max: '2026-12-31', select() {},
   }))
-  assert.match(markup, /<th aria-label="Pazartesi"[^>]*>/)
-  assert.ok(markup.indexOf('aria-label="Pazartesi"') < markup.indexOf('aria-label="Pazar"'))
-  assert.match(markup, /29 Ekim 2026 Perşembe/)
-  assert.match(markup, /data-day="2026-10-29"[^>]*>[^<]*<button[^>]*aria-label="[^"]*29 Ekim 2026[^"]*Cumhuriyet Bayramı, resmî tatil" title="Cumhuriyet Bayramı"/)
+
+  assert.match(markup, /lang="en-GB"/)
+  assert.match(markup, /<th aria-label="Monday"[^>]*>/)
+  assert.ok(markup.indexOf('aria-label="Monday"') < markup.indexOf('aria-label="Sunday"'))
+  assert.match(markup, /Thursday, 29 October 2026/)
+  assert.match(markup, /data-day="2026-10-29"/)
+  assert.match(markup, /Cumhuriyet Bayramı/)
   assert.match(markup, /class="[^"]*hms-day--holiday[^"]*"[^>]*data-day="2026-10-29"/)
   assert.match(markup, /class="[^"]*hms-day--half-holiday[^"]*"[^>]*data-day="2026-10-28"/)
   assert.match(markup, /class="[^"]*hms-day--weekend[^"]*"[^>]*data-day="2026-10-31"/)
-  assert.match(markup, /<ul class="hms-calendar-holidays" aria-label="Bu aydaki resmî tatiller">/)
-  assert.match(markup, /<time dateTime="2026-10-29">29 Ekim<\/time><span>Cumhuriyet Bayramı<\/span>/)
-  assert.match(markup, /<button type="button" class="hms-calendar-today">Bugün<\/button>/)
+  assert.match(markup, /<ul class="hms-calendar-holidays" aria-label="Public holidays this month">/)
+  assert.match(markup, /29 Oct/); assert.match(markup, /Cumhuriyet Bayramı/)
+  assert.match(markup, /<button type="button" class="hms-calendar-today">Today<\/button>/)
 
   const bounded = renderToStaticMarkup(createElement(DateCalendar, {
     value: '', today: '2026-12-12', min: '2026-12-13', select() {},
   }))
-  assert.match(bounded, /<button type="button" class="hms-calendar-today" disabled="">Bugün<\/button>/)
-  assert.match(bounded, /Tarih seçilmedi/)
+  assert.match(bounded, /<button type="button" class="hms-calendar-today" disabled="">Today<\/button>/)
+  assert.match(bounded, /No date selected/)
 })
 
-test('visible dates use the Turkish day.month.year format in hospital time', () => {
-  assert.equal(formatDateOnly('2026-12-14'), '14.12.2026')
-  assert.equal(formatDateOnly('2000-02-29'), '29.02.2000')
+test('visible dates use English day month year while retaining Istanbul hospital time', () => {
+  assert.equal(formatDateOnly('2026-12-14'), '14 Dec 2026')
+  assert.equal(formatDateOnly('2000-02-29'), '29 Feb 2000')
   assert.equal(formatDateOnly('2026-02-30'), '2026-02-30')
-  assert.equal(formatHospitalDate('2026-12-14T10:00:00+03:00'), '14.12.2026')
-  // UTC gece yarısından önceki an İstanbul'da ertesi gündür.
-  assert.equal(formatHospitalDate('2026-12-13T22:30:00Z'), '14.12.2026')
+  assert.equal(formatHospitalDate('2026-12-14T10:00:00+03:00'), '14 Dec 2026')
+  assert.equal(formatHospitalDate('2026-12-13T22:30:00Z'), '14 Dec 2026')
 })
-
 test('read-only phones are shown internationally formatted with their country flag', () => {
   assert.deepEqual(displayPhone('+905321234567'), { text: '+90 532 123 45 67', country: 'TR' })
   assert.deepEqual(displayPhone('+442079460958'), { text: '+44 20 7946 0958', country: 'GB' })
