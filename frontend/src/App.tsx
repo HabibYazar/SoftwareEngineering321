@@ -10,11 +10,11 @@ import { PhysicianShiftsPage } from './admin/shifts/PhysicianShiftsPage'
 import { AppointmentsPage } from './appointments/AppointmentsPage'
 import { useAuth } from './auth/AuthProvider'
 import { LoginPage } from './auth/LoginPage'
-import { hasPermission } from './auth/permissions'
 import { ProtectedRoute } from './auth/ProtectedRoute'
-import { admissionsPath, appointmentsPath, auditLogsPath, bedCapacityPath, doctorsPath, homePath, laboratoryPath, patientSearchPath, physicianSchedulePath,
+import { admissionsPath, appointmentsPath, auditLogsPath, bedCapacityPath, canAccessRoute, doctorsPath, homePath, laboratoryPath, patientSearchPath, physicianSchedulePath,
   readPatientProfilePath, registrationPath, staffManagementPath, wardOccupancyPath, workflowRoutes, workingHoursPath,
   bedCleaningPath, physicianShiftsPath, wardManagementPath } from './auth/routing'
+import { isPhysicianRole } from './auth/types'
 import { AppLayout } from './components/AppLayout'
 import { useFeedback, type Announce } from './components/FeedbackProvider'
 import { headerRefreshForScope, type RefreshControlState, type RegisterHeaderRefresh } from './components/refresh'
@@ -54,7 +54,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   patientProfileService: PatientProfileService
   createSprintServices: () => SprintServices
 }) {
-  const { role, username, sessionMarker, isSessionCurrent, busy, logout, renameSignedInUser } = useAuth()
+  const { role, granted, can, checkPermissions, username, sessionMarker, isSessionCurrent, busy, logout, renameSignedInUser } = useAuth()
   const feedback = useFeedback()
   const sprint = useMemo(() => sessionMarker ? createSprintServices() : null, [createSprintServices, sessionMarker])
   // Kayıt ve düzenleme aynı ayrılma denetimini kullanır. Yalnızca açık form uyarı gösterebilir.
@@ -92,9 +92,20 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
       danger: true,
     }, () => { if (!savingBlocksLeave()) accept() })
   }
-  const { path: route, navigate, back, forward, canGoBack, canGoForward } = useAppNavigation(role, confirmBrowserLeave, requestLeave, feedback.cancelConfirmation)
-  const { cancelConfirmation, clearNotice } = feedback
+  const { path: route, navigate, back, forward, canGoBack, canGoForward } = useAppNavigation(role, confirmBrowserLeave, requestLeave, feedback.cancelConfirmation, granted)
+  const { cancelConfirmation, clearNotice, notify } = feedback
   useLayoutEffect(() => { cancelConfirmation?.(); clearNotice?.() }, [route, cancelConfirmation, clearNotice])
+  // Açık sayfanın izni kaldırılınca ana sayfaya dönülür; nedeni söylenmezse hata gibi görünür.
+  const shownRoute = useRef(route)
+  const announce = useRef(notify)
+  useEffect(() => { announce.current = notify })
+  useEffect(() => {
+    const previous = shownRoute.current
+    shownRoute.current = route
+    if (role && previous !== route && previous !== '/login' && !canAccessRoute(previous, role, granted)) {
+      announce.current('warning', 'Your role permissions changed. The page you had open is no longer available.')
+    }
+  }, [route, role, granted])
   const [refreshVersion, setRefreshVersion] = useState(0)
   const refreshCounter = useRef(0)
   const refreshScope = useMemo(() => ({}), [route, sessionMarker])
@@ -179,7 +190,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     requestLeave(() => void logout())
   }
 
-  return <AppLayout role={role} route={route} busy={busy} onSignOut={signOut}
+  return <AppLayout role={role} granted={granted} route={route} busy={busy} onSignOut={signOut}
     onNavigate={navigate} navigation={navigation}>
     {route === '/login' && <LoginPage />}
     {/* Bu ekranların demo durumu, merkezi rota yetkisini değiştirmez. */}
@@ -187,7 +198,8 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
       {apiAudit ? <HttpAuditLogsPage service={apiAudit} refreshVersion={refreshVersion} reportRefresh={reportRefresh} /> : <AuditLogsPage service={audit} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />}
     </ProtectedRoute>}
     {route === staffManagementPath && <ProtectedRoute path={staffManagementPath}>
-      {apiStaff ? <HttpStaffManagementPage service={apiStaff} analytics={sprint?.analytics} username={username} refreshVersion={refreshVersion} reportRefresh={reportRefresh}
+      {apiStaff ? <HttpStaffManagementPage service={apiStaff} analytics={sprint?.analytics} username={username} can={can} canRename={role === 'Administrator'}
+        onPermissionsChange={() => void checkPermissions()} refreshVersion={refreshVersion} reportRefresh={reportRefresh}
         onRenameSelf={renameSignedInUser} /> : <StaffManagementPage service={staffManagement} username={username}
         refreshVersion={refreshVersion} reportRefresh={reportRefresh} onRenameSelf={renameSignedInUser} />}
     </ProtectedRoute>}
@@ -214,12 +226,14 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     </ProtectedRoute>}
     {sprint && route === appointmentsPath && <ProtectedRoute path={route}>
       <AppointmentsPage service={sprint.appointments} examinations={sprint.examinations} demo={sprint.mode === 'demo'}
-        canCheckIn={hasPermission(role, 'checkInPatients')} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
+        access={{ view: can('viewAppointments'), book: can('bookAppointments'), cancel: can('cancelAppointments'),
+          reschedule: can('rescheduleAppointments'), checkIn: can('checkInPatients'), findPatients: can('searchPatients') }}
+        refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
     </ProtectedRoute>}
     {sprint && route === physicianSchedulePath && <ProtectedRoute path={route}>
       <PhysicianSchedulePage services={sprint} onDirtyChange={setExaminationDirty}
         onNoteSavingChange={setNoteSaving} requestLeave={requestLeave} registerHeader={registerHeader}
-        selectClinician={role === 'Administrator'} />
+        selectClinician={!isPhysicianRole(role)} />
     </ProtectedRoute>}
     {sprint && route === workingHoursPath && <ProtectedRoute path={route}>
       <WorkingHoursPage service={sprint.hours} demo={sprint.mode === 'demo'} refreshVersion={refreshVersion}
@@ -230,19 +244,20 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
       <LaboratoryPage service={sprint.laboratory} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === bedCapacityPath && <ProtectedRoute path={route}>
-      <BedCapacityPage analytics={sprint.analytics} canManage={hasPermission(role, 'manageWardInventory')} registerHeader={registerHeader} />
+      <BedCapacityPage analytics={sprint.analytics} canManage={can('manageWardInventory')} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === wardOccupancyPath && <ProtectedRoute path={route}>
       <WardOccupancyPage service={sprint.wards} analytics={sprint.analytics} facility={sprint.facility} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === admissionsPath && <ProtectedRoute path={route}>
-      <AdmissionsPage service={sprint.admissions} facility={sprint.facility} demo={sprint.mode === 'demo'}
-        canManage={hasPermission(role, 'manageAdmissions')}
+      <AdmissionsPage service={sprint.admissions} facility={can('viewFloorMap') ? sprint.facility : undefined} demo={sprint.mode === 'demo'}
+        canManage={can('manageAdmissions')} canViewBeds={can('viewWardDemo')}
         registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === wardManagementPath && <ProtectedRoute path={route}>
-      <WardInventoryPage service={sprint.wardInventory} facility={sprint.facility} onMapDirty={setMapDirty} demo={sprint.mode === 'demo'} canManage={hasPermission(role, 'manageWardInventory')}
-        registerHeader={registerHeader} />
+      <WardInventoryPage key={String(can('manageWardInventory'))} service={sprint.wardInventory} facility={sprint.facility} onMapDirty={setMapDirty}
+        demo={sprint.mode === 'demo'} canManage={can('manageWardInventory')} canChangeStatus={can('manageWardStatus')}
+        canListDepartments={can('viewDoctors')} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === bedCleaningPath && <ProtectedRoute path={route}>
       <BedCleaningPage service={sprint.wardInventory} facility={sprint.facility} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
@@ -250,7 +265,8 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     {sprint && route === physicianShiftsPath && <ProtectedRoute path={route}>
       <PhysicianShiftsPage service={sprint.shifts} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
-    {role && route === homePath(role) && <WorkspacePage role={role} analytics={sprint?.analytics} registerHeader={registerHeader} />}
+    {/* Panelin bölümlerini sunucu izinlere göre seçer; izinler değişince panel yeniden yüklenir. */}
+    {role && route === homePath(role) && <WorkspacePage key={granted?.join()} role={role} granted={granted} analytics={sprint?.analytics} registerHeader={registerHeader} />}
   </AppLayout>
 }
 

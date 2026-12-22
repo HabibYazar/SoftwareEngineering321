@@ -7,7 +7,6 @@ import { createHttpAppointmentService } from '../appointments/httpAppointmentSer
 import { createAuthorizedRequest } from '../auth/authorizedRequest'
 import { hasSessionExpired, type AuthSession } from '../auth/session'
 import { hasPermission, type Permission } from '../auth/permissions'
-import { isPhysicianRole } from '../auth/types'
 import { mockEnabled } from '../auth/service'
 import { createHttpClinicalRecordsService } from '../clinicalRecords/httpClinicalRecordsService'
 import { createHttpEncounterService } from '../examinations/httpEncounterService'
@@ -50,18 +49,21 @@ export async function createSprintServiceFactory(session: AuthSession): Promise<
       return (input, init) => session.getSnapshot().session === active
         ? request(input, init) : Promise.resolve(new Response(null, { status: 401 }))
     }
+    // Servisler giriş boyunca aynı kalır; matris değişince hangi iznin kullanılacağı her istekte yeniden seçilir.
+    const may = (permission: Permission) => hasPermission(active.role, permission, session.getSnapshot().permissions)
+    const firstAllowed = (permission: Permission, preferred: typeof fetch, otherwise: typeof fetch): typeof fetch =>
+      (input, init) => (may(permission) ? preferred : otherwise)(input, init)
     const directoryRequest = authorized('viewDoctors')
-    const ownSchedule = authorized('viewOwnSchedule')
     const clinicalRead = authorized('viewClinicalHistory')
     const wardRead = authorized('viewWardDemo')
     const wardManage = authorized('manageWardInventory')
-    const mayManageWards = hasPermission(active.role, 'manageWardInventory')
     const wards = createHttpWardService(wardRead)
     const hours = createHttpWorkingHoursService(directoryRequest, authorized('manageWorkingHours'))
     return {
       ...unavailable,
       mode: 'http',
-      appointments: createHttpAppointmentService(isPhysicianRole(active.role) ? ownSchedule : authorized('manageAppointments'), {
+      appointments: createHttpAppointmentService(firstAllowed('manageAppointments',
+        authorized('manageAppointments'), authorized('viewOwnSchedule')), {
         patientSearch: createHttpPatientSearchService(authorized('searchPatients')), accessToken: active.accessToken,
         staff: createHttpStaffService(directoryRequest), departments: createHttpDepartmentService(directoryRequest),
       }),
@@ -72,10 +74,11 @@ export async function createSprintServiceFactory(session: AuthSession): Promise<
       labOrders: createLabOrderHttpClient(authorized('requestLabTests'), authorized('enterLabResults'), authorized('viewLabResults')),
       wards,
       admissions: createHttpAdmissionsService(authorized('viewAdmissions'), authorized('manageAdmissions'), wards),
-      wardInventory: createHttpWardInventory({ read: mayManageWards ? wardManage : wardRead, manage: wardManage,
-        status: authorized('manageWardStatus'), cleaning: authorized('completeBedCleaning'), includeClosed: mayManageWards }),
+      wardInventory: createHttpWardInventory({ read: firstAllowed('manageWardInventory', wardManage, wardRead), manage: wardManage,
+        status: authorized('manageWardStatus'), cleaning: authorized('completeBedCleaning'),
+        includeClosed: () => may('manageWardInventory') }),
       analytics: createHttpAnalyticsService({ dashboard: authorized('viewDashboard'), staffActivity: directoryRequest, bedCapacity: authorized('viewBedCapacity') }),
-      facility: createHttpFacilityService({ read: authorized('viewFloorMap'), bed: wardRead, manage: wardManage,
+      facility: createHttpFacilityService({ read: authorized('viewFloorMap'), bed: authorized('readWards'), manage: wardManage,
         departments: signal => createHttpDepartmentService(directoryRequest).list(signal) }),
       shifts: createHttpShiftService(authorized('managePhysicianShifts'), hours.doctors),
     }

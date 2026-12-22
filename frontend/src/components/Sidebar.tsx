@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import type { GrantedCodes } from '../auth/permissions'
 import { categoryOfPath, homePath, listPrimaryRoutes, listWorkflowGroups, patientSearchPath, readPatientProfilePath,
   roleLabels } from '../auth/routing'
 import type { Role } from '../auth/types'
@@ -6,12 +7,13 @@ import { Button, Icon } from './ui'
 
 interface SidebarProps {
   role: Role | null
+  granted?: GrantedCodes
   route: string
   busy: boolean
   onSignOut: () => void
 }
 
-export function Sidebar({ role, route, busy, onSignOut }: SidebarProps) {
+export function Sidebar({ role, granted, route, busy, onSignOut }: SidebarProps) {
   const [expanded, setExpanded] = useState(false)
   const activeCategory = categoryOfPath(route)?.id
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(activeCategory ? [activeCategory] : []))
@@ -64,9 +66,9 @@ export function Sidebar({ role, route, busy, onSignOut }: SidebarProps) {
         <a href={'#' + workspace} aria-current={route === workspace ? 'page' : undefined} onClick={closeMenu}>
           <Icon name={role ? 'home' : 'signIn'} /> {role ? 'Home' : 'Sign in'}
         </a>
-        {listPrimaryRoutes(role).map(({ path, label, icon }) =>
+        {listPrimaryRoutes(role, granted).map(({ path, label, icon }) =>
           <a key={path} href={'#' + path} aria-current={current(path)} onClick={closeMenu}><Icon name={icon} /> {label}</a>)}
-        {listWorkflowGroups(role).map(({ id, label, icon, routes }) => {
+        {listWorkflowGroups(role, granted).map(({ id, label, icon, routes }) => {
           const isOpen = open.has(id)
           return <div key={id} className="sidebar-nav-group" data-open={isOpen}>
             <button type="button" className="sidebar-category" aria-expanded={isOpen} aria-controls={groupId + id}

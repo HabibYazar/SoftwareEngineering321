@@ -11,19 +11,19 @@ const categories = { chronicConditions: 'Chronic conditions', previousIllnesses:
 const keys = Object.keys(categories) as (keyof typeof categories)[]
 const labels: Record<Allergy['type'], string> = { DRUG: 'Drug', FOOD: 'Food', OTHER: 'Other' }
 
-export function MedicalHistoryPanel({ service, patientId, demo, onDraft }: {
-  service: ClinicalRecordsService; patientId: string; demo: boolean; onDraft?: PanelDraft
+export function MedicalHistoryPanel({ service, patientId, canEdit, demo, onDraft }: {
+  service: ClinicalRecordsService; patientId: string; canEdit: boolean; demo: boolean; onDraft?: PanelDraft
 }) {
   const load = useCallback((signal: AbortSignal) => service.history(patientId, signal), [service, patientId])
   const history = useResource(load)
   return <Card><h2>Medical history and allergies</h2>
     <Resource resource={history} loading="Loading medical history…">{initial =>
-      <HistoryEditor key={initial.patientId} initial={initial} service={service} demo={demo} reload={history.retry} onDraft={onDraft} />}</Resource>
+      <HistoryEditor key={initial.patientId} initial={initial} service={service} canEdit={canEdit} demo={demo} reload={history.retry} onDraft={onDraft} />}</Resource>
   </Card>
 }
 
-function HistoryEditor({ initial, service, demo, reload, onDraft }: {
-  initial: History; service: ClinicalRecordsService; demo: boolean; reload: () => void; onDraft?: PanelDraft
+function HistoryEditor({ initial, service, canEdit, demo, reload, onDraft }: {
+  initial: History; service: ClinicalRecordsService; canEdit: boolean; demo: boolean; reload: () => void; onDraft?: PanelDraft
 }) {
   const [record, setRecord] = useState(initial)
   const [allergies, setAllergies] = useState<Allergy[]>(initial.allergies)
@@ -73,7 +73,7 @@ function HistoryEditor({ initial, service, demo, reload, onDraft }: {
       <div className="assignment-grid clinical-facts">{keys.map(key => <div key={key}><h3>{categories[key]}</h3>
         {record[key].length ? <ul>{record[key].map(item => <li key={item}>{item}</li>)}</ul> : <p className="muted">No entries recorded.</p>}
       </div>)}</div>
-      <div><Button variant="secondary" onClick={edit}>Edit medical history</Button></div>
+      {canEdit && <div><Button variant="secondary" onClick={edit}>Edit medical history</Button></div>}
     </> : <form className="sprint-stack" onSubmit={save} noValidate>
       {keys.map(key => <TextArea key={key} label={categories[key]} hint="Enter one item per line." rows={3} value={entries[key]}
         disabled={action.busy} error={fields[key] || action.fieldError(key)} onChange={event => {

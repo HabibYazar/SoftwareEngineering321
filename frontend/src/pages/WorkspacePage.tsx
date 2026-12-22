@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { AnalyticsService, Dashboard } from '../analytics/model'
 import { useRangeResource } from '../analytics/useRangeResource'
-import { hasPermission } from '../auth/permissions'
+import { hasPermission, type GrantedCodes } from '../auth/permissions'
 import { appointmentsPath, bedCapacityPath, doctorsPath, laboratoryPath, physicianSchedulePath, wardOccupancyPath } from '../auth/routing'
 import type { Role } from '../auth/types'
 import { Kpi } from '../components/charts/ChartCard'
@@ -12,8 +12,8 @@ import { Card } from '../components/ui'
 import { countOf, overviewCards } from './HospitalOverviewCards'
 
 // Tek ekranlık gösterge paneli. Bütün kartlar tek istekten beslenir.
-export function WorkspacePage({ role, analytics, registerHeader }: {
-  role: Role; analytics?: AnalyticsService; registerHeader?: RegisterHeaderRefresh
+export function WorkspacePage({ role, granted, analytics, registerHeader }: {
+  role: Role; granted?: GrantedCodes; analytics?: AnalyticsService; registerHeader?: RegisterHeaderRefresh
 }) {
   const { data, loading, control, notice } = useRangeResource(analytics?.dashboard, 'Hospital overview', registerHeader)
   const empty = data && !data.patients && !data.appointments && !data.admissions && !data.beds && !data.staff && !data.laboratory
@@ -29,13 +29,13 @@ export function WorkspacePage({ role, analytics, registerHeader }: {
     {empty && <Card className="workspace-empty">
       <div><h2>No Figures for Your Role</h2><p className="muted">Use the menu to open the pages assigned to you.</p></div>
     </Card>}
-    {data && !empty && <Overview data={data} role={role} busy={loading} filters={control} />}
+    {data && !empty && <Overview data={data} role={role} granted={granted} busy={loading} filters={control} />}
   </section>
 }
 
-function Overview({ data, role, busy, filters }: { data: Dashboard; role: Role; busy: boolean; filters: ReactNode }) {
+function Overview({ data, role, granted, busy, filters }: { data: Dashboard; role: Role; granted?: GrantedCodes; busy: boolean; filters: ReactNode }) {
   const { patients, appointments, admissions, beds, staff, laboratory } = data
-  const link = (permission: Parameters<typeof hasPermission>[1], path: string) => hasPermission(role, permission) ? path : undefined
+  const link = (permission: Parameters<typeof hasPermission>[1], path: string) => hasPermission(role, permission, granted) ? path : undefined
   const own = appointments?.scope === 'OWN'
   const cards = overviewCards(data, filters)
   const columns = cards.length > 6 ? 4 : cards.length > 4 ? 3 : Math.min(2, cards.length)

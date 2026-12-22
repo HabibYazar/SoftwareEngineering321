@@ -2,6 +2,7 @@ import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
 import { bedCleaningPath, wardManagementPath, wardOccupancyPath } from '../auth/routing'
 import { Dialog } from '../components/Dialog'
 import { useFeedback } from '../components/FeedbackProvider'
+import { MissingPermission } from '../components/MissingPermission'
 import type { RegisterHeaderRefresh } from '../components/refresh'
 import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
 import { formatDateTime } from '../components/time'
@@ -20,22 +21,25 @@ type StatusBed = Pick<InventoryBed, 'id' | 'label' | 'status' | 'reason'>
 type View = 'beds' | 'wards' | 'map' | 'editor'
 const viewLabels: Record<View, string> = { beds: 'Beds', wards: 'Wards', map: 'Floor Map', editor: 'Map Editor' }
 
-export function WardInventoryPage({ canManage, onMapDirty, ...props }: Props & { canManage: boolean; onMapDirty?: (dirty: boolean) => void }) {
+export function WardInventoryPage({ canManage, canChangeStatus = true, canListDepartments = true, onMapDirty, ...props }: Props & {
+  canManage: boolean; canChangeStatus?: boolean; canListDepartments?: boolean; onMapDirty?: (dirty: boolean) => void
+}) {
   return <WorkflowPage path={wardManagementPath} demo={props.demo}>
-    {props.service ? <WardInventory {...props} service={props.service} canManage={canManage} onMapDirty={onMapDirty} />
+    {props.service ? <WardInventory {...props} service={props.service} canManage={canManage} canChangeStatus={canChangeStatus}
+      canListDepartments={canListDepartments} onMapDirty={onMapDirty} />
       : <Card className="sprint-stack"><h2>Ward inventory</h2>
         <Alert>Ward and bed management is unavailable. The server currently provides the occupancy census only.</Alert>
         <p><a href={'#' + wardOccupancyPath}>View ward occupancy</a></p>
         <div className="admin-actions">
           {canManage && <><Button disabled>Add ward</Button><Button disabled>Add bed</Button></>}
-          <Button disabled>Change bed status</Button>
+          {canChangeStatus && <Button disabled>Change bed status</Button>}
         </div>
       </Card>}
   </WorkflowPage>
 }
 
-function WardInventory({ service, facility, demo, canManage, registerHeader, onMapDirty }: Props & {
-  service: WardInventoryService; canManage: boolean; onMapDirty?: (dirty: boolean) => void
+function WardInventory({ service, facility, demo, canManage, canChangeStatus, canListDepartments, registerHeader, onMapDirty }: Props & {
+  service: WardInventoryService; canManage: boolean; canChangeStatus: boolean; canListDepartments: boolean; onMapDirty?: (dirty: boolean) => void
 }) {
   const [view, setView] = useState<View>('beds')
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -83,8 +87,8 @@ function WardInventory({ service, facility, demo, canManage, registerHeader, onM
     </div>
     <Resource resource={inventory.display} loading="Loading ward inventory…">{wards => <>
       {view === 'beds' && <BedTable beds={bedRows(wards)} actions={bed => <div className="admin-actions">
-        <Button variant="secondary" className="button--compact" disabled={blocked || bed.status === 'OCCUPIED'}
-          title={bed.status === 'OCCUPIED' ? 'Discharge the patient to free this bed.' : undefined} onClick={() => setStatusBed(bed)}>Change status</Button>
+        {canChangeStatus && <Button variant="secondary" className="button--compact" disabled={blocked || bed.status === 'OCCUPIED'}
+          title={bed.status === 'OCCUPIED' ? 'Discharge the patient to free this bed.' : undefined} onClick={() => setStatusBed(bed)}>Change status</Button>}
         {canManage && <>
           <IconButton icon="edit" label={'Edit or move bed ' + bed.label} disabled={blocked} onClick={() => setDraft({ type: 'bed', bed, wardId: bed.wardId })} />
           <IconButton icon="trash" label={'Remove bed ' + bed.label} disabled={blocked || bed.status === 'OCCUPIED'} onClick={() => removeBed(bed, bed.wardName)} />
@@ -94,16 +98,17 @@ function WardInventory({ service, facility, demo, canManage, registerHeader, onM
       {view === 'map' && facility && <section className="card sprint-stack" aria-label="Floor map">
         <FacilityMapView service={facility} revision={revision} behavior={{ bedActions: element => {
           const status = element.bed?.status
-          if (!status || !element.bedId) return null
+          if (!canChangeStatus || !status || !element.bedId) return null
           return status === 'OCCUPIED' ? <p className="muted">Discharge the patient to change this bed’s status.</p>
             : <Button variant="secondary" disabled={blocked} onClick={() => setStatusBed({ id: element.bedId!, label: element.label ?? '', status, reason: element.bed?.statusReason })}>
               Change bed status</Button>
         } }} /></section>}
       {view === 'editor' && facility && <section className="card" aria-label="Map editor">
-        <MapEditor service={facility} wards={wards} onDirtyChange={reportDirty} onSaved={() => inventory.retry()}
-          onCreateBed={async (wardId, label, signal) => { await service.saveBed({ wardId, label }, signal); inventory.retry() }} /></section>}
+        {!canListDepartments ? <MissingPermission permissions={['viewDoctors']} subject="Editing the floor plan" /> : <MapEditor service={facility} wards={wards} onDirtyChange={reportDirty} onSaved={() => inventory.retry()}
+          onCreateBed={async (wardId, label, signal) => { await service.saveBed({ wardId, label }, signal); inventory.retry() }} />}</section>}
       {!wards.length && view !== 'editor' && <p role="status">No wards in the inventory.</p>}
-      {draft && <InventoryDialog key={draft.type} draft={draft} wards={wards} service={service} facility={facility} onClose={() => setDraft(null)}
+      {draft && <InventoryDialog key={draft.type} draft={draft} wards={wards} service={service} facility={facility}
+        canListDepartments={canListDepartments} onClose={() => setDraft(null)}
         onSaved={() => { setDraft(null); return saved('Ward inventory updated.') }} />}
     </>}</Resource>
     {statusBed && <BedStatusDialog bed={statusBed} service={service} onClose={() => setStatusBed(null)}
@@ -129,8 +134,8 @@ function WardTable({ wards, facility, blocked, onEdit, onToggle }: {
     </div></section>
 }
 
-function InventoryDialog({ draft, wards, service, facility, onClose, onSaved }: {
-  draft: Draft; wards: InventoryWard[]; service: WardInventoryService; facility?: FacilityService; onClose: () => void; onSaved: () => string
+function InventoryDialog({ draft, wards, service, facility, canListDepartments, onClose, onSaved }: {
+  draft: Draft; wards: InventoryWard[]; service: WardInventoryService; facility?: FacilityService; canListDepartments: boolean; onClose: () => void; onSaved: () => string
 }) {
   const ward = draft.type === 'ward' ? draft.ward : undefined
   const bed = draft.type === 'bed' ? draft.bed : undefined
@@ -140,7 +145,7 @@ function InventoryDialog({ draft, wards, service, facility, onClose, onSaved }: 
   const [checked, setChecked] = useState(false)
   const action = useAction()
   const loadDepartments = useCallback((signal: AbortSignal) => facility!.departments(signal), [facility])
-  const departments = useResource(ward && facility ? loadDepartments : null)
+  const departments = useResource(ward && facility && canListDepartments ? loadDepartments : null)
   const text = value.trim()
 
   function save(event: FormEvent) {
@@ -165,6 +170,7 @@ function InventoryDialog({ draft, wards, service, facility, onClose, onSaved }: 
         onChange={event => setWardId(event.target.value)}>
         <option value="">Select a ward</option>{wards.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </SelectField>}
+      {ward && facility && !canListDepartments && <MissingPermission permissions={['viewDoctors']} subject="Changing the department of a ward" />}
       {ward && facility && <Resource resource={departments} loading="Loading departments…">{rows => <SelectField label="Department" value={departmentId}
         disabled={action.busy} onChange={event => setDepartmentId(event.target.value)}>
         <option value="">No department</option>{rows.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
