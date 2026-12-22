@@ -15,7 +15,10 @@ const fixtures: Patient[] = [
 
 // Yalnızca sentetik demo kayıtları kullanılır. Depo tarayıcı belleğinde yaşar ve yükleme ile sıfırlanır.
 export function createMockPatientStore() {
-  const records = new Map(fixtures.map(patient => [patient.nationalId, structuredClone(patient)]))
+  type StoredPatient = Patient & { version: number }
+  const records = new Map<string, StoredPatient>(fixtures.map(patient => [
+    patient.nationalId, { ...structuredClone(patient), version: 0 },
+  ]))
 
   // UUID, düzenleme için kullanılır. Kimlik numarası kayıt sırasında benzersizlik anahtarı olarak kalır.
   function findById(id: string) {
@@ -25,7 +28,7 @@ export function createMockPatientStore() {
   return {
     register(input: NewPatient): Patient | null {
       if (records.has(input.nationalId)) return null
-      const patient = { ...structuredClone(input), id: crypto.randomUUID() }
+      const patient: StoredPatient = { ...structuredClone(input), id: crypto.randomUUID(), version: 0 }
       records.set(patient.nationalId, patient)
       return structuredClone(patient)
     },
@@ -36,11 +39,14 @@ export function createMockPatientStore() {
     update(id: string, changes: PatientProfileChanges): Patient | null {
       const current = findById(id)
       if (!current) return null
+      // US-08: the demo store mirrors the backend's optimistic lock. A stale version never overwrites newer data.
+      if (changes.version !== current.version) throw new PatientProfileError('conflict')
       const { firstName, lastName, dateOfBirth, gender, phone, address, conditionLevel, relativeInformation } = changes
       // Alanlar tek tek alınır. Dışarıdan eklenen kimlik alanları kayda ulaşmaz.
-      const updated: Patient = {
+      const updated: StoredPatient = {
         id: current.id, nationalId: current.nationalId,
         firstName, lastName, dateOfBirth, gender, phone, address, conditionLevel,
+        version: current.version + 1,
       }
       // Sadece açık null mevcut yakını kaldırır. Eksik bir alan, mevcut yakını korur.
       const relative = relativeInformation === null ? undefined : relativeInformation ?? current.relativeInformation

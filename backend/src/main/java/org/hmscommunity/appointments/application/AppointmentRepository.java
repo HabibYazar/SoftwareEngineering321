@@ -56,6 +56,13 @@ public interface AppointmentRepository {
      */
     Appointment move(UUID id, TimeSlot slot, AuthenticatedStaff actor);
 
+    /** Previously booked doctors, including deactivated staff. */
+    default List<HistoricalClinician> historicalClinicians() {
+        return List.of();
+    }
+
+    record HistoricalClinician(UUID id, String displayName) {}
+
     /** Doktorun [from, to) aralığındaki, iptal edilenler dahil tüm randevuları; başlangıç zamanına göre sıralı. */
     List<ScheduledAppointment> schedule(UUID clinicianId, Instant from, Instant to);
 

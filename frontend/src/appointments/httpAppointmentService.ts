@@ -3,7 +3,7 @@ import type { StaffService } from '../staff/types.ts'
 import type { PatientSearchService } from '../patients/search/model.ts'
 import { isPatientId } from '../patients/validation.ts'
 import { assertResponse, httpJson, jsonBody, listOf, object, pathId, WorkflowError } from '../sprintWorkflows/http.ts'
-import { chronological, slotStatusLabel, type Appointment, type AppointmentService, type DaySlot, type ScheduleItem, type Slot } from './model.ts'
+import { chronological, slotStatusLabel, type Appointment, type AppointmentService, type DaySlot, type ScheduleItem, type Slot, type HistoricalClinician } from './model.ts'
 
 const endpoint = '/appointments'
 const realStatuses = ['SCHEDULED', 'IN_EXAMINATION', 'CANCELLED', 'COMPLETED']
@@ -57,6 +57,13 @@ export function createHttpAppointmentService(request: typeof fetch, dependencies
     async clinicians(department, signal) {
       try { return await dependencies.staff.listClinicians(department, signal) }
       catch (error) { signal.throwIfAborted(); throw new WorkflowError(error instanceof Error ? error.message : 'Unable to load doctors.') }
+    },
+    async historicalClinicians(signal) {
+      const rows = await httpJson(request, endpoint + '/history-clinicians', { signal })
+      return listOf(rows, (value: unknown): value is HistoricalClinician =>
+        object(value) && isPatientId(value.id)
+        && typeof value.displayName === 'string'
+        && value.displayName.trim().length > 0)
     },
     async slots(clinicianId, date, signal) {
       const query = new URLSearchParams({ clinicianId: pathId(clinicianId), date })

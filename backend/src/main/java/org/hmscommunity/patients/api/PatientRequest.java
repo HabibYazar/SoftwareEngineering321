@@ -19,7 +19,15 @@ public record PatientRequest(
     String phone,
     String address,
     ConditionLevel conditionLevel,
-    RelativeInformation relativeInformation) {
+    RelativeInformation relativeInformation,
+    Long version) {
+
+    public PatientRequest(String firstName, String lastName, String nationalId,
+            LocalDate dateOfBirth, String gender, String phone, String address,
+            ConditionLevel conditionLevel, RelativeInformation relativeInformation) {
+        this(firstName, lastName, nationalId, dateOfBirth, gender, phone,
+            address, conditionLevel, relativeInformation, null);
+    }
 
     String normalizedNationalId() {
         return trim(nationalId);

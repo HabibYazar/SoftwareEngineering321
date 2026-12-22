@@ -25,11 +25,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.hmscommunity.common.persistence.PostgresErrors;
 import org.hmscommunity.common.web.FieldViolation;
 import org.hmscommunity.common.web.RequestValidationException;
 import org.hmscommunity.patients.application.DuplicateNationalIdException;
 import org.hmscommunity.patients.application.PatientRepository;
+import org.hmscommunity.patients.application.PatientVersionConflictException;
 import org.hmscommunity.patients.application.PatientService;
 import org.hmscommunity.patients.domain.ConditionLevel;
 import org.hmscommunity.patients.domain.Patient;
@@ -259,7 +261,7 @@ class PostgresPatientPersistenceTest extends PostgresIntegrationTest {
         String nationalId = SyntheticPatients.uniqueNationalId();
         UUID patientId = id(register(SyntheticPatients.newPatientJson(nationalId)));
         long versionBefore = version(patientId);
-        Map<String, Object> body = updateBody();
+        Map<String, Object> body = updateBody(patientId);
         body.put("phone", "0555 000 00 77");
         body.put("address", "Güncel Sentetik Adres No:9, Bursa");
 
@@ -286,7 +288,7 @@ class PostgresPatientPersistenceTest extends PostgresIntegrationTest {
     @Test
     void relativeInformationIsAddedOnUpgradeAndRemovedOnDowngrade() throws Exception {
         UUID patientId = id(register(SyntheticPatients.newPatientJson(SyntheticPatients.uniqueNationalId())));
-        Map<String, Object> advanced = updateBody();
+        Map<String, Object> advanced = updateBody(patientId);
         advanced.put("conditionLevel", "ADVANCED");
         advanced.put("relativeInformation", SyntheticPatients.relativeJson());
 
@@ -294,7 +296,7 @@ class PostgresPatientPersistenceTest extends PostgresIntegrationTest {
             .andExpect(jsonPath("$.relativeInformation.phone").value("0555 000 00 99"));
         assertThat(relativeCount(patientId)).isEqualTo(1);
 
-        update(patientId, updateBody()).andExpect(status().isOk())
+        update(patientId, updateBody(patientId)).andExpect(status().isOk())
             .andExpect(jsonPath("$.relativeInformation").doesNotExist());
         assertThat(relativeCount(patientId)).isZero();
 
@@ -308,11 +310,94 @@ class PostgresPatientPersistenceTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void staleVersionIsRejectedByPostgresWithoutChangingOrAuditingTheRecord() throws Exception {
+        UUID patientId = id(register(SyntheticPatients.newPatientJson(SyntheticPatients.uniqueNationalId())));
+        Map<String, Object> firstEditor = updateBody(patientId);
+        Map<String, Object> secondEditor = updateBody(patientId);
+        firstEditor.put("address", "Birinci Sentetik Adres No:1, Bursa");
+        secondEditor.put("address", "İkinci Sentetik Adres No:2, Bursa");
+        long opened = version(patientId);
+
+        update(patientId, firstEditor).andExpect(status().isOk())
+            .andExpect(jsonPath("$.version").value(opened + 1));
+        update(patientId, secondEditor).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("PATIENT_VERSION_CONFLICT"));
+
+        assertThat(version(patientId)).isEqualTo(opened + 1);
+        assertThat(patients.findById(patientId).orElseThrow().address()).isEqualTo("Birinci Sentetik Adres No:1, Bursa");
+        assertThat(auditEventsSinceTestStart("RECORD_UPDATE")).hasSize(1);
+    }
+
+    @Test
+    void missingVersionIsABadRequest() throws Exception {
+        UUID patientId = id(register(SyntheticPatients.newPatientJson(SyntheticPatients.uniqueNationalId())));
+        Map<String, Object> body = updateBody(patientId);
+        body.remove("version");
+
+        update(patientId, body).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("version"));
+        assertThat(version(patientId)).isZero();
+    }
+
+    /**
+     * The repository's conditional UPDATE is the real lock: even when the service-level check is bypassed, a write
+     * based on an old version cannot overwrite a newer one, and the relative row of the loser is rolled back.
+     */
+    @Test
+    void conditionalUpdateRejectsAWriteBasedOnAnOldVersion() throws Exception {
+        UUID patientId = id(register(SyntheticPatients.newPatientJson(SyntheticPatients.uniqueNationalId())));
+        Patient opened = patients.findById(patientId).orElseThrow();
+
+        Patient saved = patients.update(opened.withDetails(withPhone(opened.details(), "0555 000 00 61")), receptionist);
+        assertThat(saved.version()).isEqualTo(opened.version() + 1);
+
+        PatientDetails staleAdvanced = withRelative(withPhone(opened.details(), "0555 000 00 62"), ConditionLevel.ADVANCED,
+            new RelativeInformation("Sentetik Yakın", "Sibling", "0555 000 00 63"));
+        assertThatThrownBy(() -> patients.update(opened.withDetails(staleAdvanced), receptionist))
+            .isInstanceOf(PatientVersionConflictException.class);
+
+        assertThat(patients.findById(patientId)).contains(saved);
+        assertThat(relativeCount(patientId)).isZero();
+    }
+
+    /** Two editors racing on the same version: exactly one wins, the other gets a conflict. */
+    @Test
+    void concurrentUpdatesWithTheSameVersionHaveExactlyOneWinner() throws Exception {
+        UUID patientId = id(register(SyntheticPatients.newPatientJson(SyntheticPatients.uniqueNationalId())));
+        Patient opened = patients.findById(patientId).orElseThrow();
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<String>> results = new ArrayList<>();
+            for (String phone : List.of("0555 000 00 71", "0555 000 00 72")) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        patients.update(opened.withDetails(withPhone(opened.details(), phone)), receptionist);
+                        return "saved";
+                    } catch (PatientVersionConflictException conflict) {
+                        return "conflict";
+                    }
+                }));
+            }
+            start.countDown();
+            List<String> outcomes = new ArrayList<>();
+            for (Future<String> result : results) {
+                outcomes.add(result.get(30, TimeUnit.SECONDS));
+            }
+            assertThat(outcomes).containsExactlyInAnyOrder("saved", "conflict");
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(version(patientId)).isEqualTo(opened.version() + 1);
+    }
+
+    @Test
     void nationalIdCannotBeChangedEvenThoughTheDatabaseWouldLetAnAdministrator() throws Exception {
         String nationalId = SyntheticPatients.uniqueNationalId();
         UUID patientId = id(register(SyntheticPatients.newPatientJson(nationalId)));
         String adminToken = login(StaffRole.ADMINISTRATOR);
-        Map<String, Object> body = updateBody();
+        Map<String, Object> body = updateBody(patientId);
         body.put("nationalId", SyntheticPatients.uniqueNationalId());
 
         mvc.perform(put("/api/v1/patients/" + patientId).header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
@@ -349,7 +434,7 @@ class PostgresPatientPersistenceTest extends PostgresIntegrationTest {
         mvc.perform(get("/api/v1/patients/" + patientId).header(HttpHeaders.AUTHORIZATION, bearer(cleaningToken)))
             .andExpect(status().isForbidden());
         mvc.perform(put("/api/v1/patients/" + patientId).header(HttpHeaders.AUTHORIZATION, bearer(cleaningToken))
-                .contentType(MediaType.APPLICATION_JSON).content(json(updateBody())))
+                .contentType(MediaType.APPLICATION_JSON).content(json(updateBody(patientId))))
             .andExpect(status().isForbidden());
         assertThat(auditEventsSinceTestStart()).extracting(AuditRow::action)
             .doesNotContain("RECORD_VIEW", "RECORD_UPDATE");
@@ -391,9 +476,11 @@ class PostgresPatientPersistenceTest extends PostgresIntegrationTest {
         return body;
     }
 
-    private static Map<String, Object> updateBody() {
+    /** US-08: every update is sent against the version currently stored, as a client that just read it would. */
+    private Map<String, Object> updateBody(UUID patientId) {
         Map<String, Object> body = SyntheticPatients.newPatientJson(null);
         body.remove("nationalId");
+        body.put("version", version(patientId));
         return body;
     }
 

@@ -55,6 +55,49 @@ class PatientUpdateIntegrationTest {
     }
 
     @Test
+    void staleVersionCannotOverwriteAnotherUsersChanges() throws Exception {
+        long originalVersion = mild.version();
+
+        Map<String, Object> first = updateBody();
+        first.put("version", originalVersion);
+        first.put("address", "First administrator address");
+
+        update(mild.id(), first)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.version").value(originalVersion + 1));
+
+        Map<String, Object> stale = updateBody();
+        stale.put("version", originalVersion);
+        stale.put("address", "Second administrator address");
+
+        update(mild.id(), stale)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("PATIENT_VERSION_CONFLICT"));
+
+        Patient saved = patients.findById(mild.id()).orElseThrow();
+        assertThat(saved.address()).isEqualTo("First administrator address");
+        assertThat(saved.version()).isEqualTo(originalVersion + 1);
+    }
+
+    @Test
+    void missingOrNegativeVersionIsRejectedWithoutChangingTheRecord() throws Exception {
+        Map<String, Object> missing = updateBody();
+        missing.remove("version");
+        missing.put("address", "Unversioned synthetic address");
+        update(mild.id(), missing)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("version"));
+
+        Map<String, Object> negative = updateBody();
+        negative.put("version", -1);
+        update(mild.id(), negative)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("version"));
+
+        assertThat(patients.findById(mild.id())).contains(mild);
+    }
+
+    @Test
     void permittedFieldsAreUpdated() throws Exception {
         Map<String, Object> body = updateBody();
         body.put("address", "Güncel Sentetik Adres No:9, Bursa");
@@ -177,6 +220,7 @@ class PatientUpdateIntegrationTest {
     private static Map<String, Object> updateBody() {
         Map<String, Object> body = SyntheticPatients.newPatientJson(null);
         body.remove("nationalId");
+        body.put("version", 0L);
         return body;
     }
 

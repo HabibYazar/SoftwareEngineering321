@@ -89,23 +89,67 @@ class JdbcWardRepository implements WardRepository {
         }
     }
 
+    /**
+     * Renames or relocates a bed. Runs inside the caller's transaction (WardAdministrationService is
+     * {@code @Transactional}; {@link DatabaseAccess#bind} refuses to run without one), so the bed row, its map
+     * element and the floor summaries change together or not at all.
+     *
+     * <p>When the ward changes, trigger {@code trg_25_hospital_beds_placement} (V22) clears the bed's room and
+     * deletes its map element. The floors that showed the bed must also get a fresh {@code element_count} and a
+     * new {@code version}; otherwise the old floor keeps counting a ghost bed and an editor holding the old map
+     * could save it again without a version conflict.
+     */
     @Override
     public boolean updateBed(UUID bedId, UUID wardId, String label, long version, AuthenticatedStaff actor) {
         database.bind(actor.accountId(), actor.sessionId());
         try {
-            return database.jdbc().sql("""
+            // Row lock: a concurrent move or map save of the same bed waits instead of interleaving.
+            Optional<UUID> currentWard = database.jdbc()
+                .sql("SELECT ward_id FROM hospital_beds WHERE id = ? AND version = ? FOR UPDATE")
+                .params(bedId, version).query(UUID.class).optional();
+            if (currentWard.isEmpty()) {
+                return false;
+            }
+            List<UUID> mapFloors = currentWard.get().equals(wardId) ? List.of() : floorsShowingBed(bedId);
+            boolean updated = database.jdbc().sql("""
                     UPDATE hospital_beds SET ward_id = ?, label = ?, version = version + 1 WHERE id = ? AND version = ?
                     """).params(wardId, label, bedId, version).update() == 1;
+            if (updated) {
+                refreshFloorSummaries(mapFloors);
+            }
+            return updated;
         } catch (DataAccessException failure) {
             throw translate(failure);
         }
+    }
+
+    /** Locks and returns the floors whose map shows the bed (at most one, uq_map_elements_bed). */
+    private List<UUID> floorsShowingBed(UUID bedId) {
+        return database.jdbc().sql("SELECT floor_id FROM facility_map_elements WHERE bed_id = ? FOR UPDATE")
+            .param(bedId).query(UUID.class).list();
+    }
+
+    /** Recounts the map elements of floors that lost an element outside a layout save and bumps their version. */
+    private void refreshFloorSummaries(List<UUID> floorIds) {
+        if (floorIds.isEmpty()) {
+            return;
+        }
+        database.jdbc().sql("""
+                UPDATE hospital_floors f
+                SET element_count = (SELECT count(*) FROM facility_map_elements e WHERE e.floor_id = f.id),
+                    version = f.version + 1
+                WHERE f.id = ANY (?)
+                """).param(floorIds.toArray(UUID[]::new)).update();
     }
 
     @Override
     public void deleteBed(UUID bedId, AuthenticatedStaff actor) {
         database.bind(actor.accountId(), actor.sessionId());
         try {
+            // ON DELETE CASCADE removes the bed's map element; the floor summary must follow it.
+            List<UUID> mapFloors = floorsShowingBed(bedId);
             database.jdbc().sql("DELETE FROM hospital_beds WHERE id = ?").param(bedId).update();
+            refreshFloorSummaries(mapFloors);
         } catch (DataAccessException failure) {
             if (PostgresErrors.hasSqlState(failure, PostgresErrors.FOREIGN_KEY_VIOLATION)) {
                 throw InpatientProblems.bedHasHistory();

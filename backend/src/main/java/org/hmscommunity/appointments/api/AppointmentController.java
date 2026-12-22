@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+import org.hmscommunity.appointments.application.AppointmentRepository.HistoricalClinician;
 import org.hmscommunity.appointments.application.AppointmentService;
 import org.hmscommunity.appointments.domain.SlotStatus;
 import org.hmscommunity.security.AuthenticatedStaff;
@@ -13,6 +14,7 @@ import org.hmscommunity.security.authentication.StaffAuthenticationToken;
 import org.hmscommunity.security.authorization.Permission;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,6 +35,18 @@ public class AppointmentController {
 
     public AppointmentController(AppointmentService appointments) {
         this.appointments = appointments;
+    }
+
+    /**
+     * US-05: doctors that have appointments, including deactivated doctors, so their existing appointments stay
+     * reachable. The filter chain already requires APPOINTMENT_VIEW; the check is repeated here as defence in depth.
+     */
+    @GetMapping("/history-clinicians")
+    public List<HistoricalClinician> historyClinicians(StaffAuthenticationToken authentication) {
+        if (!authentication.getAuthorities().contains(new SimpleGrantedAuthority(Permission.APPOINTMENT_VIEW.authority()))) {
+            throw new AccessDeniedException("Appointment viewing permission required");
+        }
+        return appointments.historicalClinicians();
     }
 
     /** US-11 (#185): doktorun o günkü boş 15 dakikalık slotları. */

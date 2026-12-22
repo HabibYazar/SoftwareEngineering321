@@ -123,6 +123,30 @@ test('appointment HTTP conflicts, authorization, malformed data, cancellation an
   await assert.rejects(network.cancel(ids.appointment), error => error.code === 'network' && !error.message.includes('private'))
 })
 
+test('US-05 historical doctor lookup reads deactivated doctors and their schedule without offering a booking path', async () => {
+  const calls = []
+  const historical = { id: ids.clinician, displayName: 'Synthetic Former Physician' }
+  const service = createHttpAppointmentService(async (url, init) => {
+    calls.push([init.method ?? 'GET', url])
+    if (url.endsWith('/history-clinicians')) return Response.json([historical])
+    return Response.json([{ ...appointment, patientName: 'Synthetic Patient', clinicianName: historical.displayName }])
+  }, {})
+  assert.deepEqual(await service.historicalClinicians(sessionSignal()), [historical])
+  const rows = await service.schedule({ clinicianId: ids.clinician, date: day }, sessionSignal())
+  assert.equal(rows[0].clinicianName, 'Synthetic Former Physician')
+  assert.deepEqual(calls.map(([method, url]) => [method, url.split('?')[0]]), [
+    ['GET', '/api/v1/appointments/history-clinicians'], ['GET', '/api/v1/appointments']])
+  assert.ok(calls[1][1].includes('clinicianId=' + ids.clinician))
+
+  for (const rows of [[{ id: 'not-a-uuid', displayName: 'Synthetic' }], [{ id: ids.clinician, displayName: ' ' }], [{ id: ids.clinician }], {}]) {
+    const malformed = createHttpAppointmentService(async () => Response.json(rows), {})
+    await assert.rejects(malformed.historicalClinicians(sessionSignal()), { code: 'response' })
+  }
+  const forbidden = createHttpAppointmentService(async () => problem(403, 'FORBIDDEN'), {})
+  await assert.rejects(forbidden.historicalClinicians(sessionSignal()), error =>
+    error.code === 'FORBIDDEN' && !error.message.includes('Synthetic private detail'))
+})
+
 test('clinical HTTP adapter uses patient-scoped endpoints, versioned writes and server-confirmed records', async () => {
   const history = { ...emptyHistory(ids.patient), version: 1, chronicConditions: ['Synthetic record'] }
   const medication = { id: ids.medication, name: 'Synthetic medication', startDate: day, status: 'CURRENT', version: 3 }

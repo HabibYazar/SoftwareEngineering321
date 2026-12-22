@@ -103,10 +103,16 @@ public class PatientService {
      * İstekte ulusal kimlik numarası gönderilirse mevcut değerle aynı olmalıdır, farklıysa reddedilir.
      * Bu kural Administrator için de geçerlidir: veritabanı yöneticinin ulusal kimlik numarasını
      * düzeltmesine izin verse de US-08 numaranın güncellenemeyeceğini söyler.
+     *
+     * <p>{@code expectedVersion} is the version the client read. A stale version is rejected with
+     * {@link PatientVersionConflictException}; the repository repeats the check atomically in its UPDATE.
      */
     public Patient update(UUID patientId, String requestedNationalId, PatientDetails details,
-            AuthenticatedStaff actor) {
+            long expectedVersion, AuthenticatedStaff actor) {
         Patient current = patients.findById(patientId).orElseThrow(PatientNotFoundException::new);
+        if (current.version() != expectedVersion) {
+            throw new PatientVersionConflictException();
+        }
         List<FieldViolation> violations = new ArrayList<>();
         if (requestedNationalId != null && !requestedNationalId.equals(current.nationalId())) {
             violations.add(new FieldViolation("nationalId", "Immutable", "cannot be changed"));

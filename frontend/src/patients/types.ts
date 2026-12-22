@@ -24,6 +24,7 @@ export interface NewPatient {
 
 export interface Patient extends NewPatient {
   id: string
+  version?: number
 }
 
 export interface PatientRegistrationService {
