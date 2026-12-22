@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react'
+import type { GrantedCodes } from '../auth/permissions'
 import { categoryOfPath, homePath, readPatientProfilePath, workflowRoutes } from '../auth/routing'
 import type { Role } from '../auth/types'
 import { ThemeToggle } from '../theme/ThemeToggle'
@@ -7,6 +8,7 @@ import { Sidebar } from './Sidebar'
 
 interface AppLayoutProps {
   role: Role | null
+  granted?: GrantedCodes
   route: string
   busy: boolean
   onSignOut: () => void

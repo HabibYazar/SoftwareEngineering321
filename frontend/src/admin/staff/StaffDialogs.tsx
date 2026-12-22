@@ -9,9 +9,9 @@ import type { ApiStaffAccount, ApiStaffService } from '../httpAdminService'
 
 const passwordHint = 'At least 12 characters. The staff member should change it after signing in.'
 
-export function StaffAccountDialog({ service, account, accounts, roles, labelRole, roleLocked, signedIn, onClose, onSaved }: {
+export function StaffAccountDialog({ service, account, accounts, roles, labelRole, usernameLocked, roleLocked, signedIn, onClose, onSaved }: {
   service: ApiStaffService; account?: ApiStaffAccount; accounts: ApiStaffAccount[]; roles: Role[]; labelRole: (role: Role) => string
-  roleLocked: boolean; signedIn: boolean; onClose: () => void; onSaved: (saved: ApiStaffAccount) => void
+  usernameLocked: boolean; roleLocked: boolean; signedIn: boolean; onClose: () => void; onSaved: (saved: ApiStaffAccount) => void
 }) {
   const action = useAction()
   const [draft, setDraft] = useState({ username: account?.username ?? '', firstName: account?.firstName ?? '', lastName: account?.lastName ?? '',
@@ -49,8 +49,8 @@ export function StaffAccountDialog({ service, account, accounts, roles, labelRol
         onChange={event => set({ firstName: event.target.value })} />
       <TextField label="Last name" required maxLength={100} disabled={action.busy} error={action.fieldError('lastName')} value={draft.lastName}
         onChange={event => set({ lastName: event.target.value })} />
-      <TextField label="Username" required maxLength={50} disabled={action.busy} autoCapitalize="none" spellCheck={false}
-        error={usernameError || action.fieldError('username')} hint={usernameHint} value={draft.username}
+      <TextField label="Username" required maxLength={50} disabled={action.busy || usernameLocked} autoCapitalize="none" spellCheck={false}
+        error={usernameError || action.fieldError('username')} hint={usernameLocked ? 'Only an Administrator can change a username.' : usernameHint} value={draft.username}
         onChange={event => { setUsernameError(''); set({ username: event.target.value }) }} />
       <TextField label="Title" maxLength={50} disabled={action.busy} error={action.fieldError('title')} value={draft.title}
         onChange={event => set({ title: event.target.value })} />

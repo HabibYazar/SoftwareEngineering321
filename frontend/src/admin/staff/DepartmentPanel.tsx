@@ -5,13 +5,14 @@ import { useAction } from '../../sprintWorkflows/ui'
 import type { ApiDepartment, ApiStaffAccount, ApiStaffService } from '../httpAdminService'
 
 export function DepartmentPanel({ service, departments, accounts, busy, onSaved }: {
-  service: ApiStaffService; departments: ApiDepartment[]; accounts: ApiStaffAccount[]; busy: boolean; onSaved: () => void
+  service: ApiStaffService; departments: ApiDepartment[]; accounts?: ApiStaffAccount[]; busy: boolean; onSaved: () => void
 }) {
   const action = useAction()
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const locked = busy || action.busy
-  const doctors = (id: string) => accounts.filter(account => account.departmentId === id && account.status === 'ACTIVE' && isPhysicianRole(account.role)).length
+  // Hesap listesi yalnızca hesap yönetimi izniyle gelir; yoksa sayı sütunu gösterilmez.
+  const doctors = (id: string) => accounts?.filter(account => account.departmentId === id && account.status === 'ACTIVE' && isPhysicianRole(account.role)).length
   return <section className="table-card" aria-labelledby="department-table">
     <div className="table-toolbar"><h2 id="department-table">Departments</h2><span className="muted">{departments.length}</span></div>
     <form className="filter-row table-filters" onSubmit={event => {
@@ -29,8 +30,8 @@ export function DepartmentPanel({ service, departments, accounts, busy, onSaved 
       <Button type="submit" disabled={locked} loading={action.busy}>Add department</Button>
     </form>
     <div className="table-scroll" role="region" aria-labelledby="department-table" tabIndex={0}>
-      <table className="data-table"><thead><tr><th scope="col">Department</th><th scope="col">Active Doctors</th></tr></thead>
-        <tbody>{departments.map(item => <tr key={item.id}><th scope="row">{item.name}</th><td>{doctors(item.id)}</td></tr>)}</tbody></table>
+      <table className="data-table"><thead><tr><th scope="col">Department</th>{accounts && <th scope="col">Active Doctors</th>}</tr></thead>
+        <tbody>{departments.map(item => <tr key={item.id}><th scope="row">{item.name}</th>{accounts && <td>{doctors(item.id)}</td>}</tr>)}</tbody></table>
       {!departments.length && <p className="table-empty">No departments yet.</p>}
     </div>
   </section>

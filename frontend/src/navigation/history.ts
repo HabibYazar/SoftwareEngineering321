@@ -1,3 +1,4 @@
+import type { GrantedCodes } from '../auth/permissions.ts'
 import { homePath, resolvePath } from '../auth/routing.ts'
 import type { Role } from '../auth/types.ts'
 
@@ -26,6 +27,7 @@ export interface NavigationSnapshot {
 export function createAppHistory(browser: BrowserHistory, confirmLeave = () => true) {
   let scope = ''
   let role: Role | null = null
+  let granted: GrantedCodes
   let paths: string[] = []
   let index = 0
   let traversing = false
@@ -41,7 +43,7 @@ export function createAppHistory(browser: BrowserHistory, confirmLeave = () => t
 
   function canMove(direction: Direction) {
     const target = paths[index + direction]
-    return !traversing && target !== undefined && resolvePath(target, role) === target
+    return !traversing && target !== undefined && resolvePath(target, role, granted) === target
   }
 
   function snapshot(): NavigationSnapshot {
@@ -60,20 +62,23 @@ export function createAppHistory(browser: BrowserHistory, confirmLeave = () => t
   }
 
   // Tarayıcı geri/ileri olayları ve rol değişimleri aynı rota kontrolünden geçer.
-  function sync(nextRole: Role | null): NavigationSnapshot {
+  function sync(nextRole: Role | null, nextGranted: GrantedCodes = nextRole === role ? granted : undefined): NavigationSnapshot {
     const current = browser.read()
+    granted = nextGranted
     if (!scope) {
       role = nextRole
-      return start(resolvePath(current.path, role))
+      return start(resolvePath(current.path, role, granted))
     }
     if (nextRole !== role) {
       role = nextRole
       return start(role ? homePath(role) : '/login')
     }
 
-    const path = resolvePath(current.path, role)
+    const path = resolvePath(current.path, role, granted)
     const position = ownedIndex(current)
     if (restoring && position !== index) return snapshot()
+    // Açık sayfanın izni kaldırıldı: sayfa artık çizilmediğinden ayrılma onayı sorulmaz.
+    if (position === index && path !== current.path) return start(path)
 
     const alreadyConfirmed = traversing
     restoring = false
@@ -95,7 +100,7 @@ export function createAppHistory(browser: BrowserHistory, confirmLeave = () => t
   function navigate(path: string, leaveConfirmed = false) {
     if (traversing) return snapshot()
     if (!scope || ownedIndex(browser.read()) !== index) sync(role)
-    if (resolvePath(path, role) !== path || paths[index] === path || (!leaveConfirmed && !confirmLeave())) return snapshot()
+    if (resolvePath(path, role, granted) !== path || paths[index] === path || (!leaveConfirmed && !confirmLeave())) return snapshot()
 
     const nextIndex = index + 1
     browser.push(path, { hmsScope: scope, index: nextIndex })

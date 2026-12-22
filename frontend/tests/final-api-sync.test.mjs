@@ -37,19 +37,24 @@ const staff = { id: id(1), staffMemberId: id(2), username: 'clinic.test', firstN
   title: null, displayName: 'Synthetic Staff', role: 'Doctor', status: 'ACTIVE', departmentId: null, version: 3 }
 
 test('HTTP authentication restores a Doctor session and the real matrix separates Doctor and Physician grants', async t => {
-  const login = await createHttpAuthService(async path => {
+  const doctorGrants = ['PATIENT_VIEW', 'APPOINTMENT_VIEW_OWN', 'ENCOUNTER_MANAGE', 'CLINICAL_RECORD_VIEW']
+  const current = () => Response.json({ username: 'clinic.test', role: 'Doctor', expiresAt: expiry(), permissions: doctorGrants })
+  const { permissions, ...login } = await createHttpAuthService(async path => {
+    if (path === '/api/v1/auth/session') return current()
     assert.equal(path, '/api/v1/auth/login')
     return Response.json({ role: 'Doctor', tokenType: 'Bearer', accessToken: 'doctor-contract-token', expiresAt: expiry() })
   }).login({ username: 'clinic.test', password: 'synthetic only' })
+  assert.deepEqual(permissions, doctorGrants)
   const store = storage()
   createAuthSession(store).update({ ...login, username: 'clinic.test' })
   const restored = createAuthSession(store)
   await verifyRestoredHttpSession(restored, async (path, options) => {
-    assert.equal(path, '/api/v1/departments')
+    assert.equal(path, '/api/v1/auth/session')
     assert.equal(options.headers.Authorization, 'Bearer doctor-contract-token')
-    return problem(403, 'ACCESS_DENIED')
+    return current()
   })
   assert.equal(restored.getSnapshot().session.role, 'Doctor')
+  assert.deepEqual(restored.getSnapshot().permissions, doctorGrants)
   assert.equal(canAccessRoute('/schedule/today', 'Doctor'), true)
   assert.equal(canAccessRoute('/admin/staff', 'Doctor'), false)
   const calls = []
@@ -184,7 +189,7 @@ test('ward inventory preserves row versions, requires a real case-specific clean
     const session = signedIn(role)
     const auth = name => createAuthorizedRequest(session, name, request)
     return createHttpWardInventory({ read: auth(includeClosed ? 'manageWardInventory' : 'viewWardDemo'),
-      manage: auth('manageWardInventory'), status: auth('manageWardStatus'), cleaning: auth('completeBedCleaning'), includeClosed })
+      manage: auth('manageWardInventory'), status: auth('manageWardStatus'), cleaning: auth('completeBedCleaning'), includeClosed: () => includeClosed })
   }
   const admin = create('Administrator', true)
   assert.equal((await admin.list(signal))[0].beds[0].version, 2)

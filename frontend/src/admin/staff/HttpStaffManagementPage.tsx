@@ -2,12 +2,14 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProper
 import { availabilityColors, availabilityKeys, availabilityLabels, type AnalyticsService, type Availability, type DoctorActivity } from '../../analytics/model'
 import '../../analytics/analytics.css'
 import { staffManagementPath, workingHoursPath } from '../../auth/routing'
+import type { Permission } from '../../auth/permissions'
 import { isPhysicianRole, roles, type Role } from '../../auth/types'
 import { ChartCard, Kpi } from '../../components/charts/ChartCard'
 import { BarList, ChartEmpty, DonutChart } from '../../components/charts/Charts'
 import { Pagination, SortHeader, useTable, type Sort } from '../../components/DataTable'
 import { Dialog } from '../../components/Dialog'
 import { useFeedback } from '../../components/FeedbackProvider'
+import { MissingPermission } from '../../components/MissingPermission'
 import { PageHeading } from '../../components/PageHeading'
 import { useReportRefresh, type RefreshReport } from '../../components/refreshFeedback'
 import { formatDate, formatDateTime, hospitalToday } from '../../components/time'
@@ -25,6 +27,7 @@ import './staffManagement.css'
 
 type View = 'staff' | 'departments' | 'permissions'
 const views: Record<View, string> = { staff: 'Staff', departments: 'Departments', permissions: 'Role Permissions' }
+const viewPermissions: Record<View, Permission> = { staff: 'manageDemoStaff', departments: 'manageDepartments', permissions: 'manageRolePermissions' }
 type Column = 'displayName' | 'role' | 'department' | 'availability' | 'status'
 interface Row { account: ApiStaffAccount; role: string; department: string | null; doctor?: DoctorActivity }
 type Panel = { kind: 'details'; id: string } | { kind: 'edit'; id: string } | { kind: 'create' } | { kind: 'password'; id: string }
@@ -41,11 +44,20 @@ function StatusLabel({ status }: { status: string }) {
   return <span className="state-label" style={{ '--swatch': status === 'ACTIVE' ? 'var(--status-available)' : 'var(--status-cancelled)' } as CSSProperties}>{statusLabel(status)}</span>
 }
 
-export function HttpStaffManagementPage({ service, analytics, username, refreshVersion, reportRefresh, onRenameSelf }: {
+// Hesaplar, departmanlar ve izin matrisi ayrı izinlerdir; her bölüm yalnızca kendi izni varsa yüklenir ve gösterilir.
+export function HttpStaffManagementPage({ service, analytics, username, can, canRename, onPermissionsChange, refreshVersion, reportRefresh, onRenameSelf }: {
   service: ApiStaffService; analytics?: AnalyticsService; username: string | null; refreshVersion: number; reportRefresh?: RefreshReport
+  can: (permission: Permission) => boolean; canRename: boolean; onPermissionsChange?: () => void
   onRenameSelf?: (previous: string, next: string) => void
 }) {
-  const [view, setView] = useState<View>('staff')
+  const [chosen, setView] = useState<View>('staff')
+  const allowed = (Object.keys(views) as View[]).filter(key => can(viewPermissions[key]))
+  const view = allowed.includes(chosen) ? chosen : allowed[0]
+  const mayManageAccounts = can('manageDemoStaff')
+  const mayManageDepartments = can('manageDepartments')
+  const mayManageMatrix = can('manageRolePermissions')
+  // Departman listesi ve hekimlerin görev durumu doktor dizini iznine bağlıdır.
+  const mayReadDirectory = can('viewDoctors')
   const [panel, setPanel] = useState<Panel | null>(null)
   const { confirm } = useFeedback()
   const action = useAction()
@@ -55,10 +67,10 @@ export function HttpStaffManagementPage({ service, analytics, username, refreshV
   const loadMatrix = useCallback((signal: AbortSignal) => service.matrix(signal), [service])
   // Görev durumu vardiya kayıtlarından gelir ve yalnızca hekimler için vardır.
   const loadActivity = useCallback((signal: AbortSignal) => { const today = hospitalToday(); return analytics!.staffActivity({ from: today, to: today }, signal) }, [analytics])
-  const accountResource = useResource(loadAccounts, refreshVersion)
-  const departmentResource = useResource(loadDepartments, refreshVersion)
-  const matrixResource = useResource(loadMatrix, refreshVersion)
-  const activityResource = useResource(analytics ? loadActivity : null, refreshVersion)
+  const accountResource = useResource(mayManageAccounts ? loadAccounts : null, refreshVersion)
+  const departmentResource = useResource(mayReadDirectory && (mayManageAccounts || mayManageDepartments) ? loadDepartments : null, refreshVersion)
+  const matrixResource = useResource(mayManageMatrix ? loadMatrix : null, refreshVersion)
+  const activityResource = useResource(analytics && mayManageAccounts && mayReadDirectory ? loadActivity : null, refreshVersion)
   const statuses = [accountResource.state.status, departmentResource.state.status, matrixResource.state.status]
   useReportRefresh(reportRefresh, refreshVersion, action.busy || statuses.includes('loading') ? 'loading'
     : statuses.includes('error') ? 'error' : 'success')
@@ -68,7 +80,8 @@ export function HttpStaffManagementPage({ service, analytics, username, refreshV
   const departments = departmentResource.lastSuccess?.data
   const matrix = matrixResource.lastSuccess?.data
   const activity = activityResource.lastSuccess?.data
-  const distinctDoctor = matrix?.roles.some(item => item.role === 'Doctor') ?? false
+  // Matrisi göremeyen hesap için ayrı Doctor rolü (V21) varsayılır.
+  const distinctDoctor = matrix?.roles.some(item => item.role === 'Doctor') ?? !mayManageMatrix
   const labelRole = (role: Role) => staffRoleLabel(role, distinctDoctor)
 
   // Kullanıcı kendi adını değiştirse de hesabı kimliğiyle tanınır; kendi rolünü ve durumunu değiştiremez.
@@ -104,10 +117,10 @@ export function HttpStaffManagementPage({ service, analytics, username, refreshV
   }
 
   return <section className="admin-page" aria-labelledby="page-title">
-    <PageHeading path={staffManagementPath} actions={<Button disabled={busy} onClick={() => setPanel({ kind: 'create' })}><Icon name="userPlus" /> Add staff</Button>} />
+    <PageHeading path={staffManagementPath} actions={mayManageAccounts && <Button disabled={busy} onClick={() => setPanel({ kind: 'create' })}><Icon name="userPlus" /> Add staff</Button>} />
     {accounts && !identified && <Alert>Sign in again to enable role changes and deactivation.</Alert>}
-    <div className="segmented" role="group" aria-label="View">{(Object.keys(views) as View[]).map(key =>
-      <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{views[key]}</button>)}</div>
+    {allowed.length > 1 && <div className="segmented" role="group" aria-label="View">{allowed.map(key =>
+      <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{views[key]}</button>)}</div>}
 
     {view === 'staff' && <>
       {accountResource.state.status === 'loading' && !accounts && <p className="resource-loading" role="status">Loading staff accounts…</p>}
@@ -116,24 +129,26 @@ export function HttpStaffManagementPage({ service, analytics, username, refreshV
       {activityResource.state.status === 'error' && <Alert tone="warning">Duty status could not be loaded. {workflowMessage(activityResource.state.error)}</Alert>}
       {accounts && <StaffOverview rows={rows} activity={activity?.doctors} onOpen={id => setPanel({ kind: 'details', id })} onEdit={id => setPanel({ kind: 'edit', id })} busy={busy} />}
     </>}
-    {view === 'departments' && (departments ? <DepartmentPanel service={service} departments={departments} accounts={accounts ?? []}
+    {view === 'departments' && (!mayReadDirectory ? <MissingPermission permissions={['viewDoctors']} subject="Managing departments" />
+      : departments ? <DepartmentPanel service={service} departments={departments} accounts={accounts}
       busy={action.busy || departmentResource.state.status !== 'success'} onSaved={refresh} />
       : <ResourceState resource={departmentResource} label="departments" />)}
     {view === 'permissions' && (matrix ? <RolePermissionEditor matrix={matrix} busy={action.busy || matrixResource.state.status !== 'success'}
       onChange={(role, code, enabled) => {
         const label = enabled ? 'Grant' : 'Revoke'
         confirm({ title: label + ' role permission?', description: label + ' ' + code + ' for ' + labelRole(role) + '.', action: label + ' permission', danger: !enabled },
-          () => void operate(signal => service.setRolePermission(role, code, enabled, signal), 'Role permissions updated.'))
+          () => void operate(signal => service.setRolePermission(role, code, enabled, signal), 'Role permissions updated.')
+            .then(saved => { if (saved) onPermissionsChange?.() }))
       }} /> : <ResourceState resource={matrixResource} label="role permissions" />)}
 
-    {panel?.kind === 'details' && target && <StaffDetails row={target} departments={departments} busy={busy} error={action.error?.message}
+    {panel?.kind === 'details' && target && <StaffDetails row={target} departments={departments} canAssign={mayManageDepartments} canOpenHours={can('manageWorkingHours')} busy={busy} error={action.error?.message}
       canDeactivate={canChangeAccess(target.account)} own={identified === target.account.id} onClose={() => { action.clear(); setPanel(null) }}
       onEdit={() => setPanel({ kind: 'edit', id: target.account.id })} onPassword={() => setPanel({ kind: 'password', id: target.account.id })} onToggle={() => toggle(target.account)}
       onDepartment={departmentId => confirm({ title: 'Update department assignment?', description: 'Apply this department assignment to ' + target.account.displayName + '.',
         action: 'Update assignment' }, () => void operate(signal => service.assignDepartment(target.account.id, departmentId, signal), 'Department assignment saved.'))} />}
     {(panel?.kind === 'create' || panel?.kind === 'edit' && target) && accounts && <StaffAccountDialog key={target?.account.id ?? 'new'} service={service}
       account={target?.account} accounts={accounts} roles={roles.filter(role => role !== 'Doctor' || distinctDoctor || target?.account.role === 'Doctor')} labelRole={labelRole}
-      roleLocked={Boolean(target && !canChangeAccess(target.account))} signedIn={Boolean(username)} onClose={() => setPanel(null)}
+      usernameLocked={Boolean(target && !canRename)} roleLocked={Boolean(target && !canChangeAccess(target.account))} signedIn={Boolean(username)} onClose={() => setPanel(null)}
       onSaved={saved => {
         if (target && username && identified === target.account.id && saved.username !== username) onRenameSelf?.(username, saved.username)
         setPanel(null); refresh()
@@ -233,8 +248,8 @@ function StaffOverview({ rows, activity, busy, onOpen, onEdit }: {
   </>
 }
 
-function StaffDetails({ row, departments, busy, own, error, canDeactivate, onClose, onEdit, onPassword, onToggle, onDepartment }: {
-  row: Row; departments?: ApiDepartment[]; busy: boolean; own: boolean; error?: string; canDeactivate: boolean
+function StaffDetails({ row, departments, canAssign, canOpenHours, busy, own, error, canDeactivate, onClose, onEdit, onPassword, onToggle, onDepartment }: {
+  row: Row; departments?: ApiDepartment[]; canAssign: boolean; canOpenHours: boolean; busy: boolean; own: boolean; error?: string; canDeactivate: boolean
   onClose: () => void; onEdit: () => void; onPassword: () => void; onToggle: () => void; onDepartment: (id: string | null) => void
 }) {
   const { account, doctor } = row
@@ -247,14 +262,15 @@ function StaffDetails({ row, departments, busy, own, error, canDeactivate, onClo
       <dt>Title</dt><dd>{account.title || '–'}</dd>
       <dt>Role</dt><dd>{row.role}</dd>
       {isPhysicianRole(account.role) && <><dt>Specialty</dt><dd>{account.specialty || 'Not specified'}</dd></>}
+      {isPhysicianRole(account.role) && departments && !canAssign && <><dt>Department</dt><dd>{row.department ?? 'Unassigned'}</dd></>}
       {account.createdAt && <><dt>Account created</dt><dd>{formatDate(account.createdAt)}</dd></>}
     </dl>
     {doctor && <><h3>Duty</h3><dl className="detail-list">
       <dt>Status</dt><dd><AvailabilityLabel value={doctor.availability} /></dd>
       <dt>On duty until</dt><dd>{doctor.dutyUntil ? formatDateTime(doctor.dutyUntil) : 'Not on duty'}</dd>
       <dt>Next shift</dt><dd>{doctor.nextDutyAt ? formatDateTime(doctor.nextDutyAt) : 'No shift planned'}</dd>
-    </dl><p><a href={'#' + workingHoursPath}>Doctor working hours</a></p></>}
-    {isPhysicianRole(account.role) && departments && <SelectField label="Department" value={account.departmentId ?? ''} disabled={busy}
+    </dl>{canOpenHours && <p><a href={'#' + workingHoursPath}>Doctor working hours</a></p>}</>}
+    {isPhysicianRole(account.role) && departments && canAssign && <SelectField label="Department" value={account.departmentId ?? ''} disabled={busy}
       onChange={event => onDepartment(event.target.value || null)}>
       <option value="">Unassigned</option>
       {account.departmentId && !departments.some(item => item.id === account.departmentId) && <option value={account.departmentId} disabled>Current department unavailable</option>}

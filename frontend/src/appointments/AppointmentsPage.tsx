@@ -2,6 +2,7 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { appointmentsPath } from '../auth/routing'
 import { DateField } from '../components/DateField'
 import { useFeedback } from '../components/FeedbackProvider'
+import { MissingPermission } from '../components/MissingPermission'
 import { useReportRefresh, type RefreshReport } from '../components/refreshFeedback'
 import { formatDateOnly, isDateOnly } from '../components/dateOnly'
 import { useResource } from '../components/useResource'
@@ -14,29 +15,44 @@ import { DailyTimeline } from './DailyTimeline'
 import { formatHospitalDate, hospitalDate, slotTime, type AppointmentService, type AppointmentStatus, type DaySlot, type PatientChoice, type ScheduleItem } from './model'
 import { bookableSlot, SlotPicker, useDaySlots } from './SlotPicker'
 
-export function AppointmentsPage({ service, examinations, demo, canCheckIn, refreshVersion = 0, reportRefresh }: {
-  service: AppointmentService | null; examinations: ExaminationService | null; demo: boolean; canCheckIn: boolean
+// Her işlem ayrı bir izindir. İzni olmayan işlem ve bölüm ekranda yer almaz.
+export interface AppointmentAccess {
+  view: boolean; book: boolean; cancel: boolean; reschedule: boolean; checkIn: boolean; findPatients: boolean
+}
+
+export function describeAppointmentAccess({ book, cancel, reschedule, checkIn }: AppointmentAccess) {
+  const actions = [book && 'book', cancel && 'cancel', reschedule && 'reschedule', checkIn && 'check in'].filter(Boolean) as string[]
+  const last = actions.pop()
+  if (!last) return 'Review the appointments of a doctor.'
+  const text = actions.length ? actions.join(', ') + ' or ' + last : last
+  return text[0].toUpperCase() + text.slice(1) + (checkIn ? ' a patient.' : ' appointments.')
+}
+
+export function AppointmentsPage({ service, examinations, demo, access, refreshVersion = 0, reportRefresh }: {
+  service: AppointmentService | null; examinations: ExaminationService | null; demo: boolean; access: AppointmentAccess
   refreshVersion?: number; reportRefresh?: RefreshReport
 }) {
-  return <WorkflowPage path={appointmentsPath} demo={demo}>
-    {service ? <AppointmentWorkflow service={service} examinations={canCheckIn ? examinations : null} demo={demo} 
+  const canCheckIn = access.checkIn && examinations !== null
+  return <WorkflowPage path={appointmentsPath} description={describeAppointmentAccess({ ...access, checkIn: canCheckIn })} demo={demo}>
+    {service ? <AppointmentWorkflow service={service} examinations={canCheckIn ? examinations : null} demo={demo} access={access}
       refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
       : <Alert>The appointment service is unavailable for this sign-in.</Alert>}
   </WorkflowPage>
 }
 
 export function AppointmentRowActions({ status, busy, onCancel, onReschedule, onCheckIn }: {
-  status: AppointmentStatus; busy: boolean; onCancel: () => void; onReschedule: () => void; onCheckIn?: () => void
+  status: AppointmentStatus; busy: boolean; onCancel?: () => void; onReschedule?: () => void; onCheckIn?: () => void
 }) {
-  return <div className="admin-actions">{status === 'SCHEDULED' ? <>
-    <Button variant="danger" disabled={busy} onClick={onCancel}>Cancel</Button>
-    <Button variant="secondary" disabled={busy} onClick={onReschedule}>Reschedule</Button>
+  const available = onCancel || onReschedule || onCheckIn
+  return <div className="admin-actions">{status === 'SCHEDULED' && available ? <>
+    {onCancel && <Button variant="danger" disabled={busy} onClick={onCancel}>Cancel</Button>}
+    {onReschedule && <Button variant="secondary" disabled={busy} onClick={onReschedule}>Reschedule</Button>}
     {onCheckIn && <Button variant="secondary" disabled={busy} onClick={onCheckIn}>Check in</Button>}
   </> : <span className="muted">—</span>}</div>
 }
 
-function AppointmentWorkflow({ service, examinations, demo, refreshVersion, reportRefresh }: {
-  service: AppointmentService; examinations: ExaminationService | null; demo: boolean
+function AppointmentWorkflow({ service, examinations, demo, access, refreshVersion, reportRefresh }: {
+  service: AppointmentService; examinations: ExaminationService | null; demo: boolean; access: AppointmentAccess
   refreshVersion: number; reportRefresh?: RefreshReport
 }) {
   const today = hospitalDate()
@@ -57,8 +73,9 @@ function AppointmentWorkflow({ service, examinations, demo, refreshVersion, repo
   const doctors = useResource(department ? loadDoctors : null, refreshVersion)
   const loadSchedule = useCallback((signal: AbortSignal) => service.schedule({ clinicianId: clinician, date }, signal), [service, clinician, date])
   const version = revision + refreshVersion
-  const schedule = useResource(clinician && isDateOnly(date) ? loadSchedule : null, version)
-  const slots = useDaySlots(service, clinician, date, version)
+  const schedule = useResource(access.view && clinician && isDateOnly(date) ? loadSchedule : null, version)
+  const canBook = access.book && access.findPatients
+  const slots = useDaySlots(service, canBook ? clinician : '', date, version)
   const moveSlots = useDaySlots(service, move?.clinicianId ?? '', targetDate, version)
   const bookable = bookableSlot(slots, slot)
   const reschedulable = bookableSlot(moveSlots, targetSlot)
@@ -91,10 +108,11 @@ function AppointmentWorkflow({ service, examinations, demo, refreshVersion, repo
 
   return <div className="appointment-layout">
     <Card>
-      <h2>Book an Appointment</h2>
+      <h2>{canBook ? 'Book an Appointment' : 'Find Appointments'}</h2>
+      {access.book && !access.findPatients && <MissingPermission permissions={['searchPatients']} subject="Booking an appointment" />}
       <div className="booking-form">
         <section className="booking-step" aria-labelledby="booking-doctor">
-          <h3 id="booking-doctor">1. Doctor and date</h3>
+          <h3 id="booking-doctor">{canBook ? '1. ' : ''}Doctor and date</h3>
           <div className="booking-fields">
             <Resource resource={departments} loading="Loading departments…">{rows => rows.length ?
               <SelectField label="Department" value={department} disabled={action.busy} onChange={event => {
@@ -113,11 +131,11 @@ function AppointmentWorkflow({ service, examinations, demo, refreshVersion, repo
               onValueChange={value => { setDate(value); resetSelection() }} />
           </div>
         </section>
-        <section className="booking-step" aria-labelledby="booking-patient">
+        {canBook && <section className="booking-step" aria-labelledby="booking-patient">
           <h3 id="booking-patient">2. Patient</h3>
           <PatientPicker service={service} disabled={action.busy} selected={patient} onSelect={setPatient} />
-        </section>
-        <form className="booking-step" aria-labelledby="booking-time" onSubmit={book}>
+        </section>}
+        {canBook && <form className="booking-step" aria-labelledby="booking-time" onSubmit={book}>
           <h3 id="booking-time">3. Time</h3>
           {!clinician ? <p className="muted">Select a doctor to see the time slots.</p>
             : date && date < today ? <p className="muted">Choose today or a future date to book an appointment.</p>
@@ -126,11 +144,11 @@ function AppointmentWorkflow({ service, examinations, demo, refreshVersion, repo
             {patient && bookable && <p className="muted">{patient.name} · {formatHospitalDate(bookable.startsAt)}, {slotTime(bookable)}</p>}
             <Button type="submit" loading={action.busy} disabled={action.busy || !patient || !bookable || !clinician}>Book appointment</Button>
           </div>
-        </form>
+        </form>}
       </div>
     </Card>
     <div className="sprint-stack">
-      {move && <Card><h2>Reschedule Appointment</h2>
+      {move && access.reschedule && <Card><h2>Reschedule Appointment</h2>
         <p>{move.patientName} · {move.clinicianName} · Currently {formatHospitalDate(move.startsAt)}, {slotTime(move)}</p>
         <form className="booking-form" onSubmit={event => {
           event.preventDefault()
@@ -149,25 +167,27 @@ function AppointmentWorkflow({ service, examinations, demo, refreshVersion, repo
             <Button type="submit" disabled={action.busy || !reschedulable}>Save new time</Button></div>
         </form>
       </Card>}
-      <Card>
+      {!access.view && (access.cancel || access.reschedule || access.checkIn)
+        && <MissingPermission permissions={['viewAppointments']} subject="Selecting an existing appointment" />}
+      {access.view && <Card>
         <h2 id="appointments-table">{clinician && isDateOnly(date) ? 'Appointments on ' + formatDateOnly(date) : 'Appointments'}</h2>
         {!clinician || !isDateOnly(date) ? <p className="muted">Select a doctor and date to view appointments.</p>
           : <Resource resource={schedule} loading="Loading appointments…">{rows => rows.length
             ? <DailyTimeline rows={rows} labelledBy="appointments-table" actions={row =>
                 <AppointmentRowActions status={row.status} busy={action.busy}
-                  onCancel={() => {
+                  onCancel={access.cancel ? () => {
                     confirm({ title: 'Cancel appointment?', description: 'Cancel the appointment for ' + row.patientName + ' at ' + slotTime(row) + '.',
                       action: 'Cancel appointment', danger: true }, () => void action.run(signal => service.cancel(row.id, signal), () => {
                       setMove(null); refresh(); return prefix + 'Appointment cancelled for ' + row.patientName + '.'
                     }, refreshOnConflict))
-                  }}
-                  onReschedule={() => {
+                  } : undefined}
+                  onReschedule={access.reschedule ? () => {
                     setMove(row); setTargetDate(date >= today ? date : today); setTargetSlot(null); action.clear()
-                  }}
+                  } : undefined}
                   onCheckIn={demo && examinations && date === today ? () => {
                     void action.run(() => examinations.checkIn(row.id), () => { refresh(); return 'Demo: Patient checked in and marked Waiting.' }, refreshOnConflict)
                   } : undefined} />} /> : <p role="status">No appointments match this doctor and date.</p>}</Resource>}
-      </Card>
+      </Card>}
     </div>
   </div>
 }
