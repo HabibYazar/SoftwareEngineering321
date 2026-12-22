@@ -7,7 +7,7 @@ info:
     Week 8 MVP: login, roles/audit foundations, patient registration/search,
     clinician directory, appointments, outpatient examination and EMR.
     Week 10 final: laboratory requests, results and physician review.
-    Implemented in the backend: GET /health, POST /auth/login, POST /auth/logout,
+    Implemented in the backend: GET /health, POST /auth/login, POST /auth/logout, GET /auth/session,
     POST /patients, GET /patients, GET /patients/{patientId},
     PUT /patients/{patientId}, GET /departments and GET /staff; Sprint 3: the
     /appointments operations, clinical notes, ICD-10 subset, medical history,
@@ -97,6 +97,26 @@ paths:
       responses:
         '204': { description: Signed out }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/session:
+    get:
+      tags: [Authentication]
+      operationId: getCurrentSession
+      summary: Current session with the permissions of its role (US-02, US-05, implemented)
+      description: |
+        Any signed-in staff member, no permission needed. Returns the permission codes the role
+        holds in the role-permission matrix at the time of the request (Administrator: every code),
+        in the order of the permission catalogue. The frontend builds its menu and pages from this
+        list after sign-in and reads it again while the user works, so that a granted or revoked
+        permission appears without a new sign-in. It does not extend the session and is not audited.
+        The backend still checks the permission of every request itself.
+      responses:
+        '200':
+          description: The session of the bearer token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrentSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /patients:
     get:
       tags: [Patients]
@@ -233,6 +253,59 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /staff/{staffMemberId}/working-hours:
+    parameters:
+      - in: path
+        name: staffMemberId
+        required: true
+        description: Staff member with the role Physician or Doctor (Clinician.id)
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Staff, Appointments]
+      operationId: getWorkingHours
+      summary: Weekly working hours of a physician (US-10, implemented)
+      description: |
+        Requires DEPARTMENT_MANAGE (Administrator). The weekly schedule in hospital time
+        (Europe/Istanbul), ordered by day and start; ranges is empty while no hours are set.
+        Unknown staff and staff who are neither Physician nor Doctor return 404 (CLINICIAN_NOT_FOUND).
+      responses:
+        '200':
+          description: Weekly schedule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkingHours' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    put:
+      tags: [Staff, Appointments]
+      operationId: replaceWorkingHours
+      summary: Replace the weekly working hours of a physician (US-10, implemented)
+      description: |
+        Requires DEPARTMENT_MANAGE (Administrator). The request holds the whole week: ranges that
+        are left out are removed, and an empty list removes every working hour. A day can have
+        several ranges, for example before and after a lunch break. Ranges of the same day must
+        not overlap (400, field ranges, code Overlap); back-to-back ranges are allowed. end must be
+        after start (400 BeforeStart). At most 50 ranges (400 Size). Free appointment slots follow
+        the new hours at once; existing appointments don't change. Audited by the database.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkingHours' }
+      responses:
+        '200':
+          description: Saved weekly schedule, ordered by day and start
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkingHours' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /departments:
     get:
@@ -2232,6 +2305,17 @@ components:
         role:
           type: string
           enum: [Administrator, Receptionist, Physician, Nurse, PatientCareAssistant, LabTechnician, CleaningStaff, Doctor]
+    CurrentSession:
+      type: object
+      required: [username, role, expiresAt, permissions]
+      properties:
+        username: { type: string }
+        role: { $ref: '#/components/schemas/StaffRole' }
+        expiresAt: { type: string, format: date-time, description: Absolute expiry of the token }
+        permissions:
+          type: array
+          description: Permission codes from the catalogue (PermissionInfo.code)
+          items: { type: string }
     RelativeInformation:
       type: object
       required: [fullName, relationship, phone]
@@ -2315,6 +2399,26 @@ components:
         id: { type: string, format: uuid }
         displayName: { type: string }
         department: { type: string }
+    WorkingHours:
+      type: object
+      required: [ranges]
+      properties:
+        ranges:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/WorkingHoursRange' }
+    WorkingHoursRange:
+      type: object
+      description: One working period on one day of the week, in hospital time
+      required: [dayOfWeek, start, end]
+      properties:
+        dayOfWeek: { type: integer, minimum: 1, maximum: 7, description: ISO day of the week (1 = Monday, 7 = Sunday) }
+        start: { type: string, pattern: '^([01][0-9]|2[0-3]):(00|15|30|45)$', example: '09:00' }
+        end:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):(00|15|30|45)$'
+          description: After start on the same day
+          example: '12:30'
     NewAppointment:
       type: object
       required: [patientId, clinicianId, startsAt, endsAt]
