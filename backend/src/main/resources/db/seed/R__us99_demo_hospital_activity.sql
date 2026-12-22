@@ -50,7 +50,8 @@ INSERT INTO demo_specialties VALUES
 ('Ortopedi ve Travmatoloji',      ARRAY['Ortopedi ve Travmatoloji', 'El Cerrahisi', 'Artroskopik Cerrahi']),
 ('İç Hastalıkları',               ARRAY['İç Hastalıkları', 'Gastroenteroloji', 'Endokrinoloji', 'Nefroloji']),
 ('Göz Hastalıkları',              ARRAY['Göz Hastalıkları', 'Retina']),
-('Çocuk Sağlığı ve Hastalıkları', ARRAY['Çocuk Sağlığı ve Hastalıkları', 'Neonatoloji', 'Çocuk Kardiyolojisi']);
+('Çocuk Sağlığı ve Hastalıkları', ARRAY['Çocuk Sağlığı ve Hastalıkları', 'Neonatoloji', 'Çocuk Kardiyolojisi']),
+('Acil Tıp',                      ARRAY['Acil Tıp']);
 
 UPDATE staff_members s
    SET specialty = coalesce(x.names[1 + pg_temp.demo_pick('specialty:' || s.id, cardinality(x.names))], d.department)
