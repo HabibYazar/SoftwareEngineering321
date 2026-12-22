@@ -173,4 +173,21 @@ class AppointmentBookingApiTest {
         }
         assertThat(appointments.count()).isZero();
     }
+
+    /** US-05: the historical doctor lookup is limited to staff who may view any doctor's schedule. */
+    @Test
+    void historicalClinicianLookupRequiresAppointmentViewPermission() throws Exception {
+        book(body()).andExpect(status().isCreated());
+
+        mvc.perform(get("/api/v1/appointments/history-clinicians").header(HttpHeaders.AUTHORIZATION, bearer(receptionist)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(InMemoryAppointmentRepository.CLINICIAN.toString()))
+            .andExpect(jsonPath("$[0].displayName").value("Dr. Deneme Hekim"));
+        mvc.perform(get("/api/v1/appointments/history-clinicians")).andExpect(status().isUnauthorized());
+        for (StaffRole role : new StaffRole[] {StaffRole.PHYSICIAN, StaffRole.NURSE, StaffRole.LAB_TECHNICIAN,
+                StaffRole.PATIENT_CARE_ASSISTANT, StaffRole.CLEANING_STAFF}) {
+            mvc.perform(get("/api/v1/appointments/history-clinicians").header(HttpHeaders.AUTHORIZATION, bearer(loginAs(mvc, role))))
+                .andExpect(status().isForbidden());
+        }
+    }
 }

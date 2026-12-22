@@ -209,6 +209,10 @@ paths:
         code Immutable), for every role including Administrator. A successful update is
         recorded in the audit log (RECORD_UPDATE) with the before/after values of the
         changed fields, in the same database transaction.
+        Optimistic locking: the update applies only when version equals the stored
+        Patient.version (checked atomically in the UPDATE). Otherwise nothing changes,
+        nothing is audited and 409 PATIENT_VERSION_CONFLICT is returned; the client must
+        reload the record. A successful update returns the incremented version.
       parameters:
         - $ref: '#/components/parameters/patientId'
       requestBody:
@@ -226,6 +230,16 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The patient was changed by another user after it was read
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              example:
+                title: Patient was modified
+                status: 409
+                code: PATIENT_VERSION_CONFLICT
+                detail: This patient was changed by another user. Reload the record before saving.
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /staff:
     get:
@@ -1514,6 +1528,28 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /appointments/history-clinicians:
+    get:
+      tags: [Appointments]
+      operationId: listHistoricalClinicians
+      summary: Doctors that have appointments, including deactivated doctors (US-05, implemented)
+      description: |
+        Requires APPOINTMENT_VIEW. Lists every staff member who is the physician of at least one
+        appointment, whether or not the doctor is still active, ordered by display name. It lets
+        authorised staff open GET /appointments?clinicianId=... and cancel existing appointments of
+        a deactivated doctor. It never makes a doctor bookable: slots and POST /appointments still
+        return 404 CLINICIAN_NOT_FOUND for an inactive doctor. No patient data.
+      responses:
+        '200':
+          description: Doctors with appointment history
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HistoricalClinician' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /appointments/slots:
     get:
       tags: [Appointments]
@@ -2361,7 +2397,9 @@ components:
       description: |
         US-08: same fields and validation as NewPatient, but nationalId is optional
         and, if present, must equal the stored value (it can never be changed).
-      required: [firstName, lastName, dateOfBirth, gender, phone, address, conditionLevel]
+        version is the Patient.version the client read; a missing or negative value
+        returns 400 (field version) and a stale value returns 409 PATIENT_VERSION_CONFLICT.
+      required: [firstName, lastName, dateOfBirth, gender, phone, address, conditionLevel, version]
       properties:
         firstName: { type: string, minLength: 1, maxLength: 100 }
         lastName: { type: string, minLength: 1, maxLength: 100 }
@@ -2372,6 +2410,7 @@ components:
         address: { type: string, minLength: 1, maxLength: 500 }
         conditionLevel: { type: string, enum: [MILD, MODERATE, ADVANCED] }
         relativeInformation: { $ref: '#/components/schemas/RelativeInformation' }
+        version: { type: integer, format: int64, minimum: 0, description: Version obtained from the most recent GET }
       allOf:
         - if:
             properties:
@@ -2383,9 +2422,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/NewPatient'
         - type: object
-          required: [id]
+          required: [id, version]
           properties:
             id: { type: string, format: uuid }
+            version: { type: integer, format: int64, minimum: 0 }
     Department:
       type: object
       required: [id, name]
@@ -2433,6 +2473,12 @@ components:
       properties:
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time, description: Must be exactly 15 minutes after startsAt }
+    HistoricalClinician:
+      type: object
+      required: [id, displayName]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string, minLength: 1 }
     AppointmentSlot:
       type: object
       required: [startsAt, endsAt]

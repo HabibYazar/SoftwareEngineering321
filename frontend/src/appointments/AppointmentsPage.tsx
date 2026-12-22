@@ -57,6 +57,7 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
 }) {
   const today = hospitalDate()
   const [department, setDepartment] = useState('')
+  const [historyMode, setHistoryMode] = useState(false)
   const [clinician, setClinician] = useState('')
   const [date, setDate] = useState(today)
   const [patient, setPatient] = useState<PatientChoice | null>(null)
@@ -70,16 +71,21 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
   const loadDepartments = useCallback((signal: AbortSignal) => service.departments(signal), [service])
   const departments = useResource(loadDepartments, refreshVersion)
   const loadDoctors = useCallback((signal: AbortSignal) => service.clinicians(department, signal), [service, department])
-  const doctors = useResource(department ? loadDoctors : null, refreshVersion)
+  const doctors = useResource(!historyMode && department ? loadDoctors : null, refreshVersion)
+  const loadHistory = useCallback(
+    (signal: AbortSignal) => service.historicalClinicians!(signal), [service])
+  const historicalDoctors = useResource(
+    historyMode && access.view && service.historicalClinicians ? loadHistory : null,
+    refreshVersion)
   const loadSchedule = useCallback((signal: AbortSignal) => service.schedule({ clinicianId: clinician, date }, signal), [service, clinician, date])
   const version = revision + refreshVersion
   const schedule = useResource(access.view && clinician && isDateOnly(date) ? loadSchedule : null, version)
-  const canBook = access.book && access.findPatients
+  const canBook = !historyMode && access.book && access.findPatients
   const slots = useDaySlots(service, canBook ? clinician : '', date, version)
   const moveSlots = useDaySlots(service, move?.clinicianId ?? '', targetDate, version)
   const bookable = bookableSlot(slots, slot)
   const reschedulable = bookableSlot(moveSlots, targetSlot)
-  const states = [departments, doctors, schedule, slots, moveSlots].map(resource => resource.state.status)
+  const states = [departments, doctors, historicalDoctors, schedule, slots, moveSlots].map(resource => resource.state.status)
   useReportRefresh(reportRefresh, refreshVersion, action.busy || states.includes('loading') ? 'loading' : states.includes('error') ? 'error' : 'success', demo)
   const prefix = demo ? 'Demo: ' : ''
 
@@ -113,19 +119,39 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
       <div className="booking-form">
         <section className="booking-step" aria-labelledby="booking-doctor">
           <h3 id="booking-doctor">{canBook ? '1. ' : ''}Doctor and date</h3>
+          {access.view && service.historicalClinicians && <Button
+            variant="secondary" disabled={action.busy}
+            onClick={() => {
+              setHistoryMode(value => !value)
+              setClinician('')
+              resetSelection()
+            }}>
+            {historyMode ? 'Back to active doctors' : 'Find appointments of historical doctors'}
+          </Button>}
+          {historyMode && <p className="muted">
+            Historical lookup only. Appointments can be viewed and cancelled; new bookings and rescheduling are unavailable in this mode.
+          </p>}
           <div className="booking-fields">
-            <Resource resource={departments} loading="Loading departments…">{rows => rows.length ?
+            {!historyMode && <Resource resource={departments} loading="Loading departments…">{rows => rows.length ?
               <SelectField label="Department" value={department} disabled={action.busy} onChange={event => {
                 setDepartment(event.target.value); setClinician(''); resetSelection()
               }}><option value="">Select a department</option>{rows.map(row => <option key={row.id}>{row.name}</option>)}</SelectField>
-              : <p role="status">No active departments are available.</p>}</Resource>
-            {doctors.state.status === 'success' && doctors.state.data.length === 0
+              : <p role="status">No active departments are available.</p>}</Resource>}
+            {historyMode && <Resource resource={historicalDoctors} loading="Loading historical doctors…">
+              {rows => <SelectField label="Doctor with appointment history"
+                value={clinician} disabled={action.busy}
+                onChange={event => { setClinician(event.target.value); resetSelection() }}>
+                <option value="">Select a doctor</option>
+                {rows.map(row => <option key={row.id} value={row.id}>{row.displayName}</option>)}
+              </SelectField>}
+            </Resource>}
+            {!historyMode && (doctors.state.status === 'success' && doctors.state.data.length === 0
               ? <p role="status">No doctors are available in this department.</p>
               : doctors.state.status === 'error' ? <Resource resource={doctors}>{() => null}</Resource>
               : <SelectField label="Doctor" value={clinician} disabled={action.busy || doctors.state.status !== 'success'} onChange={event => {
                 setClinician(event.target.value); resetSelection()
               }}><option value="">{doctors.state.status === 'loading' ? 'Loading doctors…' : department ? 'Select a doctor' : 'Select a department first'}</option>
-                {doctors.state.status === 'success' && doctors.state.data.map(row => <option key={row.id} value={row.id}>{row.displayName}</option>)}</SelectField>}
+                {doctors.state.status === 'success' && doctors.state.data.map(row => <option key={row.id} value={row.id}>{row.displayName}</option>)}</SelectField>)}
             <DateField label="Appointment date" value={date} today={today} disabled={action.busy}
               error={date && !isDateOnly(date) ? 'Enter a valid appointment date.' : undefined}
               onValueChange={value => { setDate(value); resetSelection() }} />
@@ -181,7 +207,7 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
                       setMove(null); refresh(); return prefix + 'Appointment cancelled for ' + row.patientName + '.'
                     }, refreshOnConflict))
                   } : undefined}
-                  onReschedule={access.reschedule ? () => {
+                  onReschedule={access.reschedule && !historyMode ? () => {
                     setMove(row); setTargetDate(date >= today ? date : today); setTargetSlot(null); action.clear()
                   } : undefined}
                   onCheckIn={demo && examinations && date === today ? () => {

@@ -68,6 +68,8 @@ public class HttpSecurityConfiguration {
                 // US-14: kendi programı (hekim) veya US-12/US-13 için seçilen doktorun programı.
                 .requestMatchers(HttpMethod.GET, "/api/v1/appointments")
                     .hasAnyAuthority(Permission.APPOINTMENT_VIEW_OWN.authority(), Permission.APPOINTMENT_VIEW.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/appointments/history-clinicians")
+                    .hasAuthority(Permission.APPOINTMENT_VIEW.authority())
                 // US-12: iptal.
                 .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/cancel")
                     .hasAuthority(Permission.APPOINTMENT_CANCEL.authority())

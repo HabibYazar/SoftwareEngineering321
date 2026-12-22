@@ -139,6 +139,7 @@ export function isPatientId(value: unknown): value is string {
 export function isPatient(value: unknown): value is Patient {
   if (!isRecord(value)
     || !isPatientId(value.id)
+    || (value.version !== undefined && (typeof value.version !== "number" || !Number.isSafeInteger(value.version) || value.version < 0))
     || typeof value.nationalId !== 'string' || !nationalIdPattern.test(value.nationalId)
     || !isDateOnly(value.dateOfBirth) || value.dateOfBirth < earliestPatientBirthDate || !isConditionLevel(value.conditionLevel)
     || !patientTextFields.every(field => isValidText(value[field], fieldLimits[field]))) return false

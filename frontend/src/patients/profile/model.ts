@@ -5,6 +5,7 @@ import { validatePatientDetails, type PatientDetailsDraft, type PatientDetailsEr
 // Arayüz içi güncelleme modeli, değişmez hasta kimliklerini alan listesine almaz.
 export type PatientProfileChanges = Omit<NewPatient, 'nationalId' | 'relativeInformation'> & {
   relativeInformation: RelativeInformation | null
+  version: number
 }
 
 export interface PatientProfileService {
@@ -24,6 +25,7 @@ const messages = {
   pending: 'Patient profiles are unavailable because the backend database is not configured.',
   identity: 'The national ID cannot be changed.',
   unavailable: 'Saving profile changes is currently unavailable.',
+  conflict: 'Another user updated this patient. Reload the profile before saving again.',
 }
 
 export class PatientProfileError extends Error {
@@ -63,5 +65,9 @@ export function validateProfile(draft: PatientDetailsDraft, includeRelative: boo
   { payload: PatientProfileChanges } | { errors: PatientDetailsErrors } {
   const result = validatePatientDetails(draft, includeRelative, { phone: patient?.phone, relativePhone: patient?.relativeInformation?.phone })
   if ('errors' in result) return result
-  return { payload: { ...result.payload, relativeInformation: result.payload.relativeInformation ?? null } }
+  return { payload: {
+    ...result.payload,
+    relativeInformation: result.payload.relativeInformation ?? null,
+    version: patient?.version ?? 0,
+  } }
 }

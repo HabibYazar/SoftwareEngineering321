@@ -128,6 +128,13 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
             .toList();
     }
 
+    /** Like the SQL adapter: every clinician that has an appointment, bookable or not. */
+    @Override
+    public List<HistoricalClinician> historicalClinicians() {
+        return appointments.values().stream().map(Appointment::clinicianId).distinct().sorted()
+            .map(id -> new HistoricalClinician(id, "Dr. Deneme Hekim")).toList();
+    }
+
     public Appointment get(UUID id) {
         return appointments.get(id);
     }
