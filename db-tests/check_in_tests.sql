@@ -1,7 +1,7 @@
 -- =============================================================================
 -- HMS Community | acceptance tests for V27: patient check-in, status WAITING (US-16)
 -- Requirements: SRS DR-16.1 to DR-16.4
--- Run against a database migrated to V27 or later (without db/seed), as the migration owner:
+-- Run against a database migrated to V29 or later (without db/seed), as the migration owner:
 --     psql -X -v ON_ERROR_STOP=1 -f db-tests/check_in_tests.sql
 -- Scenarios run as the backend role hms_app. Each scenario is undone after it runs.
 -- Everything runs in ONE transaction that is rolled back at the end (no test data kept).
@@ -80,10 +80,10 @@ SELECT ci_test.ok('US-16', 'Only the Administrator and the Receptionist hold APP
    WHERE p.code = 'APPOINTMENT_CHECK_IN') = 'Administrator,Receptionist');
 SELECT ci_test.ok('US-16', 'The permission catalogue names story US-16 and module appointments',
   EXISTS (SELECT 1 FROM permissions WHERE code = 'APPOINTMENT_CHECK_IN' AND story = 'US-16' AND module = 'appointments'));
-SELECT ci_test.ok('US-16', 'The appointment statuses are exactly the five of the SRS',
+SELECT ci_test.ok('US-16', 'The appointment statuses are exactly those of the SRS (NO_SHOW since V29)',
   (SELECT string_agg(m[1], ',' ORDER BY m[1])
    FROM pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([A-Z_]+)''', 'g') m
-   WHERE c.conname = 'ck_appointments_status') = 'CANCELLED,COMPLETED,IN_EXAMINATION,SCHEDULED,WAITING');
+   WHERE c.conname = 'ck_appointments_status') = 'CANCELLED,COMPLETED,IN_EXAMINATION,NO_SHOW,SCHEDULED,WAITING');
 
 -- ---------------------------------------------------------------------------- setup (trusted, synthetic)
 -- phys: Physician, docr: Doctor; both work every day 08:00-17:00. All appointments are tomorrow with phys,
