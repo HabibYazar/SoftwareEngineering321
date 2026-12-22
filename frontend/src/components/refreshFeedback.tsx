@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { workflowMessage } from '../sprintWorkflows/http'
 import { useFeedback, type Announce } from './FeedbackProvider'
 import { formatTimestamp } from './time'
-import { refreshOutcome, type RefreshRequest, type RegisterHeaderRefresh } from './refresh'
+import { combinedStatus, refreshOutcome, type RefreshRequest, type RegisterHeaderRefresh } from './refresh'
 import { Button } from './ui'
 import { useResource } from './useResource'
 
@@ -16,15 +16,23 @@ export function useReportRefresh(report: RefreshReport | undefined, version: num
   }, [demo, report, status, version])
 }
 
+/** Ekranda birlikte görünen başka bir kaynak: elle yenileme onu da yeniden okur ve sonucuna katar. */
+export type CompanionResource = Pick<ReturnType<typeof useResource<unknown>>, 'state' | 'retry'>
+
 export function useRefreshableResource<T>(load: ((signal: AbortSignal) => Promise<T>) | null,
-  label: string, demo: boolean, revision = 0,
+  label: string, demo: boolean, revision = 0, companions: CompanionResource[] = [],
 ) {
   const resource = useResource(load, revision)
   const { state, attempt, lastSuccess, retry } = resource
   const feedback = useFeedback()
   const manual = useRef<(RefreshRequest<typeof load> & { announce: Announce }) | null>(null)
   const active = { load, revision, attempt }
-  const outcome = manual.current ? refreshOutcome(manual.current, active, state.status) : null
+  const states = [state, ...companions.map(item => item.state)]
+  const status = combinedStatus(states.map(item => item.status))
+  const loading = status === 'loading'
+  const failed = states.find(item => item.status === 'error')
+  // Bütün kaynaklar bitmeden sonuç bildirilmez; biri okunamazsa yenileme başarılı sayılmaz.
+  const outcome = manual.current ? refreshOutcome(manual.current, active, status) : null
   const prefix = demo ? 'Demo: ' : ''
 
   useLayoutEffect(() => {
@@ -32,19 +40,20 @@ export function useRefreshableResource<T>(load: ((signal: AbortSignal) => Promis
     const announce = manual.current?.announce
     manual.current = null
     if (outcome === 'success') announce?.('success', prefix + label + ' refreshed.')
-    if (outcome === 'error' && state.status === 'error') {
-      announce?.('error', prefix + 'Could not refresh ' + label.toLowerCase() + '. ' + workflowMessage(state.error))
+    if (outcome === 'error' && failed?.status === 'error') {
+      announce?.('error', prefix + 'Could not refresh ' + label.toLowerCase() + '. ' + workflowMessage(failed.error))
     }
-  }, [label, outcome, prefix, state])
+  }, [label, outcome, prefix, failed])
 
   function refresh() {
-    if (manual.current || !load || state.status === 'loading' || !feedback.isCurrent()) return false
-    manual.current = { ...active, attempt: attempt + 1, announce: feedback.begin() }
-    retry()
+    if (manual.current || status === 'unavailable' || loading || !feedback.isCurrent()) return false
+    manual.current = { ...active, attempt: load ? attempt + 1 : attempt, announce: feedback.begin() }
+    if (load) retry()
+    for (const item of companions) if (item.state.status !== 'unavailable') item.retry()
     return true
   }
   return { ...resource, display: { ...resource, state: lastSuccess ?? state, retry: refresh },
-    refreshing: outcome === 'pending', refresh }
+    loading, refreshing: outcome === 'pending', refresh }
 }
 
 export function useHeaderRefresh(registerHeader: RegisterHeaderRefresh | undefined, onRefresh: () => void,

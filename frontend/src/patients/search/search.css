@@ -7,7 +7,7 @@
 }
 .patient-search-form legend { padding: 0; margin-bottom: var(--space-2); font-weight: 650; }
 .patient-search-modes, .patient-search-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.patient-search-actions { align-self: start; margin-top: 2rem; }
+.patient-search-actions { align-self: start; margin-top: 1.5rem; }
 .patient-search-actions .button { min-height: 48px; }
 .patient-search-actions button[type="submit"] { min-inline-size: 8rem; padding-inline: var(--space-6); }
 .patient-search-modes label {
@@ -17,6 +17,26 @@
 }
 .patient-search-modes label:has(:checked) { background: var(--accent-soft); border-color: var(--accent); }
 .patient-search-modes input { flex: none; accent-color: var(--accent); inline-size: 1.125rem; block-size: 1.125rem; }
+
+/* Ad aramasındaki uzun yatay görsel, sözcük başı seçeneğinin hemen üstündedir. */
+.patient-search-art { grid-column: 1 / -1; display: block; inline-size: 100%; block-size: clamp(5rem, 9vw, 7.25rem); border: 1px solid var(--border); border-radius: var(--control-radius); }
+.patient-search-form > .patient-prefix-option { grid-column: 1 / -1; justify-self: start; }
+.art-sky { fill: var(--info-bg); }
+.art-hill { fill: color-mix(in srgb, var(--series-1) 14%, var(--info-bg)); }
+.art-card { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+.art-tower { fill: color-mix(in srgb, var(--series-1) 22%, var(--surface)); stroke: color-mix(in srgb, var(--series-1) 45%, var(--border)); stroke-width: 1.5; }
+.art-cross, .art-dot { fill: var(--accent); }
+.art-window { fill: color-mix(in srgb, var(--series-1) 38%, var(--surface)); }
+.art-line { fill: none; stroke: var(--control-border); stroke-width: 5; stroke-linecap: round; opacity: 0.45; }
+.art-field { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+.art-glyph, .art-caret { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.art-caret { stroke-width: 2; }
+.art-text { fill: var(--text); font-size: 22px; font-weight: 600; }
+.art-match { fill: var(--accent); font-weight: 800; }
+.art-tree circle { fill: color-mix(in srgb, var(--series-3) 55%, var(--surface)); }
+.art-tree path { fill: none; stroke: var(--control-border); stroke-width: 3; }
+.art-lens { fill: color-mix(in srgb, var(--accent) 9%, transparent); stroke: var(--accent); stroke-width: 6; stroke-linecap: round; }
+.art-pulse { fill: none; stroke: var(--series-3); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Arama sonuçları, oturum kayıtları ve ek liste ayrı yüzeylerde kalır. */
 .patient-search-results { margin-top: var(--space-5); padding: var(--card-padding); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }

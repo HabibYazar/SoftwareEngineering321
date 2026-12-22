@@ -10,12 +10,14 @@ import { PatientResultList } from './PatientResultList'
 import { patientNameLimit, patientPrefixSearch, validatePatientQuery, type PatientQuery, type PatientSearchService, type SearchMode } from './model'
 import { createSearchRunner, type SearchState } from './searchRunner'
 import { patientSearchMockEnabled } from './service'
+import { SearchIllustration } from './SearchIllustration'
 import './search.css'
 
 interface PatientSearchPageProps {
   service: PatientSearchService
   refreshVersion: number
-  onRefreshReady: (ready: boolean) => void
+  /** ready: yinelenecek bir arama var. searching: arama şu anda sürüyor. */
+  onRefreshReady: (ready: boolean, searching?: boolean) => void
   reportRefresh?: RefreshReport
   active: boolean
   recentPatients: PatientSummary[]
@@ -47,7 +49,7 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
     onRefreshReady(false)
   }, [runner, onRefreshReady])
   useLayoutEffect(() => {
-    onRefreshReady(active && lastQuery.current !== null && state.status !== 'loading')
+    onRefreshReady(active && lastQuery.current !== null && state.status !== 'loading', active && state.status === 'loading')
   }, [active, onRefreshReady, state.status])
 
   // Ortak Refresh, yalnızca son gönderilen ve ölçütü değiştirilmemiş sorguyu yineler.
@@ -134,10 +136,6 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
             setInput(event.target.value)
             clearResults()
           }} />
-        {mode === 'name' && !patientSearchMockEnabled && <label className="patient-prefix-option">
-          <input type="checkbox" checked={prefixOnly} onChange={event => { setPrefixOnly(event.target.checked); clearResults() }} />
-          Match beginnings of name words
-        </label>}
         <div className="patient-search-actions">
           <Button type="submit" disabled={state.status === 'loading'} loading={state.status === 'loading'}>
             {state.status !== 'loading' && <Icon name="search" />}
@@ -149,6 +147,11 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
             focusQuery()
           }}>Clear</Button>
         </div>
+        {mode === 'name' && <SearchIllustration />}
+        {mode === 'name' && !patientSearchMockEnabled && <label className="patient-prefix-option">
+          <input type="checkbox" checked={prefixOnly} onChange={event => { setPrefixOnly(event.target.checked); clearResults() }} />
+          Match beginnings of name words
+        </label>}
       </form>
     </Card>
     <section className="patient-search-results" aria-labelledby="patient-results-heading">

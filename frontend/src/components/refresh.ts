@@ -10,6 +10,12 @@ export function headerRefreshForScope(scope: object,
   return page?.scope === scope ? page.controls : fallback
 }
 
+/** Birlikte yenilenen kaynakların ortak durumu: biri sürüyorsa bekler, biri okunamadıysa başarı sayılmaz. */
+export function combinedStatus(states: readonly ('loading' | 'unavailable' | 'success' | 'error')[]) {
+  const used = states.filter(status => status !== 'unavailable')
+  return !used.length ? 'unavailable' : used.includes('loading') ? 'loading' : used.includes('error') ? 'error' : 'success'
+}
+
 export function refreshOutcome<T>(
   requested: RefreshRequest<T>, active: RefreshRequest<T>,
   status: 'loading' | 'unavailable' | 'success' | 'error',

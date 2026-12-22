@@ -49,8 +49,8 @@ function ShiftPlanner({ service, demo, registerHeader }: { service: ShiftService
   const [view, setView] = useState<'table' | 'roster'>('table')
   const load = useCallback((signal: AbortSignal) => service.list(signal, window), [service, window])
   const loadDoctors = useCallback((signal: AbortSignal) => service.doctors(signal), [service])
-  const shifts = useRefreshableResource(load, 'Physician shifts', demo)
   const doctors = useResource(loadDoctors)
+  const shifts = useRefreshableResource(load, 'Physician shifts', demo, 0, [doctors])
   const [draft, setDraft] = useState<Draft | null>(null)
   const [error, setError] = useState('')
   const action = useAction()
@@ -80,10 +80,6 @@ function ShiftPlanner({ service, demo, registerHeader }: { service: ShiftService
 
   return <>
     <div className="shift-tools">
-      <div className="segmented" role="group" aria-label="View">
-        <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}>List</button>
-        <button type="button" aria-pressed={view === 'roster'} onClick={() => setView('roster')}>Roster</button>
-      </div>
       {!demo && <form className="filter-row" onSubmit={event => {
         event.preventDefault()
         const { from, to } = period
@@ -96,12 +92,16 @@ function ShiftPlanner({ service, demo, registerHeader }: { service: ShiftService
         <DateField label="To" value={period.to} today={today} onValueChange={to => setPeriod(previous => ({ ...previous, to }))} />
         <Button type="submit" variant="secondary" disabled={action.busy}>Show shifts</Button>
       </form>}
-      <RefreshControl label="Refresh shifts" pending={shifts.state.status === 'loading'} refreshing={shifts.refreshing}
+      <RefreshControl label="Refresh shifts" pending={shifts.loading} refreshing={shifts.refreshing}
         onRefresh={shifts.refresh} lastSuccess={shifts.lastSuccess} disabled={action.busy} registerHeader={registerHeader} />
+      <div className="segmented" role="group" aria-label="View">
+        <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}>List</button>
+        <button type="button" aria-pressed={view === 'roster'} onClick={() => setView('roster')}>Roster</button>
+      </div>
       <Button disabled={blocked} onClick={() => open(blank)}><Icon name="plus" /> Add shift</Button>
     </div>
     {periodError && <Alert tone="error">{periodError}</Alert>}
-    <Resource resource={doctors} loading="Loading doctors…">{people => <>
+    <Resource resource={{ ...doctors, state: doctors.lastSuccess ?? doctors.state }} loading="Loading doctors…">{people => <>
       <Resource resource={shifts.display} loading="Loading physician shifts…">{rows =>
         <ShiftBoard key={window.from + window.to} rows={rows} people={people} view={view} window={demo ? undefined : window} today={today} blocked={blocked}
           onEdit={edit} onRemove={remove} />}</Resource>

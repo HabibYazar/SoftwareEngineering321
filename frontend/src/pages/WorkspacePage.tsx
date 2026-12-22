@@ -6,6 +6,7 @@ import { appointmentsPath, bedCapacityPath, doctorsPath, laboratoryPath, physici
 import type { Role } from '../auth/types'
 import { Kpi } from '../components/charts/ChartCard'
 import { formatNumber, formatRate, Sparkline } from '../components/charts/Charts'
+import { HeadingText } from '../components/PageHeading'
 import type { RegisterHeaderRefresh } from '../components/refresh'
 import { formatTimestamp } from '../components/time'
 import { Card } from '../components/ui'
@@ -19,10 +20,8 @@ export function WorkspacePage({ role, granted, analytics, registerHeader }: {
   const empty = data && !data.patients && !data.appointments && !data.admissions && !data.beds && !data.staff && !data.laboratory
   return <section className="screen-page" aria-labelledby="page-title">
     <div className="page-heading">
-      <div>
-        <h1 id="page-title" tabIndex={-1}>Hospital Overview</h1>
-        <p className="muted">{data ? 'Updated ' + formatTimestamp(data.generatedAt) : 'Key figures across patient care, beds, staff and laboratory.'}</p>
-      </div>
+      <HeadingText icon="home" title="Hospital Overview"
+        description={data ? 'Updated ' + formatTimestamp(data.generatedAt) : 'Key figures across patient care, beds, staff and laboratory.'} />
       {analytics && !empty && <div className="page-actions">{control}</div>}
     </div>
     {notice}

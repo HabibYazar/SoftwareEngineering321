@@ -6,7 +6,7 @@ import { Pagination, SortHeader, useTable, type Sort } from '../components/DataT
 import { useFeedback } from '../components/FeedbackProvider'
 import type { RegisterHeaderRefresh } from '../components/refresh'
 import { MissingPermission } from '../components/MissingPermission'
-import { RefreshControl, useRefreshableResource } from '../components/refreshFeedback'
+import { RefreshControl, useHeaderRefresh, useRefreshableResource } from '../components/refreshFeedback'
 import { formatDateTime } from '../components/time'
 import { useResource } from '../components/useResource'
 import { Alert, Button, Card, Icon, TextField } from '../components/ui'
@@ -55,10 +55,15 @@ function AdmissionsWorkflow({ service, facility, canManage, canViewBeds, demo, r
   const { confirm } = useFeedback()
   const loadAdmissions = useCallback((signal: AbortSignal) => service.list(signal), [service])
   const loadBeds = useCallback((signal: AbortSignal) => service.availableBeds(signal), [service])
-  const admissions = useRefreshableResource(loadAdmissions, 'Admissions', demo, revision)
   // Boş yatak listesi doluluk iznine bağlıdır (GET /wards).
   const canAdmit = canManage && canViewBeds
   const beds = useResource(canAdmit ? loadBeds : null, revision)
+  const admissions = useRefreshableResource(loadAdmissions, 'Admissions', demo, revision, [beds])
+  // Harita, elle yenilemede listeyle birlikte yeniden okunur.
+  const [mapRefresh, setMapRefresh] = useState(0)
+  function manualRefresh() { if (admissions.refresh()) setMapRefresh(previous => previous + 1) }
+  // İlk yükleme başarısız olsa da ortak Refresh yeniden dener.
+  useHeaderRefresh(registerHeader, manualRefresh, admissions.loading || action.busy, admissions.refreshing)
   const prefix = demo ? 'Demo: ' : ''
   const refresh = () => setRevision(previous => previous + 1)
   const choices = beds.lastSuccess?.data ?? []
@@ -117,7 +122,7 @@ function AdmissionsWorkflow({ service, facility, canManage, canViewBeds, demo, r
       </form>
     </Card>}
     {facility && <Card className="sprint-stack"><h2>{canAdmit ? 'Select a Bed on the Map' : 'Bed Map'}</h2>
-      <FacilityMapView service={facility} revision={revision} behavior={{
+      <FacilityMapView service={facility} revision={revision + mapRefresh} behavior={{
         detailed: canViewBeds, ...(canAdmit ? { highlight: ['AVAILABLE'], pick: { bedId, canPick: element => element.bed?.status === 'AVAILABLE' && choices.some(bed => bed.id === element.bedId),
           onPick: element => { setWardId(element.wardId ?? ''); setBedId(element.bedId ?? '') } } } : {}),
         bedActions: element => canAdmit && element.bedId && element.bedId === bedId ? <p className="picked-bed" role="status"><Icon name="check" /> Selected for this admission.</p> : null,
@@ -126,9 +131,9 @@ function AdmissionsWorkflow({ service, facility, canManage, canViewBeds, demo, r
       }} /></Card>}
     <Resource resource={admissions.display} loading="Loading admissions…">{rows => <AdmissionTable rows={rows}
       busy={action.busy || admissions.state.status === 'loading'} onDischarge={canManage ? discharge : undefined}
-      toolbar={<RefreshControl label="Refresh admissions" pending={admissions.state.status === 'loading' || checking}
-        refreshing={admissions.refreshing} lastSuccess={admissions.lastSuccess} disabled={action.busy} registerHeader={registerHeader}
-        onRefresh={() => { if (admissions.refresh() && canAdmit) beds.retry() }} />} />}</Resource>
+      toolbar={<RefreshControl label="Refresh admissions" pending={admissions.loading}
+        refreshing={admissions.refreshing} lastSuccess={admissions.lastSuccess} disabled={action.busy}
+        onRefresh={manualRefresh} />} />}</Resource>
   </>
 }
 

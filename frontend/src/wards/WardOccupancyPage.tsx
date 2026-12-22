@@ -20,11 +20,10 @@ import { bedRows, BedTable } from './BedTable'
 export function WardOccupancyPage({ service, analytics, facility, demo, registerHeader }: {
   service: WardService | null; analytics?: AnalyticsService; facility?: FacilityService; demo: boolean; registerHeader?: RegisterHeaderRefresh
 }) {
-  const { data, loading, control, notice } = useRangeResource(analytics?.bedCapacity, 'Ward occupancy', registerHeader)
   const load = useCallback((signal: AbortSignal) => service!.list(signal), [service])
-  // Yatak listesi, doluluk verisiyle aynı anda yenilenir.
-  const revision = data ? Date.parse(data.generatedAt) : 0
-  const wards = useResource(service && (demo || data) ? load : null, revision)
+  // Yatak listesi ve harita, doluluk verisiyle birlikte yenilenir.
+  const wards = useResource(service && (demo || analytics) ? load : null)
+  const { data, loading, control, notice, revision } = useRangeResource(analytics?.bedCapacity, 'Ward occupancy', registerHeader, 14, [wards])
   return <WorkflowPage path={wardOccupancyPath} demo={demo} actions={analytics && <>
     {control}<a className="button button--secondary button--compact" href={'#' + bedCapacityPath}>Capacity analysis</a>
   </>}>

@@ -4,6 +4,8 @@ import { ChartCard, Kpi } from '../../components/charts/ChartCard'
 import { BarList, ChartEmpty, ColumnChart, formatNumber, formatPercent, Heatmap, RampLegend } from '../../components/charts/Charts'
 import { adjacentCalendarDate } from '../../components/dateOnly'
 import { Pagination, SortHeader, useTable, type Sort } from '../../components/DataTable'
+import type { RegisterHeaderRefresh } from '../../components/refresh'
+import { useHeaderRefresh, useRefreshableResource, type CompanionResource } from '../../components/refreshFeedback'
 import { formatDateTime, formatDay, formatDuration, formatShortDay, formatTime, hospitalToday } from '../../components/time'
 import { Alert, Button, IconButton } from '../../components/ui'
 import { useResource } from '../../components/useResource'
@@ -20,8 +22,9 @@ const hours = (value: number) => formatNumber(value) + ' h'
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const minutesOf = (shift: Shift) => shiftDuration(shift.startsAt, shift.endsAt) * 60
 
-export function IndividualDoctor({ data, today, busy, hours: service, shifts, doctorId, onSelect }: {
+export function IndividualDoctor({ data, today, busy, hours: service, shifts, doctorId, onSelect, activity, registerHeader }: {
   data: StaffActivity; today: string; busy: boolean; hours: WorkingHoursService; shifts?: ShiftService; doctorId: string; onSelect: (id: string) => void
+  activity: CompanionResource; registerHeader?: RegisterHeaderRefresh
 }) {
   const doctors = useMemo(() => [...data.doctors].sort((a, b) => a.displayName.localeCompare(b.displayName, 'tr')), [data])
   const doctor = doctors.find(item => item.id === doctorId)
@@ -33,13 +36,14 @@ export function IndividualDoctor({ data, today, busy, hours: service, shifts, do
       {doctor && <><div><h2>{doctor.displayName}</h2><p className="muted">{[doctor.specialty, doctor.department ?? noDepartment].filter(Boolean).join(' · ')}</p></div>
         <AvailabilityLabel value={doctor.availability} /></>}
     </section>
-    {doctor ? <DoctorAnalysis key={doctor.id} doctor={doctor} data={data} today={today} busy={busy} service={service} shifts={shifts} />
+    {doctor ? <DoctorAnalysis key={doctor.id} doctor={doctor} data={data} today={today} busy={busy} service={service} shifts={shifts} activity={activity} registerHeader={registerHeader} />
       : <p className="table-empty">Select a doctor to see the schedule, shift history and workload.</p>}
   </>
 }
 
-function DoctorAnalysis({ doctor, data, today, busy, service, shifts: shiftService }: {
+function DoctorAnalysis({ doctor, data, today, busy, service, shifts: shiftService, activity, registerHeader }: {
   doctor: DoctorActivity; data: StaffActivity; today: string; busy: boolean; service: WorkingHoursService; shifts?: ShiftService
+  activity: CompanionResource; registerHeader?: RegisterHeaderRefresh
 }) {
   // Beş önceki ay, bu ay ve gelecek ay tek istekle okunur; haftalık takvim ve geçmiş aynı kayıtları kullanır.
   const starts = useMemo(() => monthStarts(today, 5, 1), [today])
@@ -48,7 +52,8 @@ function DoctorAnalysis({ doctor, data, today, busy, service, shifts: shiftServi
   const loadShifts = useCallback((signal: AbortSignal) => shiftService!.list(signal, { from: first, to: last, physicianId: doctor.id }), [shiftService, first, last, doctor.id])
   const loadHours = useCallback((signal: AbortSignal) => service.list(doctor.id, signal), [service, doctor.id])
   const shiftResource = useResource(shiftService ? loadShifts : null)
-  const hoursResource = useResource(loadHours)
+  const hoursResource = useRefreshableResource(loadHours, 'Doctor schedule', false, 0, [activity, shiftResource])
+  useHeaderRefresh(registerHeader, hoursResource.refresh, hoursResource.loading, hoursResource.refreshing)
   const shifts = shiftResource.lastSuccess?.data
   const comparison = weeklyComparison(doctor, data.doctors)
   const difference = comparison.department ? doctor.weeklyAverageMinutes / comparison.department - 1 : 0

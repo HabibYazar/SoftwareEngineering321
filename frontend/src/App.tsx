@@ -38,6 +38,13 @@ import type { SprintServices } from './sprintWorkflows/model'
 import { WardOccupancyPage } from './wards/WardOccupancyPage'
 import { BedCleaningPage, WardInventoryPage } from './wards/WardInventoryPage'
 
+// Yenilenecek kaydı olmayan ekranlarda Refresh oturumu ve izinleri sunucudan yeniden okur; ileti bunu açıkça söyler.
+const accessOnly: Partial<Record<string, string>> = {
+  [registrationPath]: 'This form has no saved data to reload. Your entries are unchanged.',
+  [patientSearchPath]: 'There is no search to repeat yet.',
+  [laboratoryPath]: 'The laboratory worklist is still unavailable in this release.',
+}
+
 const leaveMessages = {
   registration: 'Leave patient registration? An unsaved form will be lost. If a registration is in progress, its outcome may be unknown.',
   profile: 'Leave patient editing? Unsaved changes will be lost. If a save is in progress, its outcome may be unknown.',
@@ -54,7 +61,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   patientProfileService: PatientProfileService
   createSprintServices: () => SprintServices
 }) {
-  const { role, granted, can, checkPermissions, username, sessionMarker, isSessionCurrent, busy, logout, renameSignedInUser } = useAuth()
+  const { role, granted, can, checkPermissions, recheckAccess, username, sessionMarker, isSessionCurrent, busy, logout, renameSignedInUser } = useAuth()
   const feedback = useFeedback()
   const sprint = useMemo(() => sessionMarker ? createSprintServices() : null, [createSprintServices, sessionMarker])
   // Kayıt ve düzenleme aynı ayrılma denetimini kullanır. Yalnızca açık form uyarı gösterebilir.
@@ -113,6 +120,9 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   const [refreshing, setRefreshing] = useState(false)
   const [reportedRefresh, setReportedRefresh] = useState<{ scope: object; ready: boolean } | null>(null)
   const [searchRefreshReady, setSearchRefreshReady] = useState(false)
+  const [searching, setSearching] = useState(false)
+  const reportSearch = useCallback((ready: boolean, busy = false) => { setSearchRefreshReady(ready); setSearching(busy) }, [])
+  const [checkingAccess, setCheckingAccess] = useState(false)
   const [pageRefresh, setPageRefresh] = useState<{ scope: object; controls: RefreshControlState } | null>(null)
   const registerHeader: RegisterHeaderRefresh = useCallback(controls => {
     setPageRefresh(previous => controls ? { scope: refreshScope, controls }
@@ -127,6 +137,16 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     pendingRefresh.current = { scope: refreshScope, version: refreshCounter.current + 1, announce: feedback.begin() }
     setRefreshing(true)
     refresh()
+  }
+  async function refreshAccess() {
+    if (!recheckAccess || checkingAccess || !feedback.isCurrent()) return
+    const announce = feedback.begin()
+    const note = accessOnly[route] ?? 'This page has no data to reload.'
+    setCheckingAccess(true)
+    const read = await recheckAccess()
+    setCheckingAccess(false)
+    if (read) announce(route === laboratoryPath ? 'warning' : 'success', note + ' Your access was checked again.')
+    else announce('error', 'Could not reach the server to check your access. Try again.')
   }
   const reportRefresh: RefreshReport = useCallback((version, outcome, demo) => {
     if (!isSessionCurrent() || version !== refreshCounter.current) return
@@ -172,10 +192,12 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   }, [profileMode, role, route])
 
   // Page controls share their handler with the header. These older screens use the refresh version instead.
+  // Anything else has no page data; the header then rereads the session and permissions.
   const versionedRefresh = route === doctorsPath || route === auditLogsPath || route === staffManagementPath
-    || route === patientSearchPath || route === appointmentsPath || route === workingHoursPath
+    || (route === patientSearchPath && (searchRefreshReady || searching)) || route === appointmentsPath
   const headerRefresh = headerRefreshForScope(refreshScope, pageRefresh, versionedRefresh
-    ? { onRefresh: manualRefresh, disabled: !legacyRefreshReady, refreshing } : undefined)
+    ? { onRefresh: manualRefresh, disabled: !legacyRefreshReady, refreshing }
+    : recheckAccess && { onRefresh: () => void refreshAccess(), disabled: checkingAccess, refreshing: checkingAccess })
   const navigation = {
     canGoBack,
     canGoForward,
@@ -214,13 +236,13 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     {(route === patientSearchPath || profile) && <ProtectedRoute path={patientSearchPath}>
       <div hidden={route !== patientSearchPath}>
         <PatientSearchPage service={patientSearchService} refreshVersion={refreshVersion}
-          reportRefresh={reportRefresh} onRefreshReady={setSearchRefreshReady} active={route === patientSearchPath} recentPatients={recentPatients} />
+          reportRefresh={reportRefresh} onRefreshReady={reportSearch} active={route === patientSearchPath} recentPatients={recentPatients} />
       </div>
     </ProtectedRoute>}
     {profile && <ProtectedRoute path={route}>
       {profile.mode === 'edit'
         ? <PatientProfilePage key={route} mode="edit" patientId={profile.id} service={patientProfileService}
-          onDirtyChange={setProfileDirty} onSaved={recordUpdate} sprint={sprint} />
+          onDirtyChange={setProfileDirty} onSaved={recordUpdate} sprint={sprint} registerHeader={registerHeader} />
         : <PatientProfilePage key={route} mode="view" patientId={profile.id} load={patientProfileService.load} sprint={sprint}
           registerHeader={registerHeader} onClinicalDraft={setProfileClinicalDraft} />}
     </ProtectedRoute>}
@@ -236,8 +258,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
         selectClinician={!isPhysicianRole(role)} />
     </ProtectedRoute>}
     {sprint && route === workingHoursPath && <ProtectedRoute path={route}>
-      <WorkingHoursPage service={sprint.hours} demo={sprint.mode === 'demo'} refreshVersion={refreshVersion}
-        reportRefresh={reportRefresh} onDirtyChange={setHoursDirty}
+      <WorkingHoursPage service={sprint.hours} demo={sprint.mode === 'demo'} onDirtyChange={setHoursDirty}
         analytics={sprint.analytics} shifts={sprint.shifts} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === laboratoryPath && <ProtectedRoute path={route}>

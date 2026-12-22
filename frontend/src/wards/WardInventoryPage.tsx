@@ -45,6 +45,7 @@ function WardInventory({ service, facility, demo, canManage, canChangeStatus, ca
   const [draft, setDraft] = useState<Draft | null>(null)
   const [statusBed, setStatusBed] = useState<StatusBed | null>(null)
   const [mapDirty, setMapDirty] = useState(false)
+  const [editorRefresh, setEditorRefresh] = useState(0)
   const load = useCallback((signal: AbortSignal) => service.list(signal), [service])
   const inventory = useRefreshableResource(load, 'Ward inventory', demo)
   const action = useAction()
@@ -82,7 +83,7 @@ function WardInventory({ service, facility, demo, canManage, canChangeStatus, ca
         {canManage && <><Button variant="secondary" disabled={blocked} onClick={() => setDraft({ type: 'ward' })}><Icon name="plus" /> Add ward</Button>
           <Button disabled={blocked || !inventory.lastSuccess?.data.length} onClick={() => setDraft({ type: 'bed', wardId: '' })}><Icon name="plus" /> Add bed</Button></>}
         <RefreshControl label="Refresh ward inventory" pending={inventory.state.status === 'loading'} refreshing={inventory.refreshing}
-          lastSuccess={inventory.lastSuccess} disabled={action.busy || mapDirty} onRefresh={inventory.refresh} registerHeader={registerHeader} />
+          lastSuccess={inventory.lastSuccess} disabled={action.busy || mapDirty} onRefresh={() => { if (inventory.refresh()) setEditorRefresh(previous => previous + 1) }} registerHeader={registerHeader} />
       </div>
     </div>
     <Resource resource={inventory.display} loading="Loading ward inventory…">{wards => <>
@@ -104,7 +105,7 @@ function WardInventory({ service, facility, demo, canManage, canChangeStatus, ca
               Change bed status</Button>
         } }} /></section>}
       {view === 'editor' && facility && <section className="card" aria-label="Map editor">
-        {!canListDepartments ? <MissingPermission permissions={['viewDoctors']} subject="Editing the floor plan" /> : <MapEditor service={facility} wards={wards} onDirtyChange={reportDirty} onSaved={() => inventory.retry()}
+        {!canListDepartments ? <MissingPermission permissions={['viewDoctors']} subject="Editing the floor plan" /> : <MapEditor service={facility} refresh={editorRefresh} wards={wards} onDirtyChange={reportDirty} onSaved={() => inventory.retry()}
           onCreateBed={async (wardId, label, signal) => { await service.saveBed({ wardId, label }, signal); inventory.retry() }} />}</section>}
       {!wards.length && view !== 'editor' && <p role="status">No wards in the inventory.</p>}
       {draft && <InventoryDialog key={draft.type} draft={draft} wards={wards} service={service} facility={facility}
