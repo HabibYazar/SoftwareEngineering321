@@ -116,7 +116,7 @@ class PostgresWorkingHoursApiTest extends PostgresIntegrationTest {
     }
 
     private void rememberStart() {
-        testStartedAt = database().admin().sql("SELECT clock_timestamp()").query(java.time.OffsetDateTime.class).single();
+        markAuditStart();
     }
 
     private ResultActions replace(List<Map<String, Object>> ranges) throws Exception {
