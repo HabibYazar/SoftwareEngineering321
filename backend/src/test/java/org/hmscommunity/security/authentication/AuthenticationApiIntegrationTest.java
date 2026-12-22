@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.hasLength;
 import static org.hmscommunity.testsupport.ApiTestSupport.bearer;
 import static org.hmscommunity.testsupport.ApiTestSupport.loginAs;
 import static org.hmscommunity.testsupport.ApiTestSupport.loginJson;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -152,6 +153,44 @@ class AuthenticationApiIntegrationTest {
 
         mvc.perform(post("/api/v1/auth/logout").header(HttpHeaders.AUTHORIZATION, bearer(second)))
             .andExpect(status().isNoContent());
+    }
+
+    // --- US-05: arayüzün menüyü kurduğu oturum bilgisi ---
+
+    @Test
+    void currentSessionListsThePermissionsOfTheRoleButNeverTheToken() throws Exception {
+        String token = loginAs(mvc, StaffRole.CLEANING_STAFF);
+
+        mvc.perform(get("/api/v1/auth/session").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.username").value(SyntheticStaff.username(StaffRole.CLEANING_STAFF)))
+            .andExpect(jsonPath("$.role").value("CleaningStaff"))
+            .andExpect(jsonPath("$.expiresAt").isNotEmpty())
+            .andExpect(jsonPath("$.permissions.length()").value(1))
+            .andExpect(jsonPath("$.permissions[0]").value("BED_CLEANING_COMPLETE"))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(token))))
+            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("no-store")));
+    }
+
+    @Test
+    void currentSessionIsAvailableToARoleWithoutAnyPermission() throws Exception {
+        String token = loginAs(mvc, StaffRole.PATIENT_CARE_ASSISTANT);
+
+        mvc.perform(get("/api/v1/auth/session").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.permissions").isEmpty());
+    }
+
+    @Test
+    void currentSessionNeedsAValidToken() throws Exception {
+        mvc.perform(get("/api/v1/auth/session")).andExpect(status().isUnauthorized());
+
+        String token = loginAs(mvc, StaffRole.NURSE);
+        mvc.perform(post("/api/v1/auth/logout").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/auth/session").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
     @Test

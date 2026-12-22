@@ -1,6 +1,7 @@
 package org.hmscommunity.security.authentication;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.hmscommunity.common.IntegrationPendingException;
@@ -30,6 +31,11 @@ class UnavailableStaffSessionStore implements StaffSessionStore {
     @Override
     public Optional<StaffSession> findActive(byte[] tokenHash) {
         return Optional.empty();
+    }
+
+    @Override
+    public List<String> permissionCodes(UUID accountId) {
+        throw new IntegrationPendingException(INTEGRATION);
     }
 
     @Override
