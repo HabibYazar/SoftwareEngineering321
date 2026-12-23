@@ -89,7 +89,7 @@ class PostgresDoctorDirectoryTest extends PostgresIntegrationTest {
     @Test
     void emergencyDepartmentListsTheTeamDoctors() throws Exception {
         assertThat(getJson("/api/v1/staff?department=Acil Tıp")).extracting(node -> node.get("displayName").asText())
-            .containsExactlyInAnyOrder("Uzm. Dr. Ali Ardıl Erkol", "Dr. Doom", "Doç. Dr. Arda Servet Usta",
+            .containsExactlyInAnyOrder("Uzm. Dr. Ali Ardıl Erkol", "Doç. Dr. Arda Servet Usta",
                 "Prof. Dr. Hüseyin Tutak", "Doç. Dr. Yılmaz Şanlı", "Dr. Yusuf Arda Şanlı", "Prof. Dr. Habib Yazar");
     }
 
@@ -138,10 +138,14 @@ class PostgresDoctorDirectoryTest extends PostgresIntegrationTest {
         long staff = count("staff_members");
         long workingHours = count("physician_working_hours");
         long labRequests = count("lab_requests");
+        long allergies = count("patient_allergies");
+        long reports = count("medical_reports");
         assertThat(labRequests).isPositive();
+        assertThat(allergies).isPositive();
+        assertThat(reports).isPositive();
 
         for (String seed : List.of("R__us09_synthetic_doctor_directory.sql", "R__us09_team_emergency_doctors.sql",
-                "R__us99_demo_laboratory.sql")) {
+                "R__us99_demo_laboratory.sql", "R__us99_demo_patient_records.sql")) {
             try (Connection connection = DriverManager.getConnection(database().jdbcUrl(), database().adminUser(),
                     database().adminPassword());
                  InputStream script = getClass().getResourceAsStream("/db/seed/" + seed);
@@ -157,6 +161,8 @@ class PostgresDoctorDirectoryTest extends PostgresIntegrationTest {
         assertThat(count("staff_members")).isEqualTo(staff);
         assertThat(count("physician_working_hours")).isEqualTo(workingHours);
         assertThat(count("lab_requests")).isEqualTo(labRequests);
+        assertThat(count("patient_allergies")).isEqualTo(allergies);
+        assertThat(count("medical_reports")).isEqualTo(reports);
         assertThat(database().migrate(database().jdbcUrl(), PostgresTestDatabase.MIGRATION_AND_SEED_LOCATIONS)).isZero();
         assertThat(database().admin().sql("SELECT count(*) FROM flyway_schema_history WHERE NOT success")
             .query(Long.class).single()).isZero();
