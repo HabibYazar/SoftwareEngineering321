@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.ts'
 import type { DateRange } from '../components/dateRange.ts'
 
 export interface BedCounts {
@@ -84,20 +85,21 @@ export const bedStates = [
   { key: 'outOfService', status: 'OUT_OF_SERVICE', label: 'Maintenance', color: 'var(--status-maintenance)' },
 ] as const satisfies readonly { key: keyof BedCounts; status: string; label: string; color: string }[]
 
+/** Ekranda t() ile gösterilir. */
 export const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 export const twoHourBlocks = Array.from({ length: 12 }, (_, index) => String(index * 2).padStart(2, '0') + ':00')
 
-const beds = (count: number) => count === 1 ? '1 bed' : count + ' beds'
+const beds = (count: number) => count === 1 ? t('1 bed') : t('{0} beds', count)
 export function alertText(code: string, subject: string | null, count: number) {
-  const place = subject ?? 'Hospital'
+  const place = subject ?? t('Hospital')
   switch (code) {
-    case 'WARD_FULL': return `${place} has no available bed`
-    case 'WARD_NEARLY_FULL': return `${place} has only ${beds(count)} left`
-    case 'CLEANING_DELAYED': return `${place}: ${beds(count)} waiting over 2 hours for cleaning`
-    case 'BEDS_OUT_OF_SERVICE': return `${place}: ${beds(count)} under maintenance`
-    case 'LAB_RESULTS_DELAYED': return `${count} laboratory ${count === 1 ? 'request' : 'requests'} waiting over 24 hours`
-    case 'NO_DOCTOR_ON_DUTY': return subject ? `${subject} has no doctor on duty` : 'No doctor is on duty'
-    case 'APPOINTMENTS_NOT_STARTED': return `${count} ${count === 1 ? 'appointment' : 'appointments'} past the start time and not started`
+    case 'WARD_FULL': return t('{0} has no available bed', place)
+    case 'WARD_NEARLY_FULL': return t('{0} has only {1} left', place, beds(count))
+    case 'CLEANING_DELAYED': return t('{0}: {1} waiting over 2 hours for cleaning', place, beds(count))
+    case 'BEDS_OUT_OF_SERVICE': return t('{0}: {1} under maintenance', place, beds(count))
+    case 'LAB_RESULTS_DELAYED': return (count === 1 ? t('{0} laboratory request waiting over 24 hours', count) : t('{0} laboratory requests waiting over 24 hours', count))
+    case 'NO_DOCTOR_ON_DUTY': return subject ? t('{0} has no doctor on duty', subject) : t('No doctor is on duty')
+    case 'APPOINTMENTS_NOT_STARTED': return (count === 1 ? t('{0} appointment past the start time and not started', count) : t('{0} appointments past the start time and not started', count))
     default: return `${place}: ${count}`
   }
 }

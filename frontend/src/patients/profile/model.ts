@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language.ts'
 import { storedPhone } from '../phoneNumbers.ts'
 import type { NewPatient, Patient, RelativeInformation } from '../types.ts'
 import { validatePatientDetails, type PatientDetailsDraft, type PatientDetailsErrors } from '../validation.ts'
@@ -31,7 +32,7 @@ const messages = {
 export class PatientProfileError extends Error {
   // Ham HTTP hatası hasta bilgisi içerebilir, bu yüzden yalnızca yerel mesajı kullanırız.
   constructor(code: keyof typeof messages, fieldErrors: PatientDetailsErrors = {}) {
-    super(messages[code])
+    super(t(messages[code]))
     this.name = 'PatientProfileError'
     this.code = code
     this.fieldErrors = fieldErrors

@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language'
 import type { CSSProperties } from 'react'
 import { formatShortDay, formatTime } from '../../components/time'
 import { dayParts, shiftColors, shiftLabels, type Shift } from './model'
@@ -17,15 +18,15 @@ export function WeekSchedule({ days, shifts, selected, today, onSelect }: {
     <div className="week-scale" aria-hidden="true"><span /><div>{hourMarks.map(hour => <span key={hour} style={{ insetInlineStart: share(hour * 60) }}>{String(hour).padStart(2, '0')}</span>)}</div></div>
     <ul>{days.map(({ date, weekday, bookable }) => {
       const parts = dayParts(shifts, date)
-      const text = parts.map(part => shiftLabels[part.shift.type] + ' ' + formatTime(part.shift.startsAt) + '–' + formatTime(part.shift.endsAt)).join(', ') || 'no shift'
+      const text = parts.map(part => t(shiftLabels[part.shift.type]) + ' ' + formatTime(part.shift.startsAt) + '–' + formatTime(part.shift.endsAt)).join(', ') || t('no shift')
       return <li key={date}><button type="button" aria-pressed={selected === date} data-today={date === today || undefined} onClick={() => onSelect(date)}
-        aria-label={weekday + ', ' + formatShortDay(date) + ': ' + text}>
-        <span className="week-day"><strong>{weekday.slice(0, 3)}</strong> {formatShortDay(date)}</span>
+        aria-label={t(weekday) + ', ' + formatShortDay(date) + ': ' + text}>
+        <span className="week-day"><strong>{t(weekday.slice(0, 3))}</strong> {formatShortDay(date)}</span>
         <span className="week-track">
           {bookable.map(range => <span key={range.start} className="week-bookable" style={{ insetInlineStart: share(minuteOf(range.start)), inlineSize: share(minuteOf(range.end) - minuteOf(range.start)) }} />)}
           {parts.map(part => <span key={part.shift.id} className="week-shift"
             style={{ '--swatch': shiftColors[part.shift.type], insetInlineStart: share(part.from), inlineSize: share(part.to - part.from) } as CSSProperties}>
-            <span>{shiftLabels[part.shift.type]}</span></span>)}
+            <span>{t(shiftLabels[part.shift.type])}</span></span>)}
         </span>
       </button></li>
     })}</ul>

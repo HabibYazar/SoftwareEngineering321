@@ -1,10 +1,11 @@
+import { t, useLanguage } from '../i18n/language'
 import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type SVGProps } from 'react'
 import { bedStates } from '../analytics/model'
 import { IconButton, iconPath, type IconName } from '../components/ui'
 import { bedStatusLabels, type BedStatus } from '../wards/inventory'
 import { centroid } from './geometry'
 import { inDrawingOrder, type Grid } from './mapLayout'
-import { categoryLabel, elementLabels, zoneColors, type MapElement, type MapElementInput, type Point, type ZoneCategory } from './model'
+import { categoryLabel, zoneColors, type MapElement, type MapElementInput, type Point, type ZoneCategory } from './model'
 import './facility.css'
 
 export type CanvasElement = (MapElement | MapElementInput) & { bed?: MapElement['bed']; beds?: MapElement['beds']; wardName?: string }
@@ -18,9 +19,9 @@ const statusColors = Object.fromEntries(bedStates.map(state => [state.status, st
 export const zoneColor = (element: { color?: string; category?: string }) => element.color ?? zoneColors[(element.category ?? 'OTHER') as ZoneCategory] ?? zoneColors.OTHER
 
 export function elementName(element: CanvasElement, label = element.label) {
-  if (element.type === 'BED') return 'Bed ' + (label ?? '') + (element.bed?.status ? ', ' + bedStatusLabels[element.bed.status] : '')
-  const beds = element.beds && element.beds.total > 0 ? `, ${element.beds.available} of ${element.beds.total} beds available` : ''
-  const kind = element.type === 'ROOM' ? 'Room' : `${categoryLabel(element.type, element.category) ?? ''} ${elementLabels[element.type].toLowerCase()}`.trim()
+  if (element.type === 'BED') return (element.bed?.status ? t('Bed {0}, {1}', label ?? '', t(bedStatusLabels[element.bed.status])) : t('Bed {0}', label ?? ''))
+  const beds = element.beds && element.beds.total > 0 ? t(', {0} of {1} beds available', element.beds.available, element.beds.total) : ''
+  const kind = element.type === 'ROOM' ? t('Room') : t(element.type === 'ZONE' ? '{0} zone' : '{0} space', categoryLabel(element.type, element.category) ?? '').trim()
   return kind + ' ' + (label ?? '') + beds
 }
 
@@ -40,6 +41,7 @@ const truncate = (text: string | undefined, room: number, font: number) => {
 const Shape = memo(function Shape({ element, label, selected, dimmed, blocked, showLabel }: {
   element: CanvasElement; label?: string; selected: boolean; dimmed: boolean; blocked: boolean; showLabel: boolean
 }) {
+  useLanguage()
   const { type, shape, bed, points } = element
   const x = element.x * cell, y = element.y * cell, width = element.width * cell, height = element.height * cell
   const status = bed?.status
@@ -72,7 +74,7 @@ const Shape = memo(function Shape({ element, label, selected, dimmed, blocked, s
 
   const anchor = shape === 'POLYGON' && points ? centroid(points) : { x: element.x + element.width / 2, y: element.y + element.height / 2 }
   const font = type === 'ZONE' ? 12 : type === 'ROOM' ? 10.5 : 10
-  const beds = type === 'ROOM' && element.beds && element.beds.total > 0 ? `${element.beds.available}/${element.beds.total} free` : undefined
+  const beds = type === 'ROOM' && element.beds && element.beds.total > 0 ? t('{0}/{1} free', element.beds.available, element.beds.total) : undefined
   const caption = type === 'ZONE' ? categoryLabel(type, element.category) : undefined
   // Oda numarası sol üst köşede durur (çokgende en üstteki sol köşe); yataklar ortada kalır.
   const top = type === 'ROOM' && shape === 'POLYGON' && points
@@ -121,11 +123,11 @@ export function useViewport(grid: Grid) {
 export function ZoomControls({ view }: { view: ReturnType<typeof useViewport> }) {
   const next = zoomSteps.find(step => step > view.zoom + 0.01)
   const previous = [...zoomSteps].reverse().find(step => step < view.zoom - 0.01)
-  return <div className="map-zoom" role="group" aria-label="Zoom">
-    <IconButton icon="minus" label="Zoom out" disabled={previous === undefined} onClick={() => view.zoomTo(previous!)} />
-    <span aria-live="polite">{Math.round(view.zoom * 100)}%</span>
-    <IconButton icon="plus" label="Zoom in" disabled={next === undefined} onClick={() => view.zoomTo(next!)} />
-    <IconButton icon="expand" label="Fit to screen" disabled={view.zoom === 1} onClick={view.fit} />
+  return <div className="map-zoom" role="group" aria-label={t('Zoom')}>
+    <IconButton icon="minus" label={t('Zoom out')} disabled={previous === undefined} onClick={() => view.zoomTo(previous!)} />
+    <span aria-live="polite">{t('{0}%', Math.round(view.zoom * 100))}</span>
+    <IconButton icon="plus" label={t('Zoom in')} disabled={next === undefined} onClick={() => view.zoomTo(next!)} />
+    <IconButton icon="expand" label={t('Fit to screen')} disabled={view.zoom === 1} onClick={view.fit} />
   </div>
 }
 
@@ -277,7 +279,7 @@ export function FloorCanvas({ grid, elements, view, label, labelOf, selectedId, 
           : { x: element.x * cell + 8, y: Math.max(0, element.y * cell - 8) }
         return <g key={'label-' + element.id} className="map-zone-label" style={{ '--zone': zoneColor(element) } as CSSProperties}
           data-dimmed={isDimmed?.(element) || undefined} aria-hidden="true">
-          <title>{text + (categoryLabel(element.type, element.category) ? ' · ' + categoryLabel(element.type, element.category) : '')}</title>
+          <title>{categoryLabel(element.type, element.category) ? text + ' · ' + categoryLabel(element.type, element.category) : text}</title>
           <rect x={at.x} y={at.y} width={width} height={16} rx={8} />
           <text x={at.x + width / 2} y={at.y + 11.5} textAnchor="middle" fontSize={font} fill={readableOn(zoneColor(element))}>{shown}</text>
         </g>
@@ -293,9 +295,9 @@ export function FloorCanvas({ grid, elements, view, label, labelOf, selectedId, 
 }
 
 export function BedLegend({ statuses = bedStates.map(state => state.status), children }: { statuses?: readonly BedStatus[]; children?: ReactNode }) {
-  return <ul className="map-legend" aria-label="Bed status colors">
+  return <ul className="map-legend" aria-label={t('Bed status colors')}>
     {bedStates.filter(state => statuses.includes(state.status)).map(state => <li key={state.status} style={{ color: state.color }}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={iconPath(statusIcons[state.status])} /></svg><span>{state.label}</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={iconPath(statusIcons[state.status])} /></svg><span>{t(state.label)}</span>
     </li>)}
     {children}
   </ul>
@@ -304,9 +306,9 @@ export function BedLegend({ statuses = bedStates.map(state => state.status), chi
 /** Haritada yatak için durum ipucu: oda, servis ve durum (görüntüleme ve düzenleme aynı içeriği gösterir). */
 export function bedTooltip(element: CanvasElement, names: { label?: string; room?: string; ward?: string }): TooltipContent {
   const status = element.bed?.status
-  return { title: 'Bed ' + (names.label ?? ''), rows: [
-    ...(status ? [['Status', <span key="s" className="map-tooltip-status" style={{ '--swatch': statusColors[status] } as CSSProperties}>{bedStatusLabels[status]}</span>] as [string, ReactNode]] : []),
-    ...(names.room ? [['Room', names.room] as [string, ReactNode]] : []),
-    ...(names.ward ? [['Ward', names.ward] as [string, ReactNode]] : []),
+  return { title: t('Bed {0}', names.label ?? ''), rows: [
+    ...(status ? [[t('Status'), <span key="s" className="map-tooltip-status" style={{ '--swatch': statusColors[status] } as CSSProperties}>{t(bedStatusLabels[status])}</span>] as [string, ReactNode]] : []),
+    ...(names.room ? [[t('Room'), names.room] as [string, ReactNode]] : []),
+    ...(names.ward ? [[t('Ward'), names.ward] as [string, ReactNode]] : []),
   ] }
 }

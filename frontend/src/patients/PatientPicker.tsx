@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import { useCallback, useId, useState, type FormEvent } from 'react'
 import type { AppointmentService, PatientChoice } from '../appointments/model'
 import { Button, Icon, TextField } from '../components/ui'
@@ -33,29 +34,29 @@ export function PatientPicker({ service, disabled, selected, onSelect }: {
     setQuery(result.query)
   }
 
-  const message = state.status === 'loading' ? 'Searching patients…'
+  const message = state.status === 'loading' ? t('Searching patients…')
     : state.status === 'error' ? workflowMessage(state.error)
-    : state.status === 'unavailable' ? 'Search to list matching patients.'
-    : rows.length === 0 ? 'No patients match this search.'
-    : selected ? 'Selected: ' + selected.name + '.' : rows.length === 1 ? '1 patient found.' : rows.length + ' patients found.'
+    : state.status === 'unavailable' ? t('Search to list matching patients.')
+    : rows.length === 0 ? t('No patients match this search.')
+    : selected ? t('Selected: {0}.', selected.name) : rows.length === 1 ? t('1 patient found.') : t('{0} patients found.', rows.length)
 
   return <div className="patient-picker">
-    <form className="patient-picker-search" role="search" aria-label="Find a patient" onSubmit={submit} noValidate>
-      <SelectField label="Search by" value={mode} disabled={disabled} onChange={event => {
+    <form className="patient-picker-search" role="search" aria-label={t('Find a patient')} onSubmit={submit} noValidate>
+      <SelectField label={t('Search by')} value={mode} disabled={disabled} onChange={event => {
         setMode(event.target.value as SearchMode); setText(''); clearSelection()
-      }}><option value="name">Patient name</option><option value="nationalId">National ID</option></SelectField>
-      <TextField label={mode === 'name' ? 'Patient name' : 'National ID'} type="search" error={error} value={text} disabled={disabled}
+      }}><option value="name">{t('Patient name')}</option><option value="nationalId">{t('National ID')}</option></SelectField>
+      <TextField label={mode === 'name' ? t('Patient name') : t('National ID')} type="search" error={error} value={text} disabled={disabled}
         inputMode={mode === 'nationalId' ? 'numeric' : undefined} onChange={event => { setText(event.target.value); clearSelection() }} />
-      <Button type="submit" variant="secondary" disabled={disabled} loading={state.status === 'loading'}><Icon name="search" /> Search</Button>
+      <Button type="submit" variant="secondary" disabled={disabled} loading={state.status === 'loading'}><Icon name="search" /> {t('Search')}</Button>
     </form>
     <div className="patient-picker-result">
-      <SelectField label="Existing patient" value={selected?.id ?? ''} disabled={disabled || rows.length === 0} aria-describedby={statusId}
+      <SelectField label={t('Existing patient')} value={selected?.id ?? ''} disabled={disabled || rows.length === 0} aria-describedby={statusId}
         onChange={event => onSelect(rows.find(row => row.id === event.target.value) ?? null)}>
-        <option value="">Select a patient</option>
+        <option value="">{t('Select a patient')}</option>
         {rows.map(row => <option key={row.id} value={row.id}>{row.details ? row.name + ' · ' + row.details : row.name}</option>)}
       </SelectField>
       <span id={statusId} className={state.status === 'error' ? 'field-error' : 'field-hint'} role="status">{message}
-        {state.status === 'error' && <> <button type="button" className="link-button" onClick={retry}>Try again</button></>}</span>
+        {state.status === 'error' && <> <button type="button" className="link-button" onClick={retry}>{t('Try again')}</button></>}</span>
     </div>
   </div>
 }

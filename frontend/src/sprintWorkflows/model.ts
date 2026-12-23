@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.ts'
 import type { AppointmentService, ScheduleItem } from '../appointments/model.ts'
 import type { AdmissionsService } from '../admissions/model.ts'
 import type { ClinicalNote, ClinicalRecordsService } from '../clinicalRecords/model.ts'
@@ -108,12 +109,12 @@ export function workingHoursError(ranges: WorkingHours[]) {
   const quarterHour = /^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/
   if (ranges.some(range => !workingDays.includes(range.day) || !quarterHour.test(range.start)
     || !quarterHour.test(range.end) || range.start >= range.end)) {
-    return 'Choose a day and quarter-hour times with an end after the start.'
+    return t('Choose a day and quarter-hour times with an end after the start.')
   }
   for (const day of workingDays) {
     const sorted = ranges.filter(range => range.day === day).sort((a, b) => a.start.localeCompare(b.start))
     if (sorted.some((range, index) => index > 0 && sorted[index - 1].end > range.start)) {
-      return 'Working hours overlap on ' + day + '.'
+      return t('Working hours overlap on {0}.', t(day))
     }
   }
   return ''

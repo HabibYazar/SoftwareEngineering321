@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import { useRef, useState, type FormEvent } from 'react'
 import { Alert, Button, Card, Icon, TextField } from '../components/ui'
 import { useAuth } from './AuthProvider'
@@ -20,8 +21,8 @@ export function LoginPage() {
     event.preventDefault()
     if (busy) return
     const nextErrors = {
-      username: username.trim() ? undefined : 'Enter your username.',
-      password: password ? undefined : 'Enter your password.',
+      username: username.trim() ? undefined : t('Enter your username.'),
+      password: password ? undefined : t('Enter your password.'),
     }
     setErrors(nextErrors)
     setError('')
@@ -30,7 +31,7 @@ export function LoginPage() {
       return
     }
     try { await login({ username: username.trim(), password }) }
-    catch (cause) { setError(cause instanceof AuthError ? cause.message : 'Unable to sign in. Please try again.') }
+    catch (cause) { setError(cause instanceof AuthError ? cause.message : t('Unable to sign in. Please try again.')) }
     finally { setPassword('') }
   }
 
@@ -38,32 +39,32 @@ export function LoginPage() {
     {/* Marka paneli CSS ile çizilir. Görsel desen formun klavye akışına girmez. */}
     <div className="login-brand-panel" aria-hidden="true">
       <span className="login-brand-symbol"><Icon name="medical" /></span>
-      <span className="login-brand-title">Hospital<br />management</span>
+      <span className="login-brand-title">{t('Hospital')}<br />{t('management')}</span>
     </div>
     <Card className="login-card">
       <header className="login-heading">
-        <h1 id="page-title" tabIndex={-1}>Staff sign in</h1>
-        <p className="muted">Access your workspace with your staff account.</p>
+        <h1 id="page-title" tabIndex={-1}>{t('Staff sign in')}</h1>
+        <p className="muted">{t('Access your workspace with your staff account.')}</p>
       </header>
       {notice && <Alert>{notice}</Alert>}
       <form ref={formRef} onSubmit={submit} noValidate aria-busy={busy}>
-        <TextField id="username" label="Username" name="username" autoComplete="username" required
+        <TextField id="username" label={t('Username')} name="username" autoComplete="username" required
           value={username} disabled={busy} error={errors.username}
           onChange={event => { setUsername(event.target.value); setErrors(previous => ({ ...previous, username: undefined })); setError('') }} />
-        <TextField id="password" label="Password" name="password" type={visible ? 'text' : 'password'}
+        <TextField id="password" label={t('Password')} name="password" type={visible ? 'text' : 'password'}
           autoComplete="current-password" required value={password} disabled={busy} error={errors.password}
           onChange={event => { setPassword(event.target.value); setErrors(previous => ({ ...previous, password: undefined })); setError('') }} />
         <Button variant="tertiary" aria-controls="password" aria-pressed={visible} disabled={busy}
           className="password-toggle" onClick={() => setVisible(value => !value)}>
-          {visible ? 'Hide password' : 'Show password'}
+          {visible ? t('Hide password') : t('Show password')}
         </Button>
         {error && <Alert tone="error">{error}</Alert>}
-        <Button type="submit" disabled={busy} loading={busy} className="full-width">{busy ? 'Please wait…' : 'Sign in'}</Button>
-        <span className="sr-only" role="status">{busy ? 'Request in progress.' : ''}</span>
+        <Button type="submit" disabled={busy} loading={busy} className="full-width">{busy ? t('Please wait…') : t('Sign in')}</Button>
+        <span className="sr-only" role="status">{busy ? t('Request in progress.') : ''}</span>
       </form>
       {mockEnabled
-        ? <Alert tone="warning">Demo mode. Use a synthetic account listed in the frontend README.</Alert>
-        : <p className="muted login-note">Use a synthetic account for this educational prototype.</p>}
+        ? <Alert tone="warning">{t('Demo mode. Use a synthetic account listed in the frontend README.')}</Alert>
+        : <p className="muted login-note">{t('Use a synthetic account for this educational prototype.')}</p>}
     </Card>
   </section>
 }

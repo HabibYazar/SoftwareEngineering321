@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language'
 import { useMemo } from 'react'
 import { ChartCard } from '../../components/charts/ChartCard'
 import { ChartEmpty, ColumnChart, DonutChart, formatNumber, type Series } from '../../components/charts/Charts'
@@ -23,20 +24,20 @@ export function AuditActivity({ resource }: { resource: ReturnType<typeof useRes
   const series: Series[] = totals.map(({ key, label, color }) => ({ key, label, color, values: hours.map(hour => hour.complete ? hour.counts[key] : null) }))
   const count = data?.events.length ?? 0
   const period = data ? formatDateTime(data.now - 86_400_000) + ' – ' + formatDateTime(data.now) : ''
-  return <section className="audit-activity" aria-label="Activity of the last 24 hours" aria-busy={state.status === 'loading'}>
-    {state.status === 'error' && <div className="audit-activity-notice"><Alert tone="error">The activity of the last 24 hours could not be loaded. {workflowMessage(state.error)}</Alert>
-      <Button variant="secondary" onClick={retry}>Try again</Button></div>}
-    {!data && state.status === 'loading' && <p className="resource-loading" role="status">Loading the activity of the last 24 hours…</p>}
+  return <section className="audit-activity" aria-label={t('Activity of the last 24 hours')} aria-busy={state.status === 'loading'}>
+    {state.status === 'error' && <div className="audit-activity-notice"><Alert tone="error">{t('The activity of the last 24 hours could not be loaded. {0}', workflowMessage(state.error))}</Alert>
+      <Button variant="secondary" onClick={retry}>{t('Try again')}</Button></div>}
+    {!data && state.status === 'loading' && <p className="resource-loading" role="status">{t('Loading the activity of the last 24 hours…')}</p>}
     {data && <>
-      {data.since !== null && <div className="audit-activity-notice"><Alert tone="warning">There are too many events to read them all. The figures cover {formatDateTime(data.since)} to {formatDateTime(data.now)} only; earlier hours are left out.</Alert></div>}
-      <ChartCard title="Activity in the Last 24 Hours" description={formatNumber(count) + (count === 1 ? ' event · ' : ' events · ') + period} legend={totals.map(({ key, label, color }) => ({ key, label, color }))}
-        table={{ head: ['Hour', ...totals.map(item => item.label), 'Total'], rows: hours.map(hour => [hour.title, ...totals.map(({ key }) => hour.complete ? hour.counts[key] : 'Not complete'),
-          hour.complete ? resultKeys.reduce((sum, key) => sum + hour.counts[key], 0) : 'Not complete']) }}>
-        {({ hidden }) => count ? <ColumnChart label="Audit events by hour and result" categories={hours.map(hour => hour.label)}
-          titles={hours.map(hour => hour.title + (hour.complete ? '' : ' (not complete)'))} series={series.filter(item => !hidden.has(item.key))} /> : <ChartEmpty>No audit events in the last 24 hours.</ChartEmpty>}
+      {data.since !== null && <div className="audit-activity-notice"><Alert tone="warning">{t('There are too many events to read them all. The figures cover {0} to {1} only; earlier hours are left out.', formatDateTime(data.since), formatDateTime(data.now))}</Alert></div>}
+      <ChartCard title={t('Activity in the Last 24 Hours')} description={(count === 1 ? t('{0} event · {1}', formatNumber(count), period) : t('{0} events · {1}', formatNumber(count), period))} legend={totals.map(({ key, label, color }) => ({ key, label, color }))}
+        table={{ head: [t('Hour'), ...totals.map(item => item.label), t('Total')], rows: hours.map(hour => [hour.title, ...totals.map(({ key }) => hour.complete ? hour.counts[key] : t('Not complete')),
+          hour.complete ? resultKeys.reduce((sum, key) => sum + hour.counts[key], 0) : t('Not complete')]) }}>
+        {({ hidden }) => count ? <ColumnChart label={t('Audit events by hour and result')} categories={hours.map(hour => hour.label)}
+          titles={hours.map(hour => (hour.complete ? hour.title : t('{0} (not complete)', hour.title)))} series={series.filter(item => !hidden.has(item.key))} /> : <ChartEmpty>{t('No audit events in the last 24 hours.')}</ChartEmpty>}
       </ChartCard>
-      <ChartCard title="Events by Result" description="Last 24 hours" table={{ head: ['Result', 'Events'], rows: totals.map(item => [item.label, item.value]) }}>
-        {({ hidden, toggle }) => count ? <DonutChart label="Audit events by result" unit="Events" slices={totals} hidden={hidden} onToggle={toggle} /> : <ChartEmpty>No audit events in the last 24 hours.</ChartEmpty>}
+      <ChartCard title={t('Events by Result')} description={t('Last 24 hours')} table={{ head: [t('Result'), t('Events')], rows: totals.map(item => [t(item.label), item.value]) }}>
+        {({ hidden, toggle }) => count ? <DonutChart label={t('Audit events by result')} unit={t('Events')} slices={totals} hidden={hidden} onToggle={toggle} /> : <ChartEmpty>{t('No audit events in the last 24 hours.')}</ChartEmpty>}
       </ChartCard>
     </>}
   </section>

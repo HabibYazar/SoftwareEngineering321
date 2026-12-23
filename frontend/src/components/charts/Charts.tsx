@@ -1,12 +1,13 @@
+import { language, lower, t } from '../../i18n/language'
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { arcPath, donutArcs, labelIndexes, niceScale, type FiveNumbers } from './scale'
 import './charts.css'
 
 export interface Series { key: string; label: string; color: string; values: (number | null)[] }
 
-const numbers = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
-export const formatNumber = (value: number) => numbers.format(value)
-export const formatPercent = (value: number) => numbers.format(value) + '%'
+const numbers = { en: new Intl.NumberFormat('en', { maximumFractionDigits: 1 }), tr: new Intl.NumberFormat('tr', { maximumFractionDigits: 1 }) }
+export const formatNumber = (value: number) => numbers[language()].format(value)
+export const formatPercent = (value: number) => t('{0}%', numbers[language()].format(value))
 export const formatRate = (value: number | null) => value === null ? '–' : formatPercent(value)
 const swatch = (color: string) => ({ '--swatch': color }) as CSSProperties
 
@@ -51,7 +52,7 @@ function Tooltip({ x, y, width, height, title, rows }: {
   </div>
 }
 
-export function ChartEmpty({ children = 'No data for this period.' }: { children?: ReactNode }) {
+export function ChartEmpty({ children = t('No data for this period.') }: { children?: ReactNode }) {
   return <p className="chart-empty">{children}</p>
 }
 
@@ -109,7 +110,7 @@ export function LineChart({ label, categories, titles = categories, series, form
   const labels = labelIndexes(categories.length, box.inner / (longest * 6.2 + 14))
   const at = cursor.index
 
-  return <div ref={element} className="chart-plot" role="group" tabIndex={0} aria-label={label + '. Use the arrow keys to read values.'}
+  return <div ref={element} className="chart-plot" role="group" tabIndex={0} aria-label={t('{0}. Use the arrow keys to read values.', label)}
     onPointerMove={move} onPointerLeave={cursor.clear} onKeyDown={cursor.onKeyDown} onBlur={cursor.clear}>
     {width > 0 && height > 0 && <svg width={width} height={height} aria-hidden="true">
       {scale.ticks.map(tick => <g key={tick}>
@@ -128,7 +129,7 @@ export function LineChart({ label, categories, titles = categories, series, form
       })}
     </svg>}
     {at !== null && <Tooltip x={x(at)} y={height / 2} width={width} height={height} title={titles[at]}
-      rows={series.map(line => ({ label: line.label, color: line.color, value: line.values[at] === null ? '–' : format(line.values[at]!) }))} />}
+      rows={series.map(line => ({ label: t(line.label), color: line.color, value: line.values[at] === null ? '–' : format(line.values[at]!) }))} />}
   </div>
 }
 
@@ -150,7 +151,7 @@ export function ColumnChart({ label, categories, titles = categories, series, fo
     cursor.setIndex(Math.max(0, Math.min(categories.length - 1, Math.floor((left - box.left) / Math.max(1, slot)))))
   }
   const at = cursor.index
-  return <div ref={element} className="chart-plot" role="group" tabIndex={0} aria-label={label + '. Use the arrow keys to read values.'}
+  return <div ref={element} className="chart-plot" role="group" tabIndex={0} aria-label={t('{0}. Use the arrow keys to read values.', label)}
     onPointerMove={move} onPointerLeave={cursor.clear} onKeyDown={cursor.onKeyDown} onBlur={cursor.clear}>
     {width > 0 && height > 0 && <svg width={width} height={height} aria-hidden="true">
       {at !== null && <rect x={box.left + slot * at} y={box.top} width={slot} height={box.depth} fill="var(--surface-hover)" />}
@@ -175,7 +176,7 @@ export function ColumnChart({ label, categories, titles = categories, series, fo
       })}
     </svg>}
     {at !== null && <Tooltip x={center(at)} y={height / 2} width={width} height={height} title={titles[at]}
-      rows={series.map(item => ({ label: item.label, color: item.color, value: format(item.values[at] ?? 0) }))} />}
+      rows={series.map(item => ({ label: t(item.label), color: item.color, value: format(item.values[at] ?? 0) }))} />}
   </div>
 }
 
@@ -198,7 +199,7 @@ export function BarList({ label, rows, expanded, format = formatNumber, max, tot
     <div className="chart-bars" data-expanded={expanded} style={{ blockSize: height || undefined }}>
       <ul aria-label={label}>
         {visible.map(item => <li key={item.key} className="chart-bar-row" tabIndex={0}
-          aria-label={item.label + ': ' + item.parts.map(part => part.label + ' ' + format(part.value)).join(', ')}
+          aria-label={item.label + ': ' + item.parts.map(part => t(part.label) + ' ' + format(part.value)).join(', ')}
           onPointerEnter={() => setActive(item.key)} onPointerLeave={() => setActive(null)}
           onFocus={() => setActive(item.key)} onBlur={() => setActive(null)}>
           <span>{item.label}</span>
@@ -207,10 +208,10 @@ export function BarList({ label, rows, expanded, format = formatNumber, max, tot
           <strong>{showTotal ? format(sum(item)) : ''}</strong>
         </li>)}
       </ul>
-      {visible.length < rows.length && <p className="chart-more">+{rows.length - visible.length} more in the expanded view</p>}
+      {visible.length < rows.length && <p className="chart-more">{t('+{0} more in the expanded view', rows.length - visible.length)}</p>}
     </div>
     {row && <Tooltip x={width * 0.45} y={index * rowHeight + rowHeight / 2} width={width} height={height} title={row.label}
-      rows={[...row.parts.map(part => ({ label: part.label, color: part.color, value: format(part.value) })),
+      rows={[...row.parts.map(part => ({ label: t(part.label), color: part.color, value: format(part.value) })),
         ...(row.detail ? [{ label: row.detail, value: '' }] : [])]} />}
   </div>
 }
@@ -218,7 +219,7 @@ export function BarList({ label, rows, expanded, format = formatNumber, max, tot
 export interface Slice { key: string; label: string; color: string; value: number }
 
 // Halka grafiğin açıklaması aynı zamanda filtredir: gizlenen durum toplamdan ve yüzdeden çıkar.
-export function DonutChart({ label, slices, hidden, onToggle, unit = 'Total' }: {
+export function DonutChart({ label, slices, hidden, onToggle, unit = t('Total') }: {
   label: string; slices: Slice[]; hidden: ReadonlySet<string>; onToggle: (key: string) => void; unit?: string
 }) {
   const [active, setActive] = useState<string | null>(null)
@@ -235,16 +236,16 @@ export function DonutChart({ label, slices, hidden, onToggle, unit = 'Total' }: 
           onPointerEnter={() => setActive(slice.key)} onPointerLeave={() => setActive(null)} />)
           : <path d={arcPath(50, 34, { start: 0, end: 1 })} fill="var(--chart-grid)" />}
       </svg>
-      <div className="chart-donut-total"><strong>{formatNumber(focus ? focus.value : total)}</strong><span>{focus ? focus.label : unit}</span></div>
+      <div className="chart-donut-total"><strong>{formatNumber(focus ? focus.value : total)}</strong><span>{focus ? t(focus.label) : unit}</span></div>
     </div>
     <ul className="chart-donut-legend">
       {slices.map(slice => <li key={slice.key}>
         <button type="button" aria-pressed={!hidden.has(slice.key)} style={swatch(slice.color)}
-          title={(hidden.has(slice.key) ? 'Show ' : 'Hide ') + slice.label.toLowerCase()} onClick={() => onToggle(slice.key)}
+          title={(hidden.has(slice.key) ? t('Show {0}', lower(t(slice.label))) : t('Hide {0}', lower(t(slice.label))))} onClick={() => onToggle(slice.key)}
           onPointerEnter={() => setActive(slice.key)} onPointerLeave={() => setActive(null)}
           onFocus={() => setActive(slice.key)} onBlur={() => setActive(null)}>
-          <span className="chart-swatch" /><span className="chart-donut-name">{slice.label}</span><strong>{formatNumber(slice.value)}</strong>
-          <small>{hidden.has(slice.key) || !total ? '–' : Math.round(100 * slice.value / total) + '%'}</small>
+          <span className="chart-swatch" /><span className="chart-donut-name">{t(slice.label)}</span><strong>{formatNumber(slice.value)}</strong>
+          <small>{hidden.has(slice.key) || !total ? '–' : t('{0}%', Math.round(100 * slice.value / total))}</small>
         </button>
       </li>)}
     </ul>
@@ -274,7 +275,7 @@ export function Heatmap({ label, rows, columns, values, format = formatNumber, m
     if (step && at !== null && at + step >= 0 && at + step < values.length) { event.preventDefault(); cursor.setIndex(at + step) }
     else cursor.onKeyDown(event)
   }
-  return <div ref={element} className="chart-plot" role="group" tabIndex={0} aria-label={label + '. Use the arrow keys to read values.'}
+  return <div ref={element} className="chart-plot" role="group" tabIndex={0} aria-label={t('{0}. Use the arrow keys to read values.', label)}
     onPointerMove={event => {
       const area = event.currentTarget.getBoundingClientRect()
       const c = Math.floor((event.clientX - area.left - left) / cell.width)
@@ -296,7 +297,7 @@ export function Heatmap({ label, rows, columns, values, format = formatNumber, m
     </svg>}
     {at !== null && <Tooltip x={left + cell.width * (column + 0.5)} y={cell.height * (row + 0.5)} width={width} height={height}
       title={title?.(row, column) ?? rows[row] + ', ' + columns[column]}
-      rows={[{ label: describe?.(row, column) ?? 'Value', value: format(values[at]) }, ...(details?.(row, column) ?? [])]} />}
+      rows={[{ label: describe?.(row, column) ?? t('Value'), value: format(values[at]) }, ...(details?.(row, column) ?? [])]} />}
   </div>
 }
 
@@ -324,7 +325,7 @@ export function BoxPlot({ label, rows, format = formatNumber }: { label: string;
   const slot = Math.max(1, (height - 20) / Math.max(1, rows.length))
   const box = Math.min(20, slot * 0.55)
   const at = cursor.index
-  return <div ref={element} className="chart-plot" role="group" tabIndex={0} aria-label={label + '. Use the arrow keys to read values.'}
+  return <div ref={element} className="chart-plot" role="group" tabIndex={0} aria-label={t('{0}. Use the arrow keys to read values.', label)}
     onPointerMove={event => {
       const row = Math.floor((event.clientY - event.currentTarget.getBoundingClientRect().top) / slot)
       cursor.setIndex(row >= 0 && row < rows.length ? row : null)
@@ -346,9 +347,9 @@ export function BoxPlot({ label, rows, format = formatNumber }: { label: string;
       })}
     </svg>}
     {at !== null && rows[at] && <Tooltip x={x(rows[at].stats.median)} y={slot * (at + 0.5)} width={width} height={height} title={rows[at].label}
-      rows={[{ label: 'Maximum', value: format(rows[at].stats.max) }, { label: 'Upper quartile', value: format(rows[at].stats.q3) },
-        { label: 'Median', value: format(rows[at].stats.median) }, { label: 'Lower quartile', value: format(rows[at].stats.q1) },
-        { label: 'Minimum', value: format(rows[at].stats.min) }, { label: 'Doctors', value: String(rows[at].count) }]} />}
+      rows={[{ label: t('Maximum'), value: format(rows[at].stats.max) }, { label: t('Upper quartile'), value: format(rows[at].stats.q3) },
+        { label: t('Median'), value: format(rows[at].stats.median) }, { label: t('Lower quartile'), value: format(rows[at].stats.q1) },
+        { label: t('Minimum'), value: format(rows[at].stats.min) }, { label: t('Doctors'), value: String(rows[at].count) }]} />}
   </div>
 }
 

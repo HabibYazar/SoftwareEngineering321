@@ -1,3 +1,4 @@
+import { t, useLanguage } from './i18n/language'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AdmissionsPage } from './admissions/AdmissionsPage'
 import { AuditLogsPage } from './admin/audit/AuditLogsPage'
@@ -61,6 +62,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   patientProfileService: PatientProfileService
   createSprintServices: () => SprintServices
 }) {
+  const language = useLanguage()
   const { role, granted, can, checkPermissions, recheckAccess, username, sessionMarker, isSessionCurrent, busy, logout, renameSignedInUser } = useAuth()
   const feedback = useFeedback()
   const sprint = useMemo(() => sessionMarker ? createSprintServices() : null, [createSprintServices, sessionMarker])
@@ -79,7 +81,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   }, [setExaminationDirty, setNoteSaving])
   function savingBlocksLeave() {
     if (noteSaving.current) {
-      feedback.notify('warning', 'Wait for the clinical record to finish saving before leaving.')
+      feedback.notify('warning', t('Wait for the clinical record to finish saving before leaving.'))
       return true
     }
     return false
@@ -87,15 +89,15 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   // Native browser history changes have already happened when popstate/hashchange
   // fires. Preserve the synchronous guard for restoring the previous entry safely.
   function confirmBrowserLeave() {
-    return !savingBlocksLeave() && (!dirtyForm.current || window.confirm(leaveMessages[dirtyForm.current]))
+    return !savingBlocksLeave() && (!dirtyForm.current || window.confirm(t(leaveMessages[dirtyForm.current])))
   }
   function requestLeave(accept: () => void) {
     if (savingBlocksLeave()) return
     if (!dirtyForm.current) { accept(); return }
     feedback.confirm({
-      title: 'Leave this form?',
-      description: leaveMessages[dirtyForm.current],
-      action: 'Leave form',
+      title: t('Leave this form?'),
+      description: t(leaveMessages[dirtyForm.current]),
+      action: t('Leave form'),
       danger: true,
     }, () => { if (!savingBlocksLeave()) accept() })
   }
@@ -110,7 +112,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     const previous = shownRoute.current
     shownRoute.current = route
     if (role && previous !== route && previous !== '/login' && !canAccessRoute(previous, role, granted)) {
-      announce.current('warning', 'Your role permissions changed. The page you had open is no longer available.')
+      announce.current('warning', t('Your role permissions changed. The page you had open is no longer available.'))
     }
   }, [route, role, granted])
   const [refreshVersion, setRefreshVersion] = useState(0)
@@ -141,12 +143,12 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   async function refreshAccess() {
     if (!recheckAccess || checkingAccess || !feedback.isCurrent()) return
     const announce = feedback.begin()
-    const note = accessOnly[route] ?? 'This page has no data to reload.'
+    const note = t(accessOnly[route] ?? 'This page has no data to reload.')
     setCheckingAccess(true)
     const read = await recheckAccess()
     setCheckingAccess(false)
-    if (read) announce(route === laboratoryPath ? 'warning' : 'success', note + ' Your access was checked again.')
-    else announce('error', 'Could not reach the server to check your access. Try again.')
+    if (read) announce(route === laboratoryPath ? 'warning' : 'success', t('{0} Your access was checked again.', note))
+    else announce('error', t('Could not reach the server to check your access. Try again.'))
   }
   const reportRefresh: RefreshReport = useCallback((version, outcome, demo) => {
     if (!isSessionCurrent() || version !== refreshCounter.current) return
@@ -159,9 +161,9 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     if (outcome === 'loading' || pending?.scope !== refreshScope || pending.version !== version) return
     pendingRefresh.current = null
     setRefreshing(false)
-    const prefix = demo ? 'Demo: ' : ''
-    if (outcome === 'success') pending.announce('success', prefix + 'Page data refreshed.')
-    if (outcome === 'error') pending.announce('error', prefix + 'Could not refresh the page data.')
+    const prefix = demo ? t('Demo:') + ' ' : ''
+    if (outcome === 'success') pending.announce('success', t('{0}Page data refreshed.', prefix))
+    if (outcome === 'error') pending.announce('error', t('{0}Could not refresh the page data.', prefix))
   }, [isSessionCurrent, refreshScope, route])
   const profile = readPatientProfilePath(route)
   const profileMode = profile?.mode
@@ -185,11 +187,11 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   }
 
   useEffect(() => {
-    const title = profileMode ? (profileMode === 'edit' ? 'Edit Patient Profile' : 'Patient Profile')
-      : workflowRoutes.find(workflow => workflow.path === route)?.label
-        ?? (role ? 'Hospital Overview' : 'Staff Sign In')
-    document.title = title + ' | HMS Community'
-  }, [profileMode, role, route])
+    const title = profileMode ? (profileMode === 'edit' ? t('Edit Patient Profile') : t('Patient Profile'))
+      : t(workflowRoutes.find(workflow => workflow.path === route)?.label)
+        ?? (role ? t('Hospital Overview') : t('Staff Sign In'))
+    document.title = t('{0} | HMS Community', title)
+  }, [profileMode, role, route, language])
 
   // Page controls share their handler with the header. These older screens use the refresh version instead.
   // Anything else has no page data; the header then rereads the session and permissions.

@@ -32,3 +32,5 @@
 .week-timeline-legend li { display: flex; align-items: center; gap: var(--space-1); }
 /* Haftanın kenarında kesilen çok dar parçada yazı sığmaz; ayrıntı ipucunda ve erişilebilir adda kalır. */
 @container (max-width: 2rem) { .week-timeline-shift > * { visibility: hidden; } }
+/* Türkçe “Gündüz” yalnızca dar çubukta, sığacak kadar küçülür. */
+@container (max-width: 2.75rem) { .week-timeline-shift[data-type="DAY"]:lang(tr) > strong { padding-inline-start: 0.0625rem; font-size: min(1em, 26cqi); } }

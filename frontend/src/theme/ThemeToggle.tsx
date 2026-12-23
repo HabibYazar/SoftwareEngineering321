@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import { useEffect, useState } from 'react'
 import { Button, Icon } from '../components/ui'
 import { applyTheme, readThemePreference, saveThemePreference, systemThemeQuery, type Theme } from './preference'
@@ -30,12 +31,12 @@ export function ThemeToggle() {
     setTheme(next)
   }
 
-  return <div className="theme-toggle" role="group" aria-label="Color theme">
+  return <div className="theme-toggle" role="group" aria-label={t('Color theme')}>
     <Button variant="secondary" aria-pressed={theme === 'light'} onClick={() => chooseTheme('light')}>
-      <Icon name="sun" /> Light
+      <Icon name="sun" /> {t('Light')}
     </Button>
     <Button variant="secondary" aria-pressed={theme === 'dark'} onClick={() => chooseTheme('dark')}>
-      <Icon name="moon" /> Dark
+      <Icon name="moon" /> {t('Dark')}
     </Button>
   </div>
 }

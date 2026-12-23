@@ -1,3 +1,5 @@
+import { t } from '../i18n/language.ts'
+
 export const roles = ['Administrator', 'Receptionist', 'Physician', 'Nurse', 'PatientCareAssistant', 'LabTechnician', 'CleaningStaff', 'Doctor'] as const
 export type Role = typeof roles[number]
 export const physicianRoles = ['Physician', 'Doctor'] as const
@@ -17,13 +19,13 @@ export class AuthError extends Error {
   readonly code: 'invalid' | 'request' | 'forbidden' | 'pending' | 'network' | 'server' | 'response'
   constructor(code: AuthError['code']) {
     super({
-      invalid: 'Invalid username or password.',
-      request: 'Unable to sign in. Please check your details and try again.',
-      forbidden: 'You do not have permission to sign in.',
-      pending: 'Staff sign-in is unavailable because the backend database is not configured.',
-      network: 'Unable to reach the server. Check your connection and try again.',
-      server: 'The sign-in service is unavailable. Please try again later.',
-      response: 'The server returned an unexpected response. Please try again later.',
+      invalid: t('Invalid username or password.'),
+      request: t('Unable to sign in. Please check your details and try again.'),
+      forbidden: t('You do not have permission to sign in.'),
+      pending: t('Staff sign-in is unavailable because the backend database is not configured.'),
+      network: t('Unable to reach the server. Check your connection and try again.'),
+      server: t('The sign-in service is unavailable. Please try again later.'),
+      response: t('The server returned an unexpected response. Please try again later.'),
     }[code])
     this.name = 'AuthError'
     this.code = code

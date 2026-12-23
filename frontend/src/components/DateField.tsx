@@ -1,3 +1,4 @@
+import { live, locale } from '../i18n/language'
 import { useId, useRef } from 'react'
 import { CalendarButton } from './CalendarButton'
 import { localDateValue, type DateBounds } from './dateOnly'
@@ -31,13 +32,13 @@ export function DateField({ id, name, label, value, min, max, today = localDateV
     <label htmlFor={fieldId}>{label}</label>
     <div className="hms-date-field-control">
       {/* Yerel giriş klavyeyle düzenlemeyi ve form kısıtlarını korur. Takvimi ayrı düğme açar. */}
-      <input ref={input} id={fieldId} name={name} className="text-field hms-date-input" type="date" lang="en-GB" value={value}
+      <input ref={input} id={fieldId} name={name} className="text-field hms-date-input" type="date" lang={locale()} value={value}
         min={min} max={max} required={required} disabled={disabled}
         aria-invalid={error ? true : undefined} aria-describedby={error ? fieldId + '-error' : undefined}
         onBlur={onBlur} onChange={event => onValueChange(event.currentTarget.value)} />
       <CalendarButton label={label} value={value} today={today} min={min} max={max} disabled={disabled}
         clearable={!required && !!value} onCommit={commit} />
     </div>
-    {error && <span id={fieldId + '-error'} className="field-error">{error}</span>}
+    {error && <span id={fieldId + '-error'} className="field-error">{live(error)}</span>}
   </div>
 }

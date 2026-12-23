@@ -1,3 +1,4 @@
+import { lower, t } from '../i18n/language.ts'
 import { bounds, center, centroid, contains, outline, polygonProblem, polygonProblemText, round2, scalePoints, translatePoints, type Box } from './geometry.ts'
 import { categoryLabel, elementLabels, type ElementType, type MapElement, type MapElementInput, type Point } from './model.ts'
 
@@ -164,38 +165,38 @@ export function layoutProblems({ elements }: Layout, names: { ward: (id: string)
   const placedBeds = new Set<string>()
   for (const element of elements) {
     const label = element.label?.trim() ?? ''
-    const kind = (categoryLabel(element.type, element.category) ?? elementLabels[element.type]).toLowerCase()
+    const kind = lower(categoryLabel(element.type, element.category) ?? t(elementLabels[element.type]))
     if (element.shape === 'POLYGON') {
       const problem = polygonProblem(element.points ?? [])
-      if (problem) problems.push({ id: element.id, message: `${label || elementLabels[element.type]}: ${polygonProblemText[problem]}` })
+      if (problem) problems.push({ id: element.id, message: `${label || t(elementLabels[element.type])}: ${t(polygonProblemText[problem])}` })
     }
     if (element.type === 'ZONE') {
-      if (!element.category) problems.push({ id: element.id, message: 'Choose the category of this zone.' })
-      if (element.category === 'WARD' && !element.wardId) problems.push({ id: element.id, message: `Choose the ward of the ${label || 'ward'} zone.` })
-      if (element.category === 'DEPARTMENT' && !element.departmentId) problems.push({ id: element.id, message: `Choose the department of the ${label || 'department'} zone.` })
+      if (!element.category) problems.push({ id: element.id, message: t('Choose the category of this zone.') })
+      if (element.category === 'WARD' && !element.wardId) problems.push({ id: element.id, message: t('Choose the ward of the {0} zone.', label || t('ward')) })
+      if (element.category === 'DEPARTMENT' && !element.departmentId) problems.push({ id: element.id, message: t('Choose the department of the {0} zone.', label || t('department')) })
       if (!label && !element.wardId && !element.departmentId && element.category !== 'WARD' && element.category !== 'DEPARTMENT') {
-        problems.push({ id: element.id, message: `Enter a name for the ${kind} zone.` })
+        problems.push({ id: element.id, message: t('Enter a name for the {0} zone.', kind) })
       }
     }
-    if (element.type === 'SPACE' && !element.category) problems.push({ id: element.id, message: 'Choose what kind of space this is.' })
+    if (element.type === 'SPACE' && !element.category) problems.push({ id: element.id, message: t('Choose what kind of space this is.') })
     if (element.type === 'ROOM') {
-      if (!label) problems.push({ id: element.id, message: 'Enter a room number.' })
-      if (!element.wardId) problems.push({ id: element.id, message: 'Choose the ward of room ' + (label || 'without a number') + '.' })
+      if (!label) problems.push({ id: element.id, message: t('Enter a room number.') })
+      if (!element.wardId) problems.push({ id: element.id, message: t('Choose the ward of room {0}.', label || t('without a number')) })
       const key = label.toLowerCase()
-      if (label && numbers.has(key)) problems.push({ id: element.id, message: 'Room number ' + label + ' is used twice on this floor.' })
+      if (label && numbers.has(key)) problems.push({ id: element.id, message: t('Room number {0} is used twice on this floor.', label) })
       numbers.set(key, element.id)
     }
     if (element.type === 'BED') {
       const room = roomOf(elements, element)
       const name = names.bed(element.bedId!)
-      if (placedBeds.has(element.bedId!)) problems.push({ id: element.id, message: `Bed ${name} is on the map twice.` })
+      if (placedBeds.has(element.bedId!)) problems.push({ id: element.id, message: t('Bed {0} is on the map twice.', name) })
       placedBeds.add(element.bedId!)
-      if (!room) problems.push({ id: element.id, message: `Bed ${name} must stand inside a room.` })
+      if (!room) problems.push({ id: element.id, message: t('Bed {0} must stand inside a room.', name) })
       else if (room.wardId && element.wardId && room.wardId !== element.wardId) problems.push({ id: element.id,
-        message: `Bed ${name} belongs to ${names.ward(element.wardId)}, but room ${room.label ?? ''} belongs to ${names.ward(room.wardId)}.` })
+        message: t('Bed {0} belongs to {1}, but room {2} belongs to {3}.', name, names.ward(element.wardId), room.label ?? '', names.ward(room.wardId)) })
     }
   }
-  if (elements.length > maxElements) problems.push({ id: '', message: `A floor can hold at most ${maxElements} elements.` })
+  if (elements.length > maxElements) problems.push({ id: '', message: t('A floor can hold at most {0} elements.', maxElements) })
   return problems
 }
 

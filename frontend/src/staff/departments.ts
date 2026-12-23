@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.ts'
 import { listDepartments } from './filtering.ts'
 import type { Clinician } from './types.ts'
 
@@ -17,7 +18,7 @@ const messages = {
 export class DepartmentError extends Error {
   readonly code: keyof typeof messages
   constructor(code: keyof typeof messages) {
-    super(messages[code])
+    super(t(messages[code]))
     this.code = code
   }
 }

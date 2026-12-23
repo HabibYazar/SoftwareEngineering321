@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language'
 import { useCallback, useState } from 'react'
 import type { AnalyticsService } from '../../analytics/model'
 import { useRangeResource } from '../../analytics/useRangeResource'
@@ -26,7 +27,7 @@ export function WorkingHoursPage({ service, analytics, ...props }: HoursPageProp
   if (analytics && service) return <HoursWorkspace service={service} analytics={analytics} {...props} />
   return <WorkflowPage path={workingHoursPath} demo={props.demo}>
     {service ? <WeeklyScheduleEditor service={service} {...props} />
-      : <Alert>Working-hours administration is unavailable in this release. Booking uses the backend’s seeded schedules.</Alert>}
+      : <Alert>{t('Working-hours administration is unavailable in this release. Booking uses the backend’s seeded schedules.')}</Alert>}
   </WorkflowPage>
 }
 
@@ -37,7 +38,7 @@ function HoursWorkspace({ service, analytics, shifts, demo, onDirtyChange, regis
   const { confirm } = useFeedback()
   // Ortak Refresh görünen sekmeyi yeniler: haftalık şablon ve seçili doktor kendi kaynaklarını kendileri kaydeder.
   const ownRefresh = view === 'schedule' || (view === 'doctor' && doctorId !== '')
-  const { data, loading, control, notice, today, resource } = useRangeResource(analytics.staffActivity, 'Working hours', ownRefresh ? undefined : registerHeader, 30)
+  const { data, loading, control, notice, today, resource } = useRangeResource(analytics.staffActivity, t('Working hours'), ownRefresh ? undefined : registerHeader, 30)
   // Seçili doktor listeden çıktıysa seçim kalkar; ekran yenilenebilir listeye döner.
   if (doctorId && data && !data.doctors.some(doctor => doctor.id === doctorId)) setDoctorId('')
   const { rows, bar, selects } = useDoctorFilters(data?.doctors ?? [])
@@ -45,14 +46,14 @@ function HoursWorkspace({ service, analytics, shifts, demo, onDirtyChange, regis
 
   function open(next: View) {
     if (next === view) return
-    if (view === 'schedule' && dirty) confirm({ title: 'Leave the weekly schedule?', description: 'Unsaved weekly hours will be discarded.',
-      action: 'Discard changes', danger: true }, () => { reportDirty(false); setView(next) })
+    if (view === 'schedule' && dirty) confirm({ title: t('Leave the weekly schedule?'), description: t('Unsaved weekly hours will be discarded.'),
+      action: t('Discard changes'), danger: true }, () => { reportDirty(false); setView(next) })
     else setView(next)
   }
 
   return <WorkflowPage path={workingHoursPath} demo={false} actions={view === 'schedule' ? undefined : control}>
-    <div className="segmented" role="group" aria-label="View">{(Object.keys(views) as View[]).map(key =>
-      <button key={key} type="button" aria-pressed={view === key} onClick={() => open(key)}>{views[key]}</button>)}</div>
+    <div className="segmented" role="group" aria-label={t('View')}>{(Object.keys(views) as View[]).map(key =>
+      <button key={key} type="button" aria-pressed={view === key} onClick={() => open(key)}>{t(views[key])}</button>)}</div>
     {view === 'schedule' ? <WeeklyScheduleEditor service={service} demo={demo} registerHeader={registerHeader} onDirtyChange={reportDirty} /> : <>
       {notice}
       {data && (view === 'doctor'

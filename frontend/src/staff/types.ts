@@ -1,3 +1,5 @@
+import { t } from '../i18n/language.ts'
+
 // API, klinisyenleri UUID, görünen ad ve departman adı içeren bir dizi olarak döndürür.
 export interface Clinician {
   id: string
@@ -23,7 +25,7 @@ export class StaffError extends Error {
 
   // Sabit mesajlar, sunucunun ham hata içeriğinin arayüzde gösterilmesini önler.
   constructor(code: keyof typeof messages) {
-    super(messages[code])
+    super(t(messages[code]))
     this.name = 'StaffError'
     this.code = code
   }

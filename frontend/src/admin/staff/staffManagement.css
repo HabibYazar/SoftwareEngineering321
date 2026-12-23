@@ -9,3 +9,5 @@
 }
 .table-filters { padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--border); }
 .staff-actions { justify-content: flex-start; flex-wrap: wrap; }
+/* Türkçe rol adları dar kartta kesilmesin; geniş kart ve pencere aynı kalır. */
+.staff-charts > .chart-card:first-child:lang(tr) { --bar-label: max(34%, 10.4em); }

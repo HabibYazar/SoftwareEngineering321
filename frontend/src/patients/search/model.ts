@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language.ts'
 import type { PatientSummary } from '../recentPatients.ts'
 import type { Patient } from '../types.ts'
 import { nationalIdPattern } from '../validation.ts'
@@ -40,10 +41,10 @@ export function patientPrefixSearch(value: string) {
 export function validatePatientQuery(mode: SearchMode, input: string): { query: PatientQuery } | { error: string } {
   const value = input.trim()
   if (mode === 'nationalId' && !nationalIdPattern.test(value)) {
-    return { error: 'Enter a T.C. Kimlik No with exactly 11 digits.' }
+    return { error: t('Enter a T.C. Kimlik No with exactly 11 digits.') }
   }
-  if (mode === 'name' && !value) return { error: 'Enter a patient name or part of a name.' }
-  if (mode === 'name' && value.length > patientNameLimit) return { error: 'Use 150 characters or fewer.' }
+  if (mode === 'name' && !value) return { error: t('Enter a patient name or part of a name.') }
+  if (mode === 'name' && value.length > patientNameLimit) return { error: t('Use 150 characters or fewer.') }
   return { query: { mode, value } }
 }
 
@@ -62,7 +63,7 @@ export class PatientSearchError extends Error {
 
   // Arayüz, hasta bilgisi içerebilecek ham sunucu hata metni yerine sabit mesaj kullanır.
   constructor(code: keyof typeof messages) {
-    super(messages[code])
+    super(t(messages[code]))
     this.name = 'PatientSearchError'
     this.code = code
   }

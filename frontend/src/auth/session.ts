@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.ts'
 import { isLoginResponse, type LoginResponse } from './types.ts'
 import { normalizeUsername, validUsername } from './username.ts'
 
@@ -108,7 +109,7 @@ export function createAuthSession(storage: SessionStorageAccess | null = null, s
     // Önceki oturumdan geç dönen 401, yeni girişin belirtecini silemez.
     expire(requestSnapshot: SessionSnapshot) {
       if (snapshot.signIn === requestSnapshot.signIn && snapshot.session) {
-        publish(null, 'Your session has expired. Sign in again.')
+        publish(null, t('Your session has expired. Sign in again.'))
       }
     },
   }

@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { registrationPath } from '../auth/routing'
@@ -110,7 +111,7 @@ export function PatientRegistrationPage({ service, onDirtyChange, onRegistered }
       focusAfterRender.current = Object.keys(serverFields).length ? 'invalid' : 'notice'
       setFeedback({
         tone: 'error',
-        message: error instanceof RegistrationError ? error.message : 'Registration could not be confirmed.',
+        message: error instanceof RegistrationError ? error.message : t('Registration could not be confirmed.'),
       })
     }
   }
@@ -118,27 +119,27 @@ export function PatientRegistrationPage({ service, onDirtyChange, onRegistered }
   const fields = { prefix: 'registration', draft, errors, onChange: update, onBlur: fieldsFeedback.touch, onPhoneChange: updatePhone, disabled: saving }
   return <section className="intro registration" aria-labelledby="page-title">
     <PageHeading path={registrationPath} />
-    {registrationMockEnabled && <Alert tone="warning">Demo registration is active. Records are synthetic and temporary.</Alert>}
+    {registrationMockEnabled && <Alert tone="warning">{t('Demo registration is active. Records are synthetic and temporary.')}</Alert>}
     {registered ? <RegistrationSuccess patient={registered} canEdit={can('editPatients') && can('viewPatientProfiles')}
       noticeRef={notice} onRegisterAnother={() => { focusAfterRender.current = 'first'; setEntry(current => ({ ...current, registered: null })) }} /> : <Card className="form-surface">
       {feedback && <div ref={notice} tabIndex={-1} className="registration-feedback">
-        <Alert tone={feedback.tone}>{feedback.message}</Alert>
+        <Alert tone={feedback.tone}>{t(feedback.message)}</Alert>
       </div>}
       <form ref={form} className="registration-form" autoComplete="off" onSubmit={submit} noValidate aria-busy={saving}>
         {/* Uzun yapıştırmaları kesmeyiz. Kullanıcı, tüm girdiyi görüp hane hatasını düzeltebilir. */}
         <PatientDetailFields {...fields} identity={<TextField id="registration-nationalId"
-          name="nationalId" label="T.C. Kimlik No" hint="Enter all 11 digits." inputMode="numeric"
+          name="nationalId" label={t('T.C. Kimlik No')} hint={t('Enter all 11 digits.')} inputMode="numeric"
           required value={draft.nationalId} error={errors.nationalId} onBlur={() => fieldsFeedback.touch('nationalId')}
           onChange={event => update('nationalId', event.target.value)} />} />
         {!advanced && <label className="registration-checkbox">
           <input type="checkbox" checked={includeRelative} disabled={saving}
             onChange={event => { const checked = event.target.checked; setEntry(current => ({ ...current, includeRelative: checked })); setFeedback(null) }} />
-          Add relative contact (optional)
+          {t('Add relative contact (optional)')}
         </label>}
         {showRelative && <PatientRelativeFields {...fields} advanced={advanced} />}
         <div className="registration-actions">
-          <Button type="submit" disabled={saving} loading={saving}>{saving ? 'Registering…' : 'Register patient'}</Button>
-          <span className="sr-only" role="status">{saving ? 'Registration in progress.' : ''}</span>
+          <Button type="submit" disabled={saving} loading={saving}>{saving ? t('Registering…') : t('Register patient')}</Button>
+          <span className="sr-only" role="status">{saving ? t('Registration in progress.') : ''}</span>
         </div>
       </form>
     </Card>}

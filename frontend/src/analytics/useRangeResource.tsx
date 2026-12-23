@@ -1,3 +1,4 @@
+import { lower, t } from '../i18n/language'
 import { useCallback, useState } from 'react'
 import type { RegisterHeaderRefresh } from '../components/refresh'
 import { useHeaderRefresh, useRefreshableResource, type CompanionResource } from '../components/refreshFeedback'
@@ -30,10 +31,10 @@ export function useRangeResource<T extends DateRange>(
   return {
     today, range, data, loading, refresh, resource, revision: kept?.revision ?? 0,
     control: <DateRangeControl value={range} today={today} onChange={changeRange} />,
-    notice: !request ? <Alert>Live analytics need the HMS server and are not available in demo mode.</Alert>
+    notice: !request ? <Alert>{t('Live analytics need the HMS server and are not available in demo mode.')}</Alert>
       : state.status === 'error' ? <div className="analytics-error">
-        <Alert tone="error">{workflowMessage(state.error)}{data && ` Showing ${formatDay(data.from)} – ${formatDay(data.to)}.`}</Alert>
-        <Button variant="secondary" onClick={() => refresh()}>Try again</Button>
-      </div> : !data ? <p className="resource-loading" role="status">Loading {label.toLowerCase()}…</p> : null,
+        <Alert tone="error">{workflowMessage(state.error)}{data && ' ' + t('Showing {0} – {1}.', formatDay(data.from), formatDay(data.to))}</Alert>
+        <Button variant="secondary" onClick={() => refresh()}>{t('Try again')}</Button>
+      </div> : !data ? <p className="resource-loading" role="status">{t('Loading {0}…', lower(label))}</p> : null,
   }
 }
