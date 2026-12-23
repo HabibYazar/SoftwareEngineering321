@@ -1,0 +1,16 @@
+/* Bu görünümler tablo içerir; gösterge paneli gibi ekrana sığdırılmaz, gerektiğinde sayfa kayar. */
+.booking-page { display: flex; flex-direction: column; gap: var(--space-3); min-inline-size: 0; }
+.booking-page > .page-heading { margin: 0; }
+.workspace-content:has(> .booking-page) { max-width: none; padding-block: var(--space-3); }
+.booking-view { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.booking-view[aria-busy="true"] { opacity: 0.65; }
+.booking-view > .chart-card { block-size: 16rem; }
+.booking-table th small { display: block; color: var(--muted); font-weight: 400; }
+.booking-table thead th[data-align="end"] { text-align: end; }
+.booking-cell { display: inline-block; box-sizing: border-box; min-inline-size: 2.5rem; padding: 0.125rem 0.375rem; border-radius: 0.25rem; background: color-mix(in srgb, var(--series-1) var(--load), transparent); }
+.booking-cell[data-empty] { color: var(--muted); }
+.booking-prompt { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.compared-doctors { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.compared-doctors button:not(.button) { display: inline-flex; align-items: center; gap: 0.375rem; min-block-size: 2rem; padding: 0 var(--space-2); color: var(--text); background: var(--accent-soft); border: 1px solid var(--border); border-radius: var(--control-radius); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.compared-doctors button:not(.button):hover { border-color: var(--accent); }
+.compared-doctors .icon { inline-size: 0.875rem; block-size: 0.875rem; }

@@ -39,7 +39,8 @@
 .roster-shift:hover { background: color-mix(in srgb, var(--swatch) 40%, var(--surface)); }
 .shift-form { display: grid; gap: var(--space-3); }
 .shift-tools { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-3); }
-.shift-tools > .button:last-child { margin-inline-start: auto; }
+/* Tarih aralığı içeriğin sol kenarından başlar; görünüm seçimi ve ekleme sağda durur. */
+.shift-tools > .segmented { margin-inline-start: auto; }
 .shift-tools .filter-row > .field { flex: 0 1 11rem; }
 .shift-filters { padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--border); }
 .shift-table { min-inline-size: 62rem; }

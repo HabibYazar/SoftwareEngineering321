@@ -23,19 +23,20 @@ export async function readCurrentSession(accessToken: string, request: typeof fe
   return { status: response.status, data: isCurrentSession(data) ? data : null }
 }
 
-// Yönetici matrisi değiştirdiğinde menü ve sayfalar yeniden giriş yapmadan buna uyar.
-export async function refreshPermissions(session: AuthSession, request: typeof fetch = fetch, canceled?: AbortSignal) {
+// Yönetici matrisi değiştirdiğinde menü ve sayfalar yeniden giriş yapmadan buna uyar. Liste sunucudan okunduysa true döner.
+export async function refreshPermissions(session: AuthSession, request: typeof fetch = fetch, canceled?: AbortSignal): Promise<boolean> {
   const snapshot = session.getSnapshot()
   const active = snapshot.session
-  if (!active || session.synthetic) return
-  if (hasSessionExpired(active)) { session.expire(snapshot); return }
+  if (!active || session.synthetic) return false
+  if (hasSessionExpired(active)) { session.expire(snapshot); return false }
   try {
     const timeout = AbortSignal.timeout(15000)
     const { status, data } = await readCurrentSession(active.accessToken, request,
       canceled ? AbortSignal.any([canceled, timeout]) : timeout)
-    if (canceled?.aborted) return
+    if (canceled?.aborted) return false
     // Rol değişikliği oturumu sunucuda da sonlandırır.
     if (status === 401 || (data && data.role !== active.role)) session.expire(snapshot)
-    else if (data) session.setPermissions(active, data.permissions)
+    else if (data) { session.setPermissions(active, data.permissions); return true }
   } catch { /* Bağlantı hatasında son bilinen liste kalır; sunucu her isteği ayrıca denetler. */ }
+  return false
 }

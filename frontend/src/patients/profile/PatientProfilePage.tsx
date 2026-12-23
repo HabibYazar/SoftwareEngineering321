@@ -4,8 +4,10 @@ import { patientSearchPath } from '../../auth/routing'
 import { ClinicalPanels } from '../../clinicalRecords/ClinicalPanels'
 import { useClinicalDrafts, type PanelDraft } from '../../clinicalRecords/usePanelDraft'
 import { formatDateOnly } from '../../components/dateOnly'
+import { useFeedback } from '../../components/FeedbackProvider'
 import type { RegisterHeaderRefresh } from '../../components/refresh'
 import { useHeaderRefresh, useRefreshableResource } from '../../components/refreshFeedback'
+import { HeadingText } from '../../components/PageHeading'
 import { Alert, Button, Card, Icon } from '../../components/ui'
 import { PatientExaminationHistory } from '../../examinations/PreviousExaminations'
 import type { SprintServices } from '../../sprintWorkflows/model'
@@ -25,6 +27,7 @@ interface ProfileProps {
   service: PatientProfileService
   onDirtyChange: (dirty: boolean) => void
   onSaved: (patient: Patient) => void
+  onSavingChange?: (saving: boolean) => void
 }
 
 type Feedback = { tone: 'info' | 'error'; message: string }
@@ -44,10 +47,19 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
   const { getAccessToken, can } = useAuth()
   const read = useCallback((signal: AbortSignal) => load(patientId!, getAccessToken(), signal), [load, patientId, getAccessToken])
   const profile = useRefreshableResource(patientId ? read : null, 'Patient profile', patientProfileMockEnabled)
-  const record = profile.state
+  // Düzenlemede form, yeni kayıt gelene kadar açık kalır; yenileme başarısız olursa yazılanlar kaybolmaz.
+  const record = props.mode === 'edit' ? profile.display.state : profile.state
   const clinicalDraft = useClinicalDrafts()
-  useHeaderRefresh(props.mode === 'view' && patientId ? registerHeader : undefined, profile.refresh,
-    record.status === 'loading' || profile.refreshing || clinicalDraft.dirty || clinicalDraft.saving, profile.refreshing)
+  const { confirm } = useFeedback()
+  const [formDirty, setFormDirty] = useState(false)
+  const [formSaving, setFormSaving] = useState(false)
+  const reportForm = props.mode === 'edit' ? props.onDirtyChange : undefined
+  const reportFormDirty = useCallback((dirty: boolean) => { setFormDirty(dirty); reportForm?.(dirty) }, [reportForm])
+  useHeaderRefresh(patientId ? registerHeader : undefined, () => {
+    if (formDirty || clinicalDraft.dirty) confirm({ title: 'Refresh this patient?', description: 'Changes that were not saved will be replaced by the saved record.',
+      action: 'Discard and refresh', danger: true }, () => { profile.refresh() })
+    else profile.refresh()
+  }, profile.state.status === 'loading' || clinicalDraft.saving || formSaving, profile.refreshing)
   useUnsavedPatientForm(clinicalDraft.dirty, ignoreDirty)
   useLayoutEffect(() => {
     onClinicalDraft?.(clinicalDraft.dirty, clinicalDraft.saving)
@@ -76,7 +88,8 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
 
   return <section className="intro registration patient-profile" aria-labelledby="page-title">
     <div className="page-heading">
-      <h1 id="page-title" tabIndex={-1}>{props.mode === 'edit' ? 'Edit Patient Profile' : 'Patient Profile'}</h1>
+      <HeadingText icon={props.mode === 'edit' ? 'edit' : 'staff'} title={props.mode === 'edit' ? 'Edit Patient Profile' : 'Patient Profile'}
+        description={props.mode === 'edit' ? 'Update contact details, condition level and next of kin.' : 'Personal details, contacts and medical history.'} />
     </div>
     {patientProfileMockEnabled && <Alert tone="warning">{props.mode === 'edit' ? 'Demo profile editing is active.' : 'Demo profile viewing is active.'} Records are synthetic and temporary.</Alert>}
     {props.mode === 'edit' && !props.service.canUpdate && <Alert tone="warning">{new PatientProfileError('unavailable').message}</Alert>}
@@ -96,7 +109,7 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
         </div>
       </div> : record.status === 'loading' ? <p className="resource-loading" role="status">Loading patient profile…</p>
         : record.status === 'success' && (props.mode === 'edit'
-          ? <ProfileForm {...props} initial={record.data} historyAction={historyAction} />
+          ? <ProfileForm key={profile.lastSuccess?.timestamp} {...props} onDirtyChange={reportFormDirty} onSavingChange={setFormSaving} initial={record.data} historyAction={historyAction} />
           : <ReadOnlyPatientDetails patient={record.data} historyAction={historyAction} />)}
     </Card>
     {props.mode === 'view' && patientId && !error && record.status === 'success' && clinicalOpened && historyService && sprint?.clinical
@@ -147,7 +160,7 @@ export function ReadOnlyPatientDetails({ patient, historyAction }: { patient: Pa
 }
 
 // Kaydedilmiş veri ve taslak ayrı tutulur. Başarısız kayıtta kullanıcı girdileri korunur.
-function ProfileForm({ initial, service, onDirtyChange, onSaved, historyAction }:
+function ProfileForm({ initial, service, onDirtyChange, onSavingChange, onSaved, historyAction }:
   ProfileProps & { initial: Patient; historyAction?: ReactNode }) {
   const { getAccessToken } = useAuth()
   const [patient, setPatient] = useState(initial)
@@ -168,6 +181,7 @@ function ProfileForm({ initial, service, onDirtyChange, onSaved, historyAction }
   const disabled = saving || !service.canUpdate
   useUnsavedPatientForm(service.canUpdate && (saving || changed), onDirtyChange)
   useEffect(() => () => saver.cancel(), [saver])
+  useEffect(() => { onSavingChange?.(saving) }, [onSavingChange, saving])
 
   useLayoutEffect(() => {
     if (saving || !focusAfterRender.current) return
