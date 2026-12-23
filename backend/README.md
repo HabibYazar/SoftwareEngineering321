@@ -74,7 +74,8 @@ migrations, reconcile them with V6–V9 instead of adding the tables twice. Uplo
 (`spring.servlet.multipart`), and `frontend/nginx.conf` allows 6 MiB bodies on `/api/`.
 
 The optional `db/seed` directory additionally contains synthetic working hours (`R__us11_...`) and a small demo
-ICD-10 subset (`R__us17_...`, not the approved subset of #117).
+ICD-10 subset (`R__us17_...`, not the approved subset of #117). The `R__us99_...` files fill the other sections for
+a local demonstration (hospital activity, laboratory, patient records); Flyway runs them in this order of their names.
 
 ## Final sprint: roles, booking rules, administration and inpatient care
 
