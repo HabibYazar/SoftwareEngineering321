@@ -1,3 +1,4 @@
+import {  } from '../../i18n/language.ts'
 import type { Role } from '../../auth/types.ts'
 
 export const auditActions = ['Sign in', 'Sign out', 'View patient', 'Register patient', 'Edit patient'] as const

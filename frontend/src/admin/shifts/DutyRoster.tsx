@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language'
 import { useState, type CSSProperties } from 'react'
 import { adjacentCalendarDate } from '../../components/dateOnly'
 import { formatDateTime, formatDay, formatDuration, formatShortDay } from '../../components/time'
@@ -26,19 +27,19 @@ export function DutyRoster({ rows, window, today, blocked, onEdit }: {
   }
   return <div>
     <div className="table-toolbar">
-      <IconButton icon="chevronLeft" label="Previous week" disabled={first <= window.from} onClick={() => setFirst(adjacentCalendarDate(first, -7)!)} />
+      <IconButton icon="chevronLeft" label={t('Previous week')} disabled={first <= window.from} onClick={() => setFirst(adjacentCalendarDate(first, -7)!)} />
       <strong>{formatDay(dates[0])} – {formatDay(dates[rosterDays - 1])}</strong>
-      <IconButton icon="chevronRight" label="Next week" disabled={dates[rosterDays - 1] >= window.to} onClick={() => setFirst(adjacentCalendarDate(first, 7)!)} />
-      <ul className="chart-legend">{shiftTypes.map(type => <li key={type}><span className="chart-swatch" style={{ '--swatch': shiftColors[type] } as CSSProperties} />{shiftLabels[type]}</li>)}</ul>
+      <IconButton icon="chevronRight" label={t('Next week')} disabled={dates[rosterDays - 1] >= window.to} onClick={() => setFirst(adjacentCalendarDate(first, 7)!)} />
+      <ul className="chart-legend">{shiftTypes.map(type => <li key={type}><span className="chart-swatch" style={{ '--swatch': shiftColors[type] } as CSSProperties} />{t(shiftLabels[type])}</li>)}</ul>
     </div>
-    {doctors.length ? <div className="duty-roster" role="region" aria-label="Duty roster" tabIndex={0}><table>
-      <thead><tr><th scope="col" className="roster-doctor">Doctor</th>{dates.map(date => <th key={date} scope="col" data-today={date === today || undefined}>{formatShortDay(date)}</th>)}</tr></thead>
+    {doctors.length ? <div className="duty-roster" role="region" aria-label={t('Duty roster')} tabIndex={0}><table>
+      <thead><tr><th scope="col" className="roster-doctor">{t('Doctor')}</th>{dates.map(date => <th key={date} scope="col" data-today={date === today || undefined}>{formatShortDay(date)}</th>)}</tr></thead>
       <tbody>{doctors.map(([id, name]) => <tr key={id}><th scope="row" title={name}>{name}</th><td colSpan={rosterDays}>
         <div className="roster-track" style={{ '--days': rosterDays } as CSSProperties}>{visible.filter(row => row.clinicianId === id).map(row => {
           const length = formatDuration(shiftDuration(row.startsAt, row.endsAt) * 60)
-          const text = shiftLabels[row.type] + ', ' + formatDateTime(row.startsAt) + ' – ' + formatDateTime(row.endsAt) + ' (' + length + ')'
+          const text = t(shiftLabels[row.type]) + ', ' + formatDateTime(row.startsAt) + ' – ' + formatDateTime(row.endsAt) + ' (' + length + ')'
           return <button key={row.id} type="button" className="roster-shift" disabled={blocked} title={text} aria-haspopup="dialog"
-            aria-label={'Edit shift: ' + name + ', ' + text} style={place(row)} onClick={() => onEdit(row)}>{length}</button>
-        })}</div></td></tr>)}</tbody></table></div> : <p className="table-empty">No shifts in these two weeks.</p>}
+            aria-label={t('Edit shift: {0}, {1}', name, text)} style={place(row)} onClick={() => onEdit(row)}>{length}</button>
+        })}</div></td></tr>)}</tbody></table></div> : <p className="table-empty">{t('No shifts in these two weeks.')}</p>}
   </div>
 }

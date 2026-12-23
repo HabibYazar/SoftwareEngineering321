@@ -1,3 +1,4 @@
+import { locale, t } from '../i18n/language'
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { Icon, IconButton } from './ui'
 import './dataTable.css'
@@ -23,15 +24,15 @@ export function Pagination({ page, size, total, sizes = pageSizes, busy, onChang
   const id = useId()
   const pages = Math.max(1, Math.ceil(total / size))
   const first = total === 0 ? 0 : page * size + 1
-  return <nav className="pagination" aria-label="Table pages">
-    <span role="status">{first}–{Math.min(total, (page + 1) * size)} of {total.toLocaleString('en')}</span>
-    <label htmlFor={id}>Rows per page</label>
+  return <nav className="pagination" aria-label={t('Table pages')}>
+    <span role="status">{t('{0}–{1} of {2}', first, Math.min(total, (page + 1) * size), total.toLocaleString(locale()))}</span>
+    <label htmlFor={id}>{t('Rows per page')}</label>
     <select id={id} className="text-field" value={size} onChange={event => onChange(0, Number(event.target.value))}>
       {sizes.map(option => <option key={option}>{option}</option>)}
     </select>
-    <IconButton icon="chevronLeft" label="Previous page" variant="secondary" disabled={busy || page === 0} onClick={() => onChange(page - 1, size)} />
-    <span>Page {page + 1} of {pages}</span>
-    <IconButton icon="chevronRight" label="Next page" variant="secondary" disabled={busy || page + 1 >= pages} onClick={() => onChange(page + 1, size)} />
+    <IconButton icon="chevronLeft" label={t('Previous page')} variant="secondary" disabled={busy || page === 0} onClick={() => onChange(page - 1, size)} />
+    <span>{t('Page {0} of {1}', page + 1, pages)}</span>
+    <IconButton icon="chevronRight" label={t('Next page')} variant="secondary" disabled={busy || page + 1 >= pages} onClick={() => onChange(page + 1, size)} />
   </nav>
 }
 

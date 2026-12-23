@@ -1,3 +1,4 @@
+import { lower, t } from '../../i18n/language'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Dialog } from '../Dialog'
 import { Button, Icon, IconButton, type IconName } from '../ui'
@@ -24,11 +25,11 @@ export function ChartCard({ title, description, legend, table, filters, footer, 
       return legend && next.size >= legend.length ? previous : next
     })
   }
-  const legendView = legend && legend.length > 1 && <ul className="chart-legend" aria-label={title + ' legend'}>
+  const legendView = legend && legend.length > 1 && <ul className="chart-legend" aria-label={t('{0} legend', title)}>
     {legend.map(item => <li key={item.key}>
-      <button type="button" aria-pressed={!hidden.has(item.key)} title={(hidden.has(item.key) ? 'Show ' : 'Hide ') + item.label.toLowerCase()}
+      <button type="button" aria-pressed={!hidden.has(item.key)} title={(hidden.has(item.key) ? t('Show {0}', lower(t(item.label))) : t('Hide {0}', lower(t(item.label))))}
         onClick={() => toggle(item.key)}>
-        <span className="chart-swatch" style={{ '--swatch': item.color } as CSSProperties} />{item.label}
+        <span className="chart-swatch" style={{ '--swatch': item.color } as CSSProperties} />{t(item.label)}
       </button>
     </li>)}
   </ul>
@@ -36,7 +37,7 @@ export function ChartCard({ title, description, legend, table, filters, footer, 
   return <section className={'chart-card ' + className} aria-label={title}>
     <header className="chart-heading">
       <div><h2>{title}</h2>{description && <p>{description}</p>}</div>
-      <IconButton icon="expand" label={'Expand ' + title} aria-haspopup="dialog" onClick={() => setExpanded(true)} />
+      <IconButton icon="expand" label={t('Expand {0}', title)} aria-haspopup="dialog" onClick={() => setExpanded(true)} />
     </header>
     <div className="chart-body">{children({ expanded: false, hidden, toggle })}</div>
     {legendView}
@@ -45,11 +46,10 @@ export function ChartCard({ title, description, legend, table, filters, footer, 
       {(filters || table) && <div className="chart-dialog-tools">
         <div>{filters}</div>
         {table && <Button variant="secondary" className="button--compact" aria-pressed={asTable} onClick={() => setAsTable(previous => !previous)}>
-          <Icon name="table" /> {asTable ? 'View chart' : 'View as table'}
-        </Button>}
+          <Icon name="table" />{asTable ? ' ' + t('View chart') : ' ' + t('View as table')}</Button>}
       </div>}
-      {asTable && table ? <div className="chart-table" role="region" aria-label={title + ' data'} tabIndex={0}>
-        <table className="data-table"><thead><tr>{table.head.map(cell => <th key={cell} scope="col">{cell}</th>)}</tr></thead>
+      {asTable && table ? <div className="chart-table" role="region" aria-label={t('{0} data', title)} tabIndex={0}>
+        <table className="data-table"><thead><tr>{table.head.map(cell => <th key={cell} scope="col">{t(cell)}</th>)}</tr></thead>
           <tbody>{table.rows.map((row, index) => <tr key={index}>{row.map((cell, column) => column === 0
             ? <th key={column} scope="row">{cell}</th> : <td key={column}>{cell}</td>)}</tr>)}</tbody></table>
       </div> : <div className="chart-body">{children({ expanded: true, hidden, toggle })}</div>}

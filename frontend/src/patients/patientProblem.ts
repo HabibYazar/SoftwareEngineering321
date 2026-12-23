@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.ts'
 import { patientPhoneMessage } from './phoneNumbers.ts'
 import { readApiProblem } from '../apiProblem.ts'
 import { earliestPatientBirthDate, fieldLimits, type RegistrationErrors, type RegistrationField } from './validation.ts'
@@ -19,9 +20,9 @@ export async function readPatientFieldErrors(response: Response, signal?: AbortS
     if (!issue || typeof issue !== 'object') continue
     const { field: path, code } = issue as Record<string, unknown>
     if (path === 'relativeInformation' && code === 'RequiredForAdvancedCondition') {
-      errors.relativeFullName ??= 'This field is required.'
-      errors.relativeRelationship ??= 'This field is required.'
-      errors.relativePhone ??= 'This field is required.'
+      errors.relativeFullName ??= t('This field is required.')
+      errors.relativeRelationship ??= t('This field is required.')
+      errors.relativePhone ??= t('This field is required.')
       continue
     }
     if (typeof path !== 'string' || typeof code !== 'string' || !Object.hasOwn(fields, path)) continue
@@ -33,16 +34,16 @@ export async function readPatientFieldErrors(response: Response, signal?: AbortS
 
 // Bilinen hata kodları için yerel mesaj kullanılır. Ham sunucu mesajı forma girmez.
 function fieldMessage(field: RegistrationField, code: string): string {
-  if (code === 'NotBlank' || code === 'NotNull') return 'This field is required.'
-  if (code === 'Size' && Object.hasOwn(fieldLimits, field)) return 'Use ' + fieldLimits[field as keyof typeof fieldLimits] + ' characters or fewer.'
+  if (code === 'NotBlank' || code === 'NotNull') return t('This field is required.')
+  if (code === 'Size' && Object.hasOwn(fieldLimits, field)) return t('Use {0} characters or fewer.', fieldLimits[field as keyof typeof fieldLimits])
   if (field === 'dateOfBirth') {
-    if (code === 'PastOrPresent') return 'Date of birth cannot be in the future.'
-    if (code === 'Min') return 'Date of birth must be on or after ' + earliestPatientBirthDate + '.'
-    return 'Enter a valid date of birth.'
+    if (code === 'PastOrPresent') return t('Date of birth cannot be in the future.')
+    if (code === 'Min') return t('Date of birth must be on or after {0}.', earliestPatientBirthDate)
+    return t('Enter a valid date of birth.')
   }
   if (field === 'nationalId') return code === 'Immutable'
-    ? 'The national ID cannot be changed.' : 'Enter a synthetic national ID with exactly 11 digits.'
+    ? t('The national ID cannot be changed.') : t('Enter a synthetic national ID with exactly 11 digits.')
   if (field === 'phone' || field === 'relativePhone') return patientPhoneMessage
-  if (field === 'conditionLevel') return 'Choose a condition level.'
-  return 'Check the value for this field.'
+  if (field === 'conditionLevel') return t('Choose a condition level.')
+  return t('Check the value for this field.')
 }

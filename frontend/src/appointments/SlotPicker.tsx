@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import { useCallback, useId } from 'react'
 import { isDateOnly } from '../components/dateOnly'
 import { useResource } from '../components/useResource'
@@ -21,24 +22,24 @@ export function SlotPicker({ slots, selected, disabled, onChange }: {
   slots: ReturnType<typeof useDaySlots>; selected: DaySlot | null; disabled: boolean; onChange: (slot: DaySlot) => void
 }) {
   const group = useId()
-  return <div className="slot-picker"><Resource resource={slots} loading="Loading time slots…">{rows => {
-    if (!rows.length) return <p role="status">The doctor has no working hours on this date.</p>
+  return <div className="slot-picker"><Resource resource={slots} loading={t('Loading time slots…')}>{rows => {
+    if (!rows.length) return <p role="status">{t('The doctor has no working hours on this date.')}</p>
     const free = rows.filter(slot => slot.status === 'AVAILABLE').length
     return <fieldset className="slot-timeline">
-      <legend>Time slot</legend>
+      <legend>{t('Time slot')}</legend>
       <div className="slot-legend" aria-hidden="true">
-        <span data-status="AVAILABLE">Available</span><span data-status="BOOKED">Booked</span>
-        <span data-status="UNAVAILABLE">Unavailable</span><span data-status="SELECTED">Selected</span>
+        <span data-status="AVAILABLE">{t('Available')}</span><span data-status="BOOKED">{t('Booked')}</span>
+        <span data-status="UNAVAILABLE">{t('Unavailable')}</span><span data-status="SELECTED">{t('Selected')}</span>
       </div>
-      <p className="slot-summary" role="status">{free ? free + ' of ' + rows.length + ' slots available' : 'No available slots for this date.'}</p>
+      <p className="slot-summary" role="status">{free ? t('{0} of {1} slots available', free, rows.length) : t('No available slots for this date.')}</p>
       <div className="slot-blocks">{[...rows].sort(chronological).map(slot => {
         const blocked = slot.status !== 'AVAILABLE'
         return <label key={slot.startsAt} data-status={slot.status}
-          title={slotTime(slot) + (slot.status === 'BOOKED' ? ' is already booked' : slot.status === 'UNAVAILABLE' ? ' has passed or is outside working hours' : ' is available')}>
+          title={slotTime(slot) + (slot.status === 'BOOKED' ? ' ' + t('is already booked') : slot.status === 'UNAVAILABLE' ? ' ' + t('has passed or is outside working hours') : ' ' + t('is available'))}>
           <input type="radio" className="sr-only" name={group} disabled={disabled || blocked}
             checked={!blocked && slot.startsAt === selected?.startsAt} onChange={() => onChange(slot)} />
           <time dateTime={slot.startsAt}>{slot.startsAt.slice(11, 16)}</time>
-          <small>{slotStatusLabel[slot.status]}</small>
+          <small>{t(slotStatusLabel[slot.status])}</small>
         </label>
       })}</div>
     </fieldset>

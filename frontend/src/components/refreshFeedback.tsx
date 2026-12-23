@@ -1,3 +1,4 @@
+import { lower, t } from '../i18n/language'
 import { useLayoutEffect, useRef } from 'react'
 import { workflowMessage } from '../sprintWorkflows/http'
 import { useFeedback, type Announce } from './FeedbackProvider'
@@ -33,15 +34,15 @@ export function useRefreshableResource<T>(load: ((signal: AbortSignal) => Promis
   const failed = states.find(item => item.status === 'error')
   // Bütün kaynaklar bitmeden sonuç bildirilmez; biri okunamazsa yenileme başarılı sayılmaz.
   const outcome = manual.current ? refreshOutcome(manual.current, active, status) : null
-  const prefix = demo ? 'Demo: ' : ''
+  const prefix = demo ? t('Demo:') + ' ' : ''
 
   useLayoutEffect(() => {
     if (outcome === null || outcome === 'pending') return
     const announce = manual.current?.announce
     manual.current = null
-    if (outcome === 'success') announce?.('success', prefix + label + ' refreshed.')
+    if (outcome === 'success') announce?.('success', prefix + t('{0} refreshed.', label))
     if (outcome === 'error' && failed?.status === 'error') {
-      announce?.('error', prefix + 'Could not refresh ' + label.toLowerCase() + '. ' + workflowMessage(failed.error))
+      announce?.('error', t('{0}Could not refresh {1}. {2}', prefix, lower(label), workflowMessage(failed.error)))
     }
   }, [label, outcome, prefix, failed])
 
@@ -77,8 +78,8 @@ export function RefreshControl({ label, pending, refreshing, lastSuccess, onRefr
 
   return <div className="refresh-feedback">
     <Button variant="secondary" disabled={blocked} loading={refreshing}
-      onClick={onRefresh}>{refreshing ? 'Refreshing…' : label}</Button>
-    {lastSuccess && <small className="muted">Last updated <time dateTime={new Date(lastSuccess.timestamp).toISOString()}>
+      onClick={onRefresh}>{refreshing ? t('Refreshing…') : label}</Button>
+    {lastSuccess && <small className="muted">{t('Last updated')} <time dateTime={new Date(lastSuccess.timestamp).toISOString()}>
       {formatTimestamp(lastSuccess.timestamp)}</time></small>}
   </div>
 }

@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
 import { patientSearchPath } from '../../auth/routing'
@@ -101,21 +102,21 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
 
   const headingId = active ? 'page-title' : 'patient-search-title'
   const demoPatients = service.listDemoPatients?.()
-  const queryLabel = mode === 'nationalId' ? 'T.C. Kimlik No' : 'Patient name'
-  const statusText = state.status === 'idle' ? 'Search to see matching patients.'
-    : state.status === 'loading' ? 'Searching patients…'
+  const queryLabel = mode === 'nationalId' ? t('T.C. Kimlik No') : t('Patient name')
+  const statusText = state.status === 'idle' ? t('Search to see matching patients.')
+    : state.status === 'loading' ? t('Searching patients…')
     : state.status === 'success'
-      ? state.patients.length === 0 ? 'No patient found'
-        : state.patients.length === 1 ? '1 patient found' : state.patients.length + ' patients found'
+      ? state.patients.length === 0 ? t('No patient found')
+        : state.patients.length === 1 ? t('1 patient found') : t('{0} patients found', state.patients.length)
       : ''
 
   return <section className="intro patient-search" aria-labelledby={headingId}>
     <PageHeading path={patientSearchPath} id={headingId} />
-    {patientSearchMockEnabled && <Alert tone="warning">Demo patient search is active. Results are synthetic.</Alert>}
+    {patientSearchMockEnabled && <Alert tone="warning">{t('Demo patient search is active. Results are synthetic.')}</Alert>}
     <Card className="patient-search-controls">
       <form ref={form} className="patient-search-form" autoComplete="off" noValidate onSubmit={submit}>
         <fieldset>
-          <legend>Search by</legend>
+          <legend>{t('Search by')}</legend>
           <div className="patient-search-modes">
             {searchModes.map(option => <label key={option.value}>
               <input type="radio" name="patient-search-mode" value={option.value} checked={mode === option.value}
@@ -124,7 +125,7 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
                   setInput('')
                   clearResults()
                 }} />
-              {option.label}
+              {t(option.label)}
             </label>)}
           </div>
         </fieldset>
@@ -139,42 +140,42 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
         <div className="patient-search-actions">
           <Button type="submit" disabled={state.status === 'loading'} loading={state.status === 'loading'}>
             {state.status !== 'loading' && <Icon name="search" />}
-            {state.status === 'loading' ? 'Searching…' : 'Search'}
+            {state.status === 'loading' ? t('Searching…') : t('Search')}
           </Button>
           <Button variant="secondary" disabled={input === '' && !inputError && state.status === 'idle'} onClick={() => {
             setInput('')
             clearResults()
             focusQuery()
-          }}>Clear</Button>
+          }}>{t('Clear')}</Button>
         </div>
         {mode === 'name' && <SearchIllustration />}
         {mode === 'name' && !patientSearchMockEnabled && <label className="patient-prefix-option">
           <input type="checkbox" checked={prefixOnly} onChange={event => { setPrefixOnly(event.target.checked); clearResults() }} />
-          Match beginnings of name words
+          {t('Match beginnings of name words')}
         </label>}
       </form>
     </Card>
     <section className="patient-search-results" aria-labelledby="patient-results-heading">
-      <h2 id="patient-results-heading">Search results</h2>
+      <h2 id="patient-results-heading">{t('Search results')}</h2>
       <p className={state.status === 'loading' ? 'muted resource-loading' : 'muted'} role="status">{statusText}</p>
       {state.status === 'error' && <>
-        <Alert tone="error">{state.message}</Alert>
+        <Alert tone="error">{t(state.message)}</Alert>
         {state.canRetry && <Button variant="secondary" onClick={() => {
           focusQuery()
           repeatSearch()
-        }}>Try again</Button>}
+        }}>{t('Try again')}</Button>}
       </>}
       {lastResults.length > 0 && <PatientResultList patients={lastResults} role={role} granted={granted} />}
     </section>
     {/* Gerçek arama ölçüt ister. Oturum özeti ve sentetik liste bu uç noktayı kullanmaz. */}
     {recentPatients.length > 0 && <section className="patient-search-results patient-list--session" aria-labelledby="recent-patients">
-      <h2 id="recent-patients">Recently registered in this session</h2>
+      <h2 id="recent-patients">{t('Recently registered in this session')}</h2>
       <PatientResultList patients={recentPatients} role={role} granted={granted} />
     </section>}
     {demoPatients && <section className="patient-search-results patient-list--additional" aria-labelledby="patient-list-heading">
-      <h2 id="patient-list-heading">Demo patient list</h2>
+      <h2 id="patient-list-heading">{t('Demo patient list')}</h2>
       {demoPatients.length > 0 ? <PatientResultList patients={demoPatients} role={role} granted={granted} />
-        : <p className="muted">No synthetic patients are available.</p>}
+        : <p className="muted">{t('No synthetic patients are available.')}</p>}
     </section>}
   </section>
 }

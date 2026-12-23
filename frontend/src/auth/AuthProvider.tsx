@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { refreshPermissions } from './currentSession'
 import { hasPermission, type GrantedCodes, type Permission } from './permissions'
@@ -96,12 +97,12 @@ export function AuthProvider({ service, session, children }: {
     setBusy(true)
     const accessToken = session.getAccessToken()
     // Sunucudan yanıt gelmeden yerel yetki kaldırılır. Hata oluşursa oturum geri açılmaz.
-    session.update(null, 'Signing out…')
+    session.update(null, t('Signing out…'))
     try {
       if (accessToken) await service.logout(accessToken)
-      session.update(null, 'You have signed out.')
+      session.update(null, t('You have signed out.'))
     } catch {
-      session.update(null, 'You are signed out on this browser, but server sign-out could not be confirmed. Your server session may remain active until it expires.')
+      session.update(null, t('You are signed out on this browser, but server sign-out could not be confirmed. Your server session may remain active until it expires.'))
     } finally { inFlight.current = false; setBusy(false) }
   }
 

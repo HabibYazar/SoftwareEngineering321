@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language.ts'
 import { isDateOnly } from '../../components/dateOnly.ts'
 
 export const shiftLabels = { ON_CALL: 'On-call', DAY: 'Day', NIGHT: 'Night' } as const
@@ -53,7 +54,7 @@ export function validateShift(draft: { clinicianId: string; type: ShiftType; sta
   endMode: 'date' | 'duration'; note?: string; version?: number }, shifts: Shift[], id?: string): { input: ShiftInput } | { error: string } {
   const startsAt = timestamp(draft.start)
   if (!draft.clinicianId || !Object.hasOwn(shiftLabels, draft.type) || !startsAt) {
-    return { error: 'Choose a physician, a shift type and a start on a quarter hour.' }
+    return { error: t('Choose a physician, a shift type and a start on a quarter hour.') }
   }
   let endsAt = timestamp(draft.end)
   let durationHours: number | undefined
@@ -61,16 +62,16 @@ export function validateShift(draft: { clinicianId: string; type: ShiftType; sta
     const duration = Number(draft.duration)
     const end = new Date(Date.parse(startsAt) + duration * 3_600_000)
     if (!(duration > 0) || duration > maxShiftHours || !Number.isInteger(duration * 4) || !Number.isFinite(end.getTime())
-      || end.getUTCFullYear() > 9999) return { error: 'Enter a positive duration in quarter-hour increments, up to 8784 hours.' }
+      || end.getUTCFullYear() > 9999) return { error: t('Enter a positive duration in quarter-hour increments, up to 8784 hours.') }
     endsAt = end.toISOString()
     durationHours = duration
   }
-  if (!endsAt || Date.parse(endsAt) <= Date.parse(startsAt)) return { error: 'The shift end must be after the start and on a quarter hour.' }
-  if (shiftDuration(startsAt, endsAt) > maxShiftHours) return { error: 'A shift can be at most 8784 hours long.' }
+  if (!endsAt || Date.parse(endsAt) <= Date.parse(startsAt)) return { error: t('The shift end must be after the start and on a quarter hour.') }
+  if (shiftDuration(startsAt, endsAt) > maxShiftHours) return { error: t('A shift can be at most 8784 hours long.') }
   const note = draft.note?.trim() || undefined
-  if (note && note.length > 500) return { error: 'Use 500 characters or fewer for the note.' }
+  if (note && note.length > 500) return { error: t('Use 500 characters or fewer for the note.') }
   const input = { clinicianId: draft.clinicianId, type: draft.type, startsAt, endsAt, durationHours, note, version: draft.version }
-  return shiftOverlaps(input, shifts, id) ? { error: 'This shift overlaps another shift for the same physician.' } : { input }
+  return shiftOverlaps(input, shifts, id) ? { error: t('This shift overlaps another shift for the same physician.') } : { input }
 }
 
 export type ShiftState = 'ONGOING' | 'UPCOMING' | 'COMPLETED'

@@ -1,6 +1,7 @@
+import { language, t } from '../i18n/language'
 import { hasFlag } from 'country-flag-icons'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { filterPhoneCountries, phoneCountryOption, phoneCountryOptions, type PhoneCountryOption } from './phoneCountryOptions'
+import { countryList, countryName, filterPhoneCountries, phoneCountryOption, type PhoneCountryOption } from './phoneCountryOptions'
 import type { PhoneCountry } from './phoneNumbers'
 import './phoneCountryPicker.css'
 
@@ -48,7 +49,7 @@ export function PhoneCountryPicker({ id, label, value, invalid, onChange, afterS
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLUListElement>(null)
-  const options = useMemo(() => filterPhoneCountries(query), [query])
+  const options = useMemo(() => filterPhoneCountries(query), [query, language()])
   const selected = phoneCountryOption(value)
   const activeOption = options[Math.min(active, options.length - 1)]
 
@@ -67,7 +68,7 @@ export function PhoneCountryPicker({ id, label, value, invalid, onChange, afterS
 
   function show() {
     setQuery('')
-    setActive(Math.max(0, phoneCountryOptions.findIndex(option => option.code === value)))
+    setActive(Math.max(0, countryList().findIndex(option => option.code === value)))
     setOpen(true)
   }
 
@@ -112,7 +113,7 @@ export function PhoneCountryPicker({ id, label, value, invalid, onChange, afterS
       }}>
       <CountryFlag code={selected.code} />
       <span id={valueId}>
-        <span className="sr-only">{selected.label} </span>
+        <span className="sr-only">{countryName(selected)} </span>
         <span className="phone-country-dial" aria-hidden={selected.code ? undefined : 'true'}>
           {selected.callingCode ? '+' + selected.callingCode : '+'}
         </span>
@@ -126,9 +127,9 @@ export function PhoneCountryPicker({ id, label, value, invalid, onChange, afterS
           <path d="m16 16 4 4m-2-10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" />
         </svg>
         <input className="text-field" type="text" role="combobox" autoFocus autoComplete="off" spellCheck={false}
-          aria-label="Search countries or calling codes" aria-autocomplete="list" aria-expanded="true"
+          aria-label={t('Search countries or calling codes')} aria-autocomplete="list" aria-expanded="true"
           aria-controls={listId} aria-activedescendant={activeOption ? optionId(id, activeOption) : undefined}
-          placeholder="Search country or +code" value={query}
+          placeholder={t('Search country or +code')} value={query}
           onChange={event => { setQuery(event.currentTarget.value); setActive(0) }} onKeyDown={onSearchKeyDown} />
       </div>
       <ul ref={list} id={listId} role="listbox" aria-label={label} className="phone-country-list">
@@ -136,11 +137,11 @@ export function PhoneCountryPicker({ id, label, value, invalid, onChange, afterS
           aria-selected={option.code === value} data-active={option === activeOption ? 'true' : undefined}
           onPointerMove={() => setActive(index)} onPointerDown={event => event.preventDefault()} onClick={() => choose(option)}>
           <CountryFlag code={option.code} />
-          <span className="phone-country-name">{option.label}</span>
+          <span className="phone-country-name">{countryName(option)}</span>
           <span className="phone-country-dial">{option.callingCode && '+' + option.callingCode}</span>
         </li>)}
       </ul>
-      {!options.length && <p className="phone-country-empty" role="status">No country or calling code matches “{query.trim()}”.</p>}
+      {!options.length && <p className="phone-country-empty" role="status">{t('No country or calling code matches “{0}”.', query.trim())}</p>}
     </div>}
   </div>
 }

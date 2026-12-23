@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language'
 import { TimeField } from '../../components/TimeField'
 import { timeProblem } from './hoursDraft'
 
@@ -9,7 +10,7 @@ export function TimeFields({ value, pending, onChange, onDone }: {
 }) {
   const shown = pending ?? value
   const problem = pending && timeProblem(pending)
-  return <>{(['start', 'end'] as const).map(field => <TimeField key={field} label={field === 'start' ? 'Start time' : 'End time'} step={15} required
-    value={shown[field]} error={problem?.field === field ? problem.message : undefined}
+  return <>{(['start', 'end'] as const).map(field => <TimeField key={field} label={field === 'start' ? t('Start time') : t('End time')} step={15} required
+    value={shown[field]} error={problem?.field === field ? t(problem.message) : undefined}
     onValueChange={next => onChange(field, { ...shown, [field]: next })} onDone={onDone} />)}</>
 }

@@ -1,3 +1,4 @@
+import { live, lower, t } from '../i18n/language'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { DateField } from './DateField'
 import { finishedTime, hourOptions, minuteOptions, stepTime, typedTime } from './timeOfDay'
@@ -148,14 +149,14 @@ export function TimeField({ id, label, value, step = 15, required, disabled, rea
   return <div className="field time-field" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) finish() }}>
     <label htmlFor={fieldId}>{label}</label>
     <div ref={control} className="time-field-control">
-      <input ref={input} id={fieldId} className="text-field" type="text" inputMode="numeric" autoComplete="off" maxLength={5} placeholder="hh:mm"
+      <input ref={input} id={fieldId} className="text-field" type="text" inputMode="numeric" autoComplete="off" maxLength={5} placeholder={t('hh:mm')}
         value={text} required={required} disabled={disabled} readOnly={readOnly}
         aria-invalid={error ? true : undefined} aria-describedby={error ? fieldId + '-error' : undefined}
         onChange={event => change(typedTime(event.target.value), event.target.value)} onKeyDown={typing} />
       <button type="button" className="time-field-trigger" popoverTarget={fieldId + '-picker'} disabled={disabled || readOnly}
-        aria-label={'Choose ' + label.toLowerCase()} aria-haspopup="dialog" aria-expanded={open}><Icon name="clock" /></button>
+        aria-label={t('Choose {0}', lower(label))} aria-haspopup="dialog" aria-expanded={open}><Icon name="clock" /></button>
     </div>
-    <div ref={popup} id={fieldId + '-picker'} className="time-picker" popover="auto" role="dialog" aria-label={'Choose ' + label.toLowerCase()}
+    <div ref={popup} id={fieldId + '-picker'} className="time-picker" popover="auto" role="dialog" aria-label={t('Choose {0}', lower(label))}
       onToggle={event => { if (event.target === event.currentTarget) { setOpen(event.newState === 'open'); finish() } }}
       onKeyDown={event => {
         // Takvimdeki blok kısayolları bu pencerede çalışmaz; yalnızca Ctrl+Z geçer.
@@ -164,13 +165,13 @@ export function TimeField({ id, label, value, step = 15, required, disabled, rea
       }}>
       {open && <>
         <div className="time-wheels">
-          <Wheel label="Hour" options={hourOptions} value={hour} marked={!!value} autoFocus onSide={side} onPick={next => change(next + ':' + minute)} />
-          <Wheel label="Minute" options={minuteOptions(step, minute)} value={minute} marked={!!value} onSide={side} onPick={next => change(hour + ':' + next)} />
+          <Wheel label={t('Hour')} options={hourOptions} value={hour} marked={!!value} autoFocus onSide={side} onPick={next => change(next + ':' + minute)} />
+          <Wheel label={t('Minute')} options={minuteOptions(step, minute)} value={minute} marked={!!value} onSide={side} onPick={next => change(hour + ':' + next)} />
         </div>
-        <Button variant="secondary" onClick={confirm}>Done</Button>
+        <Button variant="secondary" onClick={confirm}>{t('Done')}</Button>
       </>}
     </div>
-    {error && <span id={fieldId + '-error'} className="field-error">{error}</span>}
+    {error && <span id={fieldId + '-error'} className="field-error">{live(error)}</span>}
   </div>
 }
 
@@ -181,7 +182,7 @@ export function DateTimeField({ label, value, today, step, required, disabled, o
   const [date, time = ''] = value.split('T')
   const join = (nextDate: string, nextTime: string) => nextDate || nextTime ? nextDate + 'T' + nextTime : ''
   return <div className="date-time-field" role="group" aria-label={label}>
-    <DateField label={label + ' date'} value={date} today={today} required={required} disabled={disabled} onValueChange={next => onValueChange(join(next, time))} />
-    <TimeField label={label + ' time'} value={time} step={step} required={required} disabled={disabled} onValueChange={next => onValueChange(join(date, next))} />
+    <DateField label={t('{0} date', label)} value={date} today={today} required={required} disabled={disabled} onValueChange={next => onValueChange(join(next, time))} />
+    <TimeField label={t('{0} time', label)} value={time} step={step} required={required} disabled={disabled} onValueChange={next => onValueChange(join(date, next))} />
   </div>
 }

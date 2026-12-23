@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import { useState } from 'react'
 import { noDepartment, type BedCapacity } from '../analytics/model'
 import { SelectField } from '../sprintWorkflows/ui'
@@ -11,12 +12,12 @@ export function useWardFilter(data: Pick<BedCapacity, 'wards' | 'departments'>) 
   return {
     department, wardId, setWardId, wards, filtered: wards.length !== data.wards.length,
     filters: <div className="filter-row">
-      <SelectField label="Department" value={department} onChange={event => { setDepartment(event.target.value); setWardId('') }}>
-        <option value="">All departments</option>
-        {data.departments.map(item => <option key={item.id ?? 'none'} value={item.id ?? 'none'}>{item.name ?? noDepartment}</option>)}
+      <SelectField label={t('Department')} value={department} onChange={event => { setDepartment(event.target.value); setWardId('') }}>
+        <option value="">{t('All departments')}</option>
+        {data.departments.map(item => <option key={item.id ?? 'none'} value={item.id ?? 'none'}>{item.name ?? t(noDepartment)}</option>)}
       </SelectField>
-      <SelectField label="Ward" value={wardId} onChange={event => setWardId(event.target.value)}>
-        <option value="">All wards</option>
+      <SelectField label={t('Ward')} value={wardId} onChange={event => setWardId(event.target.value)}>
+        <option value="">{t('All wards')}</option>
         {inDepartment.map(ward => <option key={ward.id} value={ward.id}>{ward.name}</option>)}
       </SelectField>
     </div>,

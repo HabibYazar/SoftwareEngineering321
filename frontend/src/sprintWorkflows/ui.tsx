@@ -1,3 +1,4 @@
+import { live, t } from '../i18n/language'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { PageHeading } from '../components/PageHeading'
 import { useFeedback } from '../components/FeedbackProvider'
@@ -11,19 +12,19 @@ export function WorkflowPage({ path, description, demo, actions, screen, childre
 }) {
   return <section className={(screen ? 'screen-page' : 'admin-page') + ' sprint-workflow'} aria-labelledby="page-title">
     <PageHeading path={path} description={description} actions={actions} />
-    {demo && <Alert tone="warning">Demo mode. Synthetic data is held in this tab and clears on reload.</Alert>}
+    {demo && <Alert tone="warning">{t('Demo mode. Synthetic data is held in this tab and clears on reload.')}</Alert>}
     {children}
   </section>
 }
 
-export function Resource<T>({ resource, children, loading = 'Loading…', retryDisabled }: {
+export function Resource<T>({ resource, children, loading = t('Loading…'), retryDisabled }: {
   resource: ReturnType<typeof useResource<T>>; children: (data: T) => ReactNode; loading?: string; retryDisabled?: boolean
 }) {
   const { state, retry } = resource
   if (state.status === 'loading') return <p className="resource-loading" role="status">{loading}</p>
   if (state.status === 'error') return <div className="admin-feedback">
     <Alert tone="error">{workflowMessage(state.error)}</Alert>
-    <Button variant="secondary" disabled={retryDisabled} onClick={retry}>Try again</Button>
+    <Button variant="secondary" disabled={retryDisabled} onClick={retry}>{t('Try again')}</Button>
   </div>
   return state.status === 'success' ? children(state.data) : null
 }
@@ -33,7 +34,7 @@ export function SelectField({ label, error, children, ...props }: SelectHTMLAttr
   return <div className="field"><label htmlFor={id}>{label}</label>
     <select {...props} className="text-field" id={id} aria-invalid={!!error || undefined}
       aria-describedby={error ? id + '-error' : undefined}>{children}</select>
-    {error && <span className="field-error" id={id + '-error'}>{error}</span>}
+    {error && <span className="field-error" id={id + '-error'}>{live(error)}</span>}
   </div>
 }
 
@@ -45,7 +46,7 @@ export function TextArea({ label, error, hint, ...props }: TextareaHTMLAttribute
     <textarea {...props} className="text-field" id={id} aria-invalid={!!error || undefined}
       aria-describedby={[hint && id + '-hint', error && id + '-error'].filter(Boolean).join(' ') || undefined} />
     {hint && <span className="field-hint" id={id + '-hint'}>{hint}</span>}
-    {error && <span className="field-error" id={id + '-error'}>{error}</span>}
+    {error && <span className="field-error" id={id + '-error'}>{live(error)}</span>}
   </div>
 }
 

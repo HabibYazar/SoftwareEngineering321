@@ -1,3 +1,4 @@
+import { live, lower, t } from '../i18n/language'
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { useFeedback } from '../components/FeedbackProvider'
 import { formatDateTime } from '../components/time'
@@ -69,7 +70,7 @@ export function MapEditor({ service, refresh = 0, wards, onDirtyChange, onSaved,
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  if (!loaded || resource.state.status === 'error') return <Resource resource={resource} loading="Loading the map editor…">{() => null}</Resource>
+  if (!loaded || resource.state.status === 'error') return <Resource resource={resource} loading={t('Loading the map editor…')}>{() => null}</Resource>
   const floor = loaded.floors.find(item => item.id === floorId) ?? loaded.floors[0]
   const reload = () => setRevision(previous => previous + 1)
   const nextLevel = (buildingId: string) => {
@@ -79,37 +80,37 @@ export function MapEditor({ service, refresh = 0, wards, onDirtyChange, onSaved,
 
   function leave(accept: () => void) {
     if (!dirty) { accept(); return }
-    confirm({ title: 'Discard unsaved changes?', description: 'Changes to ' + floorTitle(floor) + ' that were not saved will be lost.',
-      action: 'Discard changes', danger: true }, () => { setDirty(false); accept() })
+    confirm({ title: t('Discard unsaved changes?'), description: t('Changes to {0} that were not saved will be lost.', floorTitle(floor)),
+      action: t('Discard changes'), danger: true }, () => { setDirty(false); accept() })
   }
 
   return <div className="map-editor">
     <div className="map-toolbar">
-      <SelectField label="Floor" value={floor?.id ?? ''} disabled={!floor || action.busy} onChange={event => {
+      <SelectField label={t('Floor')} value={floor?.id ?? ''} disabled={!floor || action.busy} onChange={event => {
         const next = event.target.value
         leave(() => setFloorId(next))
       }}>
-        {!floor && <option value="">No floors yet</option>}
+        {!floor && <option value="">{t('No floors yet')}</option>}
         {loaded.buildings.map(building => <optgroup key={building.id} label={building.name}>
           {loaded.floors.filter(item => item.buildingId === building.id).map(item =>
-            <option key={item.id} value={item.id}>{item.name} (level {item.level})</option>)}
+            <option key={item.id} value={item.id}>{t('{0} (level {1})', item.name, item.level)}</option>)}
         </optgroup>)}
       </SelectField>
       <div className="map-tool-group">
-        <Button variant="secondary" disabled={action.busy} onClick={() => leave(() => setManaging(true))}><Icon name="building" /> Buildings &amp; floors</Button>
+        <Button variant="secondary" disabled={action.busy} onClick={() => leave(() => setManaging(true))}><Icon name="building" /> {t('Buildings & floors')}</Button>
         <Button variant="secondary" disabled={action.busy || !loaded.buildings.length} onClick={() => leave(() => {
           const buildingId = floor?.buildingId ?? loaded.buildings[0].id
           setDialog({ mode: 'create', buildingId, name: '', level: nextLevel(buildingId) })
-        })}><Icon name="plus" /> Add floor</Button>
-        {floor && <Button variant="secondary" disabled={action.busy} onClick={() => leave(() => setDialog({ mode: 'edit', ...floor }))}><Icon name="edit" /> Edit floor</Button>}
-        {floor && <Button variant="secondary" disabled={action.busy} title="Copy this floor’s rooms, spaces and zones to a new floor. Beds are not copied."
+        })}><Icon name="plus" /> {t('Add floor')}</Button>
+        {floor && <Button variant="secondary" disabled={action.busy} onClick={() => leave(() => setDialog({ mode: 'edit', ...floor }))}><Icon name="edit" /> {t('Edit floor')}</Button>}
+        {floor && <Button variant="secondary" disabled={action.busy} title={t('Copy this floor’s rooms, spaces and zones to a new floor. Beds are not copied.')}
           onClick={() => leave(() => setDialog({ mode: 'duplicate', sourceId: floor.id, buildingId: floor.buildingId, name: floor.name + ' (copy)',
-            level: nextLevel(floor.buildingId) }))}><Icon name="copy" /> Duplicate</Button>}
+            level: nextLevel(floor.buildingId) }))}><Icon name="copy" /> {t('Duplicate')}</Button>}
         {floor && <Button variant="secondary" disabled={action.busy || floor.elementCount > 0 || dirty}
-          title={floor.elementCount > 0 ? 'Remove every element from this floor first.' : undefined} onClick={() => {
-            confirm({ title: 'Delete floor?', description: floorTitle(floor) + ' will be removed from the hospital map.', action: 'Delete floor', danger: true },
-              () => void action.run(signal => service.deleteFloor(floor.id, signal), () => { setFloorId(''); reload(); onSaved(); return 'Floor deleted.' }, reload))
-          }}><Icon name="trash" /> Delete floor</Button>}
+          title={floor.elementCount > 0 ? t('Remove every element from this floor first.') : undefined} onClick={() => {
+            confirm({ title: t('Delete floor?'), description: t('{0} will be removed from the hospital map.', floorTitle(floor)), action: t('Delete floor'), danger: true },
+              () => void action.run(signal => service.deleteFloor(floor.id, signal), () => { setFloorId(''); reload(); onSaved(); return t('Floor deleted.') }, reload))
+          }}><Icon name="trash" /> {t('Delete floor')}</Button>}
       </div>
     </div>
     {managing && <BuildingManager service={service} buildings={loaded.buildings} floors={loaded.floors} onClose={() => setManaging(false)}
@@ -118,13 +119,13 @@ export function MapEditor({ service, refresh = 0, wards, onDirtyChange, onSaved,
     {dialog && <FloorDialog draft={dialog} buildings={loaded.buildings} service={service} onClose={() => setDialog(null)} onSaved={saved => {
       setDialog(null); setFloorId(saved.id); reload(); onSaved()
     }} />}
-    {!loaded.buildings.length ? <div className="map-empty"><p className="table-empty" role="status">Create a building to start drawing the hospital map.</p>
-      <Button onClick={() => setManaging(true)}><Icon name="building" /> Add a building</Button></div>
+    {!loaded.buildings.length ? <div className="map-empty"><p className="table-empty" role="status">{t('Create a building to start drawing the hospital map.')}</p>
+      <Button onClick={() => setManaging(true)}><Icon name="building" /> {t('Add a building')}</Button></div>
       : floor ? <FloorEditor key={floor.id + ':' + floor.version} service={service} wards={wards} departments={loaded.departments}
         map={loaded.maps.find(map => map.floor.id === floor.id) ?? { floor, elements: [] }}
         otherMaps={loaded.maps.filter(map => map.floor.id !== floor.id)} reloading={resource.state.status === 'loading'} onDirty={setDirty}
         onReload={() => { setDirty(false); reload() }} onSaved={() => { setDirty(false); reload(); onSaved() }} onCreateBed={onCreateBed} />
-      : <p className="table-empty" role="status">Add the first floor to start drawing the hospital map.</p>}
+      : <p className="table-empty" role="status">{t('Add the first floor to start drawing the hospital map.')}</p>}
   </div>
 }
 
@@ -163,7 +164,7 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
   useEffect(() => { onDirty(dirty) }, [dirty, onDirty])
 
   const beds = useMemo(() => new Map(wards.flatMap(ward => ward.beds.map(bed => [bed.id, { ...bed, ward }] as const))), [wards])
-  const wardName = (id: string) => wards.find(ward => ward.id === id)?.name ?? 'another ward'
+  const wardName = (id: string) => wards.find(ward => ward.id === id)?.name ?? t('another ward')
   const bedName = (id: string) => beds.get(id)?.label ?? map.elements.find(element => element.bedId === id)?.label ?? ''
   const departmentName = (id?: string) => departments.find(item => item.id === id)?.name
   const problems = layoutProblems(layout, { ward: wardName, bed: bedName })
@@ -175,7 +176,7 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
   useEffect(() => {
     if (!pendingBed) return
     const bed = wards.find(ward => ward.id === pendingBed.wardId)?.beds.find(item => item.label === pendingBed.label && !placed.has(item.id))
-    if (bed) { setPendingBed(null); setTool({ kind: 'bed', bedId: bed.id }); setAnnouncement({ text: `Bed ${bed.label} created. Click inside a room of ${wardName(pendingBed.wardId)} to place it.` }) }
+    if (bed) { setPendingBed(null); setTool({ kind: 'bed', bedId: bed.id }); setAnnouncement({ text: t('Bed {0} created. Click inside a room of {1} to place it.', bed.label, wardName(pendingBed.wardId)) }) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wards, pendingBed])
 
@@ -210,12 +211,12 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
     const wardId = type === 'ROOM' ? wardAt(layout.elements, middle) : undefined
     const category = defaultCategory[type]
     add({ id: newElementId(), type, ...geometry, ...(category ? { category } : {}), ...(wardId ? { wardId } : {}) },
-      `${elementLabels[type]} drawn. ${type === 'ROOM' ? 'Enter its number and ward.' : 'Name it and choose its category.'}`)
+      (type === 'ROOM' ? t('{0} drawn. Enter its number and ward.', t(elementLabels[type])) : t('{0} drawn. Name it and choose its category.', t(elementLabels[type]))))
   }
   function finishDraft(points = draft?.points ?? []) {
     if (!draft) return
     const problem = polygonProblem(points)
-    if (problem) { say(polygonProblemText[problem], 'error'); return }
+    if (problem) { say(t(polygonProblemText[problem]), 'error'); return }
     newArea(draft.type, withPoints({ id: '', type: draft.type, shape: 'POLYGON', x: 0, y: 0, width: 1, height: 1 }, points))
     setDraft(null)
   }
@@ -225,13 +226,13 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
     if (!bed || placed.has(bedId)) return
     const element: MapElementInput = { id: newElementId(), type: 'BED', shape: 'RECTANGLE', bedId, wardId: bed.ward.id, ...box }
     const room = roomOf(layout.elements, element)
-    if (!room) { say(`Bed ${bed.label} must be placed inside a room. Click inside a room of ${bed.ward.name}.`, 'error'); return }
-    if (room.wardId !== bed.ward.id) { say(`Room ${room.label ?? ''} belongs to ${wardName(room.wardId ?? '')}. Bed ${bed.label} can only stand in a room of ${bed.ward.name}.`, 'error'); return }
-    add(element, `Bed ${bed.label} placed in room ${room.label ?? ''}.`)
+    if (!room) { say(t('Bed {0} must be placed inside a room. Click inside a room of {1}.', bed.label, bed.ward.name), 'error'); return }
+    if (room.wardId !== bed.ward.id) { say(t('Room {0} belongs to {1}. Bed {2} can only stand in a room of {3}.', room.label ?? '', wardName(room.wardId ?? ''), bed.label, bed.ward.name), 'error'); return }
+    add(element, t('Bed {0} placed in room {1}.', bed.label, room.label ?? ''))
   }
   function placeInRoom(bedId: string, room: MapElementInput) {
     const spot = freeBedSpot(layout.elements, room)
-    if (!spot) { say(`Room ${room.label ?? ''} has no free space for another bed. Enlarge the room or move a bed.`, 'error'); return }
+    if (!spot) { say(t('Room {0} has no free space for another bed. Enlarge the room or move a bed.', room.label ?? ''), 'error'); return }
     addBed(bedId, spot)
   }
   function remove(id: string) {
@@ -240,19 +241,19 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
     if (element.type === 'BED') {
       change(layout.elements.filter(item => item.id !== id))
       setSelectedId('')
-      say('Bed ' + bedName(element.bedId!) + ' removed from the map. The bed record and any admission are kept.')
+      say(t('Bed {0} removed from the map. The bed record and any admission are kept.', bedName(element.bedId!)))
       return
     }
     const inside = element.type === 'ROOM' ? layout.elements.filter(item => item.type === 'BED' && roomOf(layout.elements, item)?.id === id) : []
-    const name = element.type === 'ROOM' ? 'room ' + (element.label ?? '') : (element.label || categoryLabel(element.type, element.category) || '') + ' ' + elementLabels[element.type].toLowerCase()
-    confirm({ title: `Delete ${name.trim()}?`, action: 'Delete', danger: true,
-      description: element.type === 'ZONE' ? 'Only the zone boundary is removed. Rooms and beds inside it stay where they are.'
-        : inside.length ? `${inside.length} ${inside.length === 1 ? 'bed is' : 'beds are'} inside. They are removed from the map too; the bed records are kept. You can undo this.`
-        : 'The boundary is removed from this floor. You can undo this before saving.' }, () => {
+    const name = element.type === 'ROOM' ? t('room {0}', element.label ?? '') : (element.label || categoryLabel(element.type, element.category) || '') + ' ' + lower(t(elementLabels[element.type]))
+    confirm({ title: t('Delete {0}?', name.trim()), action: t('Delete'), danger: true,
+      description: element.type === 'ZONE' ? t('Only the zone boundary is removed. Rooms and beds inside it stay where they are.')
+        : inside.length ? (inside.length === 1 ? t('{0} bed is inside. They are removed from the map too; the bed records are kept. You can undo this.', inside.length) : t('{0} beds are inside. They are removed from the map too; the bed records are kept. You can undo this.', inside.length))
+        : t('The boundary is removed from this floor. You can undo this before saving.') }, () => {
       const gone = new Set([id, ...inside.map(item => item.id)])
       change(layout.elements.filter(item => !gone.has(item.id)))
       setSelectedId('')
-      say(`${name.trim()} deleted.`)
+      say(t('{0} deleted.', name.trim()))
     })
   }
   function rotate(id: string, by: number) {
@@ -260,7 +261,7 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
     if (element?.type !== 'BED') return
     const rotation = ((element.rotation ?? 0) + by + 360) % 360
     update(id, { rotation })
-    say(`Bed ${bedName(element.bedId!)} rotated to ${rotation}°.`)
+    say(t('Bed {0} rotated to {1}°.', bedName(element.bedId!), rotation))
   }
 
   /** Taşıma sonucu: yatak kendi servisinin bir odasında kalmalıdır; hastası yatan yatağın odası değişiyorsa onay istenir. */
@@ -269,7 +270,7 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
     for (const bed of movedBeds) {
       const room = roomOf(next, bed)
       if (!room || room.wardId !== bed.wardId) {
-        say(`Bed ${bedName(bed.bedId!)} must stay inside a room of ${wardName(bed.wardId ?? '')}. The move was cancelled.`, 'error')
+        say(t('Bed {0} must stay inside a room of {1}. The move was cancelled.', bedName(bed.bedId!), wardName(bed.wardId ?? '')), 'error')
         return
       }
     }
@@ -279,8 +280,8 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
     })
     if (!relocated.length) { change(next); return }
     const bed = relocated[0]
-    confirm({ title: `Move occupied bed ${bedName(bed.bedId!)}?`, action: 'Move bed',
-      description: `A patient is admitted to this bed. Moving it to room ${roomOf(next, bed)?.label ?? ''} changes only its physical location on the map; the admission, ward and patient record are not changed.` },
+    confirm({ title: t('Move occupied bed {0}?', bedName(bed.bedId!)), action: t('Move bed'),
+      description: t('A patient is admitted to this bed. Moving it to room {0} changes only its physical location on the map; the admission, ward and patient record are not changed.', roomOf(next, bed)?.label ?? '') },
     () => change(next))
   }
 
@@ -326,9 +327,9 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
     if (vertex !== null && selected?.points) {
       const index = Number(vertex)
       if (event.altKey || event.detail >= 2) {
-        if (selected.points.length <= 3) { say('A boundary needs at least three points.', 'error'); return }
+        if (selected.points.length <= 3) { say(t('A boundary needs at least three points.'), 'error'); return }
         replace(withPoints(selected, selected.points.filter((_, i) => i !== index)))
-        say('Point removed.')
+        say(t('Point removed.'))
         return
       }
       event.currentTarget.setPointerCapture(event.pointerId)
@@ -360,7 +361,7 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
         const points = [...element.points]
         points.splice(edge.index + 1, 0, { x: round2(edge.at.x), y: round2(edge.at.y) })
         replace(withPoints(element, points))
-        say('Point added. Drag it to reshape the boundary.')
+        say(t('Point added. Drag it to reshape the boundary.'))
         return
       }
     }
@@ -408,7 +409,7 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
     } else if (drag?.kind === 'vertex' && preview?.elements) {
       const element = preview.elements.find(item => item.id === drag.id)
       const problem = element?.points && polygonProblem(element.points)
-      if (problem) say(polygonProblemText[problem] + ' The change was not applied.', 'error')
+      if (problem) say(t('{0} The change was not applied.', t(polygonProblemText[problem])), 'error')
       else change(preview.elements)
     } else if (drag?.kind === 'move' && preview?.elements) commitMove(preview.elements)
     else if (drag && preview?.elements) change(preview.elements)
@@ -456,18 +457,18 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
 
   function save() {
     setChecked(true)
-    if (problems.length) { setSelectedId(problems[0].id); say(`Fix ${problems.length === 1 ? 'one problem' : problems.length + ' problems'} before saving.`, 'error'); return }
+    if (problems.length) { setSelectedId(problems[0].id); say((problems.length === 1 ? t('Fix one problem before saving.') : t('Fix {0} problems before saving.', problems.length)), 'error'); return }
     void action.run(signal => service.save({ ...floor, gridWidth: grid.width, gridHeight: grid.height },
       inDrawingOrder(layout.elements).map(element => ({ ...element, ...(element.label ? { label: element.label.trim() } : {}) })), signal),
-    saved => { onSaved(); return floorTitle(saved.floor) + ' saved.' })
+    saved => { onSaved(); return t('{0} saved.', floorTitle(saved.floor)) })
   }
   function discard() {
-    confirm({ title: 'Discard unsaved changes?', description: 'The floor returns to the last saved layout.', action: 'Discard changes', danger: true },
-      () => { setHistory(startHistory(initial)); setSelectedId(''); cancel(); say('Changes discarded.') })
+    confirm({ title: t('Discard unsaved changes?'), description: t('The floor returns to the last saved layout.'), action: t('Discard changes'), danger: true },
+      () => { setHistory(startHistory(initial)); setSelectedId(''); cancel(); say(t('Changes discarded.')) })
   }
   function createBed(wardId: string, label: string) {
     if (!onCreateBed) return
-    void bedAction.run(signal => onCreateBed(wardId, label, signal), () => { setPendingBed({ wardId, label }); return 'Bed ' + label + ' created.' })
+    void bedAction.run(signal => onCreateBed(wardId, label, signal), () => { setPendingBed({ wardId, label }); return t('Bed {0} created.', label) })
   }
 
   const shown = preview?.elements ?? layout.elements
@@ -475,7 +476,7 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
   const active = shown.find(element => element.id === selectedId)
   const labelOf = (element: CanvasElement) => element.type === 'BED' ? bedName(element.bedId!) : element.label
     || (element.wardId && element.type === 'ZONE' ? wardName(element.wardId) : element.departmentId ? departmentName(element.departmentId)
-    : categoryLabel(element.type, element.category) ?? elementLabels[element.type])
+    : categoryLabel(element.type, element.category) ?? t(elementLabels[element.type]))
   const interactive = (element: CanvasElement) => tool.kind === 'select' && (layer === 'zones' ? element.type === 'ZONE' : element.type !== 'ZONE')
   const conflict = action.error instanceof WorkflowError && ['CONCURRENT_UPDATE', 'FLOOR_NOT_FOUND'].includes(action.error.code)
   const serverProblems = action.error instanceof WorkflowError && action.error.code === 'VALIDATION_FAILED' ? action.error.message : ''
@@ -488,75 +489,75 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
     }
     if (element.type === 'ROOM') {
       const count = layout.elements.filter(item => item.type === 'BED' && roomOf(layout.elements, item)?.id === element.id).length
-      return { title: 'Room ' + (element.label ?? '(no number)'), rows: [['Ward', element.wardId ? wardName(element.wardId) : 'Not set'], ['Beds', String(count)]] }
+      return { title: t('Room {0}', element.label ?? t('(no number)')), rows: [[t('Ward'), element.wardId ? wardName(element.wardId) : t('Not set')], [t('Beds'), String(count)]] }
     }
-    const rows: [string, string][] = [['Category', categoryLabel(element.type, element.category) ?? '–']]
-    if (element.type === 'ZONE') rows.push(['Rooms inside', String(roomsInZone(layout.elements, element).length)])
+    const rows: [string, string][] = [[t('Category'), categoryLabel(element.type, element.category) ?? '–']]
+    if (element.type === 'ZONE') rows.push([t('Rooms inside'), String(roomsInZone(layout.elements, element).length)])
     return { title: labelOf(element) ?? '', rows }
   }
   const guides = preview?.guides
-  const status = busy ? { tone: 'busy', text: action.busy ? 'Saving…' : 'Loading…' } : dirty ? { tone: 'dirty', text: `Unsaved changes (${history.past.length})` }
-    : { tone: 'saved', text: floor.updatedAt ? 'Saved ' + formatDateTime(floor.updatedAt) : 'No changes' }
-  const hint = draft ? `${draft.points.length} ${draft.points.length === 1 ? 'point' : 'points'} · click the first point or Enter to close · Backspace undoes a point · Shift keeps 45°`
-    : tool.kind === 'draw' ? (drawShape === 'POLYGON' ? `Click to place the ${elementLabels[tool.type].toLowerCase()} corners.` : `Drag to draw a ${elementLabels[tool.type].toLowerCase()}; click for a default size.`)
-    : tool.kind === 'bed' ? `Click a room of ${beds.get(tool.bedId)?.ward.name ?? 'its ward'} to place bed ${bedName(tool.bedId)}.`
-    : tool.kind === 'pan' ? 'Drag to pan · scroll to zoom.'
-    : selected?.points ? 'Drag points to reshape · double-click an edge to add a point · Alt-click a point to remove it.'
-    : layer === 'zones' ? 'Zones layer · rooms and beds are locked.'
-    : 'Select to edit · drag to move (rooms carry their beds).'
+  const status = busy ? { tone: 'busy', text: action.busy ? t('Saving…') : t('Loading…') } : dirty ? { tone: 'dirty', text: t('Unsaved changes ({0})', history.past.length) }
+    : { tone: 'saved', text: floor.updatedAt ? t('Saved {0}', formatDateTime(floor.updatedAt)) : t('No changes') }
+  const hint = draft ? (draft.points.length === 1 ? t('{0} point · click the first point or Enter to close · Backspace undoes a point · Shift keeps 45°', draft.points.length) : t('{0} points · click the first point or Enter to close · Backspace undoes a point · Shift keeps 45°', draft.points.length))
+    : tool.kind === 'draw' ? (drawShape === 'POLYGON' ? t('Click to place the {0} corners.', lower(t(elementLabels[tool.type]))) : t('Drag to draw a {0}; click for a default size.', lower(t(elementLabels[tool.type]))))
+    : tool.kind === 'bed' ? t('Click a room of {0} to place bed {1}.', beds.get(tool.bedId)?.ward.name ?? t('its ward'), bedName(tool.bedId))
+    : tool.kind === 'pan' ? t('Drag to pan · scroll to zoom.')
+    : selected?.points ? t('Drag points to reshape · double-click an edge to add a point · Alt-click a point to remove it.')
+    : layer === 'zones' ? t('Zones layer · rooms and beds are locked.')
+    : t('Select to edit · drag to move (rooms carry their beds).')
 
   return <div className="map-editor" onKeyDown={keyDown} ref={frame}>
-    <div className="map-tools" role="toolbar" aria-label="Map tools">
+    <div className="map-tools" role="toolbar" aria-label={t('Map tools')}>
       <div className="map-tool-group">
-        <IconButton icon="cursor" label="Select (V)" aria-pressed={tool.kind === 'select'} onClick={() => setTool({ kind: 'select' })} />
-        <IconButton icon="hand" label="Pan (H)" aria-pressed={tool.kind === 'pan'} onClick={() => setTool({ kind: 'pan' })} />
+        <IconButton icon="cursor" label={t('Select (V)')} aria-pressed={tool.kind === 'select'} onClick={() => setTool({ kind: 'select' })} />
+        <IconButton icon="hand" label={t('Pan (H)')} aria-pressed={tool.kind === 'pan'} onClick={() => setTool({ kind: 'pan' })} />
       </div>
-      <div className="map-tool-group" aria-label="Draw">
-        {areaTools.map(item => <Button key={item.type} variant="tertiary" aria-pressed={tool.kind === 'draw' && tool.type === item.type} title={`Draw a ${item.label.toLowerCase()} (${item.key})`}
-          onClick={() => { setTool({ kind: 'draw', type: item.type }); setSelectedId('') }}><Icon name={item.icon} /> {item.label}</Button>)}
-        <div className="map-shape-toggle" role="group" aria-label="Boundary shape (P)">
-          <IconButton icon="polygon" label="Polygon boundary" aria-pressed={drawShape === 'POLYGON'} onClick={() => { setDrawShape('POLYGON'); setDraft(null) }} />
-          <IconButton icon="square" label="Rectangle boundary" aria-pressed={drawShape === 'RECTANGLE'} onClick={() => { setDrawShape('RECTANGLE'); setDraft(null) }} />
+      <div className="map-tool-group" aria-label={t('Draw')}>
+        {areaTools.map(item => <Button key={item.type} variant="tertiary" aria-pressed={tool.kind === 'draw' && tool.type === item.type} title={t('Draw a {0} ({1})', lower(t(item.label)), item.key)}
+          onClick={() => { setTool({ kind: 'draw', type: item.type }); setSelectedId('') }}><Icon name={item.icon} /> {t(item.label)}</Button>)}
+        <div className="map-shape-toggle" role="group" aria-label={t('Boundary shape (P)')}>
+          <IconButton icon="polygon" label={t('Polygon boundary')} aria-pressed={drawShape === 'POLYGON'} onClick={() => { setDrawShape('POLYGON'); setDraft(null) }} />
+          <IconButton icon="square" label={t('Rectangle boundary')} aria-pressed={drawShape === 'RECTANGLE'} onClick={() => { setDrawShape('RECTANGLE'); setDraft(null) }} />
         </div>
       </div>
       <div className="map-tool-group">
-        <IconButton icon="undo" label="Undo (Ctrl+Z)" disabled={!history.past.length || busy} onClick={() => setHistory(undo)} />
-        <IconButton icon="redo" label="Redo (Ctrl+Y)" disabled={!history.future.length || busy} onClick={() => setHistory(redo)} />
+        <IconButton icon="undo" label={t('Undo (Ctrl+Z)')} disabled={!history.past.length || busy} onClick={() => setHistory(undo)} />
+        <IconButton icon="redo" label={t('Redo (Ctrl+Y)')} disabled={!history.future.length || busy} onClick={() => setHistory(redo)} />
       </div>
-      <div className="map-tool-group" aria-label="View options">
-        <IconButton icon="grid" label={showGrid ? 'Hide grid (G)' : 'Show grid (G)'} aria-pressed={showGrid} onClick={() => setShowGrid(value => !value)} />
-        <IconButton icon="magnet" label={snapping ? 'Snap to grid: on' : 'Snap to grid: off'} aria-pressed={snapping} onClick={() => setSnapping(value => !value)} />
-        <IconButton icon="layers" label={showZones ? 'Hide zones' : 'Show zones'} aria-pressed={showZones} onClick={() => setShowZones(value => !value)} />
-        <IconButton icon="tag" label={showLabels ? 'Hide labels' : 'Show labels'} aria-pressed={showLabels} onClick={() => setShowLabels(value => !value)} />
-        <IconButton icon="info" label={'Keyboard shortcuts: ' + shortcuts} title={shortcuts} onClick={() => say(shortcuts)} />
+      <div className="map-tool-group" aria-label={t('View options')}>
+        <IconButton icon="grid" label={showGrid ? t('Hide grid (G)') : t('Show grid (G)')} aria-pressed={showGrid} onClick={() => setShowGrid(value => !value)} />
+        <IconButton icon="magnet" label={snapping ? t('Snap to grid: on') : t('Snap to grid: off')} aria-pressed={snapping} onClick={() => setSnapping(value => !value)} />
+        <IconButton icon="layers" label={showZones ? t('Hide zones') : t('Show zones')} aria-pressed={showZones} onClick={() => setShowZones(value => !value)} />
+        <IconButton icon="tag" label={showLabels ? t('Hide labels') : t('Show labels')} aria-pressed={showLabels} onClick={() => setShowLabels(value => !value)} />
+        <IconButton icon="info" label={t('Keyboard shortcuts: {0}', t(shortcuts))} title={t(shortcuts)} onClick={() => say(t(shortcuts))} />
       </div>
       <div className="map-tool-group map-save-group">
         <ZoomControls view={view} />
-        <span className="map-save-status" data-tone={status.tone} role="status">{status.text}</span>
-        {dirty && <Button variant="secondary" disabled={busy} onClick={discard}>Discard</Button>}
-        <Button disabled={!dirty || busy} loading={action.busy} onClick={save}><Icon name="save" /> Save</Button>
+        <span className="map-save-status" data-tone={status.tone} role="status">{t(status.text)}</span>
+        {dirty && <Button variant="secondary" disabled={busy} onClick={discard}>{t('Discard')}</Button>}
+        <Button disabled={!dirty || busy} loading={action.busy} onClick={save}><Icon name="save" /> {t('Save')}</Button>
       </div>
     </div>
     <div className="map-subbar">
-      <div className="segmented map-layer" role="group" aria-label="Editing layer">
+      <div className="segmented map-layer" role="group" aria-label={t('Editing layer')}>
         <button type="button" aria-pressed={layer === 'building'} onClick={() => { setLayer('building'); setSelectedId(''); if (tool.kind === 'draw' && tool.type === 'ZONE') setTool({ kind: 'select' }) }}>
-          <Icon name="building" /> Rooms &amp; beds</button>
+          <Icon name="building" /> {t('Rooms & beds')}</button>
         <button type="button" aria-pressed={layer === 'zones'} onClick={() => { setLayer('zones'); setSelectedId(''); setShowZones(true); if (tool.kind !== 'draw' || tool.type !== 'ZONE') setTool({ kind: 'select' }) }}>
-          <Icon name="layers" /> Zones</button>
+          <Icon name="layers" /> {t('Zones')}</button>
       </div>
-      <p className="map-hint" data-tone={announcement.tone} role="status" aria-live="polite" title={announcement.text || hint}>{announcement.text || hint}</p>
+      <p className="map-hint" data-tone={announcement.tone} role="status" aria-live="polite" title={live(announcement.text) || hint}>{live(announcement.text) || hint}</p>
       {draft && <div className="map-draft-actions">
-        <Button variant="secondary" className="button--compact" disabled={draft.points.length < 3} onClick={() => finishDraft()}>Close boundary</Button>
-        <Button variant="tertiary" className="button--compact" onClick={cancel}>Cancel</Button>
+        <Button variant="secondary" className="button--compact" disabled={draft.points.length < 3} onClick={() => finishDraft()}>{t('Close boundary')}</Button>
+        <Button variant="tertiary" className="button--compact" onClick={cancel}>{t('Cancel')}</Button>
       </div>}
     </div>
     {conflict && <Alert tone="error">{action.error!.code === 'CONCURRENT_UPDATE'
-      ? 'Another administrator saved this floor after you opened it. Your changes were not saved and nothing was overwritten.' : action.error!.message}{' '}
-      <button type="button" className="link-button" onClick={onReload}>Reload the latest version</button> (your unsaved changes will be discarded).</Alert>}
-    {serverProblems && <Alert tone="error">The server rejected the layout: {serverProblems}</Alert>}
+      ? t('Another administrator saved this floor after you opened it. Your changes were not saved and nothing was overwritten.') : t(action.error!.message)}{' '}
+      <button type="button" className="link-button" onClick={onReload}>{t('Reload the latest version')}</button> {t('(your unsaved changes will be discarded).')}</Alert>}
+    {serverProblems && <Alert tone="error">{t('The server rejected the layout: {0}', serverProblems)}</Alert>}
     <div className="map-layout">
       <div className="map-frame" data-layer={layer}>
-        <FloorCanvas grid={grid} elements={drawn} view={view} label={floorTitle(floor) + ' map editor'} labelOf={labelOf} selectedId={selectedId}
+        <FloorCanvas grid={grid} elements={drawn} view={view} label={t('{0} map editor', floorTitle(floor))} labelOf={labelOf} selectedId={selectedId}
           isInteractive={interactive} onSelect={element => { if (tool.kind === 'select') setSelectedId(element.id) }} showGrid={showGrid}
           showZones={showZones || layer === 'zones'} showLabels={showLabels} zonesOnTop={layer === 'zones'} wheelZoom tooltip={tooltip}
           isDimmed={element => layer === 'zones' ? element.type !== 'ZONE' : false}
@@ -579,10 +580,10 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
               {active.points.map((point, index) => {
                 const next = active.points![(index + 1) % active.points!.length]
                 return <circle key={'m' + index} className="map-midpoint" data-midpoint={index} cx={(point.x + next.x) / 2 * cell} cy={(point.y + next.y) / 2 * cell} r={3.2 / view.zoom}>
-                  <title>Drag to add a point</title></circle>
+                  <title>{t('Drag to add a point')}</title></circle>
               })}
               {active.points.map((point, index) => <circle key={'v' + index} className="map-vertex" data-vertex={index} cx={point.x * cell} cy={point.y * cell} r={4.5 / view.zoom}>
-                <title>Drag to move this point. Double-click or Alt-click to remove it.</title></circle>)}
+                <title>{t('Drag to move this point. Double-click or Alt-click to remove it.')}</title></circle>)}
             </>}
             {active.type !== 'BED' && handles.map(handle => <rect key={handle} className="map-handle" data-handle={handle}
               x={(active.x + (handle.endsWith('e') ? active.width : 0)) * cell - handleSize / 2}
@@ -590,7 +591,7 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
           </>}
         </FloorCanvas>
       </div>
-      <aside className="map-details" aria-label="Properties">
+      <aside className="map-details" aria-label={t('Properties')}>
         {selected ? <ElementProperties key={selected.id} element={selected} layout={layout} wards={wards} departments={departments}
           name={labelOf(selected) ?? ''} disabled={busy} bedStatus={selected.bedId ? beds.get(selected.bedId)?.status : undefined}
           onChange={values => update(selected.id, values)} onReplace={replace} onRemove={() => remove(selected.id)} onRotate={by => rotate(selected.id, by)}
@@ -600,12 +601,12 @@ function FloorEditor({ service, map, otherMaps, wards, departments, reloading, o
           : <FloorProperties floor={floor} layout={layout} disabled={busy} onGrid={next => change(layout.elements, next)} />}
         {layer === 'building' && <UnplacedBeds groups={unplaced} disabled={busy} activeBed={tool.kind === 'bed' ? tool.bedId : ''}
           onPick={bedId => { setTool({ kind: 'bed', bedId }); setSelectedId('') }} />}
-        {checked && problems.length > 0 && <section aria-label="Problems to fix"><h3>Fix before saving</h3>
+        {checked && problems.length > 0 && <section aria-label={t('Problems to fix')}><h3>{t('Fix before saving')}</h3>
           <ul className="map-problems" role="alert">{problems.map((problem, index) => <li key={index}>
-            <button type="button" className="link-button" onClick={() => setSelectedId(problem.id)}>{problem.message}</button></li>)}</ul></section>}
+            <button type="button" className="link-button" onClick={() => setSelectedId(problem.id)}>{t(problem.message)}</button></li>)}</ul></section>}
       </aside>
     </div>
-    <BedLegend><li className="map-legend-note">Status comes from the bed records; it cannot be changed on the map.</li></BedLegend>
+    <BedLegend><li className="map-legend-note">{t('Status comes from the bed records; it cannot be changed on the map.')}</li></BedLegend>
   </div>
 }
 
@@ -613,14 +614,14 @@ function UnplacedBeds({ groups, disabled, activeBed, onPick }: {
   groups: { ward: InventoryWard; beds: InventoryBed[] }[]; disabled: boolean; activeBed: string; onPick: (bedId: string) => void
 }) {
   return <section className="unplaced-beds" aria-labelledby="unplaced-beds">
-    <h3 id="unplaced-beds">Unplaced beds</h3>
+    <h3 id="unplaced-beds">{t('Unplaced beds')}</h3>
     {groups.length ? <>
-      <p className="field-hint">Drag a bed into a room of its ward, or select it and click the room.</p>
+      <p className="field-hint">{t('Drag a bed into a room of its ward, or select it and click the room.')}</p>
       {groups.map(({ ward, beds }) => <div key={ward.id}><h4>{ward.name}</h4>
         <ul>{beds.map(bed => <li key={bed.id}><button type="button" className="unplaced-bed" draggable disabled={disabled} data-status={bed.status}
-          aria-pressed={activeBed === bed.id} aria-label={`Place bed ${bed.label} (${bedStatusLabels[bed.status]})`} title={bedStatusLabels[bed.status]}
+          aria-pressed={activeBed === bed.id} aria-label={t('Place bed {0} ({1})', bed.label, t(bedStatusLabels[bed.status]))} title={t(bedStatusLabels[bed.status])}
           onDragStart={event => { event.dataTransfer.setData('text/plain', bed.id); event.dataTransfer.effectAllowed = 'move' }}
           onClick={() => onPick(bed.id)}>{bed.label}</button></li>)}</ul></div>)}
-    </> : <p className="muted">Every active bed is on the map.</p>}
+    </> : <p className="muted">{t('Every active bed is on the map.')}</p>}
   </section>
 }

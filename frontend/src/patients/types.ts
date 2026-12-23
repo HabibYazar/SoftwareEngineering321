@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.ts'
 import type { RegistrationErrors } from './validation.ts'
 
 export const conditionLevels = ['MILD', 'MODERATE', 'ADVANCED'] as const
@@ -48,7 +49,7 @@ export class RegistrationError extends Error {
 
   // Hassas bilgi içerebilecek ham API hata metnini göstermeyiz.
   constructor(code: keyof typeof messages, fieldErrors: RegistrationErrors = {}) {
-    super(messages[code])
+    super(t(messages[code]))
     this.name = 'RegistrationError'
     this.code = code
     this.fieldErrors = fieldErrors

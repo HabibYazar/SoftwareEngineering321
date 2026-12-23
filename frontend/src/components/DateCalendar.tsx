@@ -1,6 +1,7 @@
+import { language, locale, t } from '../i18n/language'
 import { useState } from 'react'
 import { DayButton, DayPicker, type DayButtonProps, type Matcher } from 'react-day-picker'
-import { enGB } from 'react-day-picker/locale'
+import { enGB, tr } from 'react-day-picker/locale'
 import calendarStyles from 'react-day-picker/style.module.css'
 import { calendarDateValue, calendarView, isWithinDateBounds, selectedDateValue, type DateBounds } from './dateOnly'
 import { turkishHoliday, turkishHolidaysInMonth } from './turkishHolidays'
@@ -26,14 +27,14 @@ const isHoliday = (date: Date) => turkishHoliday(calendarDateValue(date))?.halfD
 const isHalfHoliday = (date: Date) => turkishHoliday(calendarDateValue(date))?.halfDay === true
 const isWeekend = (date: Date) => date.getUTCDay() === 0 || date.getUTCDay() === 6
 
-const longDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-const shortDay = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long' })
+const longDate = (date: Date) => new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date)
+const shortDay = (date: Date) => new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', day: 'numeric', month: 'long' }).format(date)
 
-// Arayüz İngilizcedir, hafta pazartesi başlar; resmî tatil adları özgün Türkçe biçimiyle kalır.
+// Hafta iki dilde de pazartesi başlar; resmî tatil adları özgün Türkçe biçimiyle kalır.
 // Gün düğmesi tatil adını hem ipucu olarak hem de ekran okuyucu etiketinde taşır.
 function HolidayDayButton({ day, modifiers, ...props }: DayButtonProps) {
   const holiday = turkishHoliday(calendarDateValue(day.date))
-  const label = holiday ? props['aria-label'] + ', ' + holiday.name + (holiday.halfDay ? ' (holiday from 13:00)' : ', public holiday') : props['aria-label']
+  const label = holiday ? (holiday.halfDay ? t('{0}, {1} (holiday from 13:00)', props['aria-label'], holiday.name) : t('{0}, {1}, public holiday', props['aria-label'], holiday.name)) : props['aria-label']
   return <DayButton {...props} day={day} modifiers={modifiers} aria-label={label} title={holiday?.name} />
 }
 
@@ -50,9 +51,9 @@ export function DateCalendar({ value, today, min, max, select }: DateBounds & {
 
   return <div className="hms-calendar">
     <p className="hms-calendar-summary" aria-live="polite">
-      {view.selected ? longDate.format(view.selected) : 'No date selected'}
+      {view.selected ? longDate(view.selected) : t('No date selected')}
     </p>
-    <DayPicker mode="single" required locale={enGB} month={month} onMonthChange={setMonth} selected={view.selected} today={view.today}
+    <DayPicker mode="single" required locale={language() === 'tr' ? tr : enGB} month={month} onMonthChange={setMonth} selected={view.selected} today={view.today}
       startMonth={view.startMonth} endMonth={view.endMonth} disabled={unavailableDays}
       modifiers={{ holiday: isHoliday, halfHoliday: isHalfHoliday, weekend: isWeekend }} modifiersClassNames={modifiersClassNames}
       components={{ DayButton: HolidayDayButton }}
@@ -63,17 +64,17 @@ export function DateCalendar({ value, today, min, max, select }: DateBounds & {
       }} />
     <div className="hms-calendar-footer">
       <button type="button" className="hms-calendar-today" disabled={!todaySelectable} onClick={() => select(today)}>
-        Today
+        {t('Today')}
       </button>
       <span className="hms-calendar-legend" aria-hidden="true">
-        <span className="hms-calendar-legend-item hms-calendar-legend-item--holiday">Public holiday</span>
-        <span className="hms-calendar-legend-item hms-calendar-legend-item--half">Half-day holiday</span>
+        <span className="hms-calendar-legend-item hms-calendar-legend-item--holiday">{t('Public holiday')}</span>
+        <span className="hms-calendar-legend-item hms-calendar-legend-item--half">{t('Half-day holiday')}</span>
       </span>
     </div>
-    {holidays.length > 0 && <ul className="hms-calendar-holidays" aria-label="Public holidays this month">
+    {holidays.length > 0 && <ul className="hms-calendar-holidays" aria-label={t('Public holidays this month')}>
       {holidays.map(holiday => <li key={holiday.date} data-half={holiday.halfDay ? 'true' : undefined}>
-        <time dateTime={holiday.date}>{shortDay.format(new Date(holiday.date + 'T12:00:00Z'))}</time>
-        <span><span lang="tr">{holiday.name}</span>{holiday.halfDay ? ' · from 13:00' : ''}</span>
+        <time dateTime={holiday.date}>{shortDay(new Date(holiday.date + 'T12:00:00Z'))}</time>
+        <span><span lang="tr">{holiday.name}</span>{holiday.halfDay ? ' ' + t('· from 13:00') : ''}</span>
       </li>)}
     </ul>}
   </div>

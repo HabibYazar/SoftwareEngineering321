@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.ts'
 import { isDateOnly } from '../components/dateOnly.ts'
 import { isPatientId } from '../patients/validation.ts'
 import { assertResponse, httpJson, jsonBody, listOf, object, pathId, WorkflowError } from '../sprintWorkflows/http.ts'
@@ -24,8 +25,8 @@ export function createHttpAdmissionsService(read: typeof fetch, manage: typeof f
     async patients(query, signal) {
       const value = query.value.trim().replace(/\s+/g, ' ')
       if (query.mode === 'nationalId' ? !/^\d{11}$/.test(value) : value.length < 2 || value.length > 150 || /^\d{11}$/.test(value)) {
-        throw new WorkflowError(query.mode === 'nationalId' ? 'Enter an 11-digit national ID.'
-          : 'Enter a patient name of 2–150 characters, or use the national ID search.')
+        throw new WorkflowError(query.mode === 'nationalId' ? t('Enter an 11-digit national ID.')
+          : t('Enter a patient name of 2–150 characters, or use the national ID search.'))
       }
       return listOf(await httpJson(manage, '/admissions/patient-lookup?' + new URLSearchParams({ query: value }), { signal }),
         (row): row is { id: string; fullName: string; dateOfBirth: string } =>

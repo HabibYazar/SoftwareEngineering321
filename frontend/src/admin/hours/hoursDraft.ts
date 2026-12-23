@@ -1,3 +1,4 @@
+import { locale, t } from '../../i18n/language.ts'
 import { workingDays, workingHoursError, type WorkingHours } from '../../sprintWorkflows/model.ts'
 import { lengthOf } from './weekEdit.ts'
 
@@ -10,10 +11,10 @@ export interface HoursDraft { saved: WorkingHours[]; ranges: WorkingHours[]; ste
 const text = (range: WorkingHours) => range.start + '–' + range.end
 export const hoursOn = (ranges: WorkingHours[], day: Day) => ranges.filter(range => range.day === day)
   .sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end))
-export const dayText = (ranges: WorkingHours[], day: Day) => hoursOn(ranges, day).map(text).join(', ') || 'No hours'
+export const dayText = (ranges: WorkingHours[], day: Day) => hoursOn(ranges, day).map(text).join(', ') || t('No hours')
 export const changedDays = (a: WorkingHours[], b: WorkingHours[]) => workingDays.filter(day => dayText(a, day) !== dayText(b, day))
 export const totalMinutes = (ranges: WorkingHours[]) => ranges.reduce((total, range) => total + lengthOf(range), 0)
-export const hoursText = (minutes: number) => (minutes / 60).toLocaleString('en', { maximumFractionDigits: 2 }) + ' h'
+export const hoursText = (minutes: number) => t('{0} h', (minutes / 60).toLocaleString(locale(), { maximumFractionDigits: 2 }))
 
 export const startDraft = (saved: WorkingHours[]): HoursDraft => ({ saved, ranges: saved, steps: [] })
 export const discardDraft = (draft: HoursDraft) => startDraft(draft.saved)
@@ -65,5 +66,5 @@ export function timeProblem({ start, end }: { start: string; end: string }): { f
 /** Kaydı engelleyen ilk sorun; boş metin taslağın kaydedilebileceğini belirtir. */
 export function draftProblem(ranges: WorkingHours[], pending: PendingTimes) {
   const open = Object.keys(pending).map(Number).find(index => ranges[index])
-  return open === undefined ? workingHoursError(ranges) : 'Finish the time you are entering on ' + ranges[open].day + '.'
+  return open === undefined ? workingHoursError(ranges) : t('Finish the time you are entering on {0}.', t(ranges[open].day))
 }

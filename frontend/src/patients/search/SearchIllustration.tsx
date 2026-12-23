@@ -1,3 +1,5 @@
+import { t } from '../../i18n/language'
+
 // Ad aramasının görseli. Ortadaki küçük örnek, yazılan harflerin adın başıyla eşleştiğini gösterir: "ser" yazınca "Servet" gelir.
 // Tema renklerini kullanır ve ağdan dosya istemez.
 const result = (x: number, y: number, tone: string, rest: string) => <g transform={`translate(${x} ${y})`}>
@@ -8,7 +10,7 @@ const result = (x: number, y: number, tone: string, rest: string) => <g transfor
 </g>
 
 export function SearchIllustration() {
-  return <svg className="patient-search-art" viewBox="0 0 1200 132" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Example: typing ser finds Servet and Sermet" focusable="false">
+  return <svg className="patient-search-art" viewBox="0 0 1200 132" preserveAspectRatio="xMidYMid slice" role="img" aria-label={t('Example: typing ser finds Servet and Sermet')} focusable="false">
     <rect width="1200" height="132" className="art-sky" />
     <path d="M0 104c150-26 300 12 470-6s300-30 460-8 190 10 270-4v46H0Z" className="art-hill" />
     {/* Hastane */}

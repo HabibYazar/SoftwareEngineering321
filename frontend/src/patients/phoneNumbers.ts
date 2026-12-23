@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.ts'
 import parsePhoneNumber, { getCountries, getCountryCallingCode, type CountryCode, type PhoneNumber } from 'libphonenumber-js/max'
 
 export type PhoneCountry = CountryCode | ''
@@ -86,17 +87,17 @@ export function validatePhone(value: string, country: PhoneCountry = defaultPhon
     const saved = storedPhone(original)
     if (saved.value === value && saved.country === country) {
       // PUT tüm alanları taşır. Kullanıcı numarayı değiştirmediyse geçerli API biçimi aynen korunur.
-      return apiPhoneFormat.test(original) ? { value: original } : { error: legacyPhoneError }
+      return apiPhoneFormat.test(original) ? { value: original } : { error: t(legacyPhoneError) }
     }
   }
-  if (!value.trim()) return { error: 'This field is required.' }
-  if (value.length > maxPhoneLength) return { error: 'Use 32 characters or fewer.' }
-  if (!inputCharacters.test(value)) return { error: invalidCharacters }
+  if (!value.trim()) return { error: t('This field is required.') }
+  if (value.length > maxPhoneLength) return { error: t('Use {0} characters or fewer.', 32) }
+  if (!inputCharacters.test(value)) return { error: t(invalidCharacters) }
   const normalized = normalizePhone(value, country)
   if (normalized) return { value: normalized }
   const digits = value.replace(/\D/g, '')
   return { error: country === 'TR' && !startsInternationally(value) && digits.startsWith('05') && digits.length !== 11
-    ? turkishMobileLength : patientPhoneMessage }
+    ? t(turkishMobileLength) : t(patientPhoneMessage) }
 }
 
 function formatTurkishMobile(digits: string) {
@@ -105,8 +106,8 @@ function formatTurkishMobile(digits: string) {
 
 export function editPhone(previous: string, raw: string, caret: number, country: PhoneCountry, inputType?: string):
   { value: string; caret: number; country: PhoneCountry; error?: string } {
-  if (!inputCharacters.test(raw)) return { value: raw, caret, country, error: invalidCharacters }
-  if (raw.length > maxPhoneLength) return { value: raw, caret, country, error: 'Use 32 characters or fewer.' }
+  if (!inputCharacters.test(raw)) return { value: raw, caret, country, error: t(invalidCharacters) }
+  if (raw.length > maxPhoneLength) return { value: raw, caret, country, error: t('Use {0} characters or fewer.', 32) }
   if (startsInternationally(raw)) {
     const parsed = parsePhone(raw, country)
     if (!parsed?.isValid()) return { value: raw, caret, country }

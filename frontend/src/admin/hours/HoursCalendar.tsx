@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Button, Icon } from '../../components/ui'
 import { workingDays, type WorkingHours } from '../../sprintWorkflows/model'
@@ -10,7 +11,7 @@ type Drag = { mode: 'new' | 'move' | 'start' | 'end'; index: number; at: number;
 /** Bitmemiş sürükleme. Bütün görünümler bunu çizer; bırakılana kadar taslağa girmez. */
 export type LiveHours = { ranges: WorkingHours[]; index: number }
 
-const shortDay = (day: Day) => day.slice(0, 3)
+const shortDay = (day: Day) => t(day.slice(0, 3))
 
 export function HoursCalendar({ ranges, live, onLive, onCommit, onUndo, canUndo, disabled, timeFields, actions }: {
   ranges: WorkingHours[]; live?: LiveHours; onLive: (live?: LiveHours) => void
@@ -124,20 +125,20 @@ export function HoursCalendar({ ranges, live, onLive, onCommit, onUndo, canUndo,
   }
 
   return <fieldset className="hours-grid-editor" disabled={disabled} onKeyDown={keys}>
-    <legend className="sr-only">Interactive weekly hours</legend>
+    <legend className="sr-only">{t('Interactive weekly hours')}</legend>
     <div className="hours-grid-tools">
-      <strong>{hoursText(totalMinutes(shown))} per week</strong>
-      <span className="hours-grid-hint">Drag to draw, move or resize.</span>
-      <Button variant="secondary" className="button--compact" aria-pressed={whole} onClick={() => setWhole(!whole)}>24 h</Button>
-      <Button variant="secondary" className="button--compact" disabled={!canUndo} title="Undo the last change (Ctrl+Z)" onClick={undo}><Icon name="undo" /> Undo</Button>
+      <strong>{t('{0} per week', hoursText(totalMinutes(shown)))}</strong>
+      <span className="hours-grid-hint">{t('Drag to draw, move or resize.')}</span>
+      <Button variant="secondary" className="button--compact" aria-pressed={whole} onClick={() => setWhole(!whole)}>{t('{0} h', 24)}</Button>
+      <Button variant="secondary" className="button--compact" disabled={!canUndo} title={t('Undo the last change (Ctrl+Z)')} onClick={undo}><Icon name="undo" /> {t('Undo')}</Button>
     </div>
     <div className="hours-grid-window">
-      <div className="hours-grid" ref={grid} tabIndex={-1} role="group" aria-label="Weekly hours grid" aria-describedby="hours-grid-keys" style={{ '--hours': to - from } as CSSProperties}
+      <div className="hours-grid" ref={grid} tabIndex={-1} role="group" aria-label={t('Weekly hours grid')} aria-describedby="hours-grid-keys" style={{ '--hours': to - from } as CSSProperties}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={stop} onLostPointerCapture={() => { if (drag.current) stop() }}>
         <div className="hours-axis" aria-hidden="true">{Array.from({ length: Math.floor((to - from) / 2) + 1 }, (_, index) =>
           <span key={index} style={{ top: index * 2 / (to - from) * 100 + '%' }}>{String(from + index * 2).padStart(2, '0')}:00</span>)}</div>
         {workingDays.map((day, column) => <div key={day} className="hours-column" style={{ gridColumn: column + 2 }}>
-          <button type="button" className="hours-column-heading" aria-label={'Add time range on ' + day} title={'Add time range on ' + day} onClick={() => {
+          <button type="button" className="hours-column-heading" aria-label={t('Add time range on {0}', t(day))} title={t('Add time range on {0}', t(day))} onClick={() => {
             const next = freeRange(ranges, day)
             if (next) apply([...ranges, next], ranges.length)
           }}><span>{shortDay(day)} <Icon name="plus" /></span><small>{hoursText(totalMinutes(shown.filter(range => range.day === day)))}</small></button>
@@ -146,7 +147,7 @@ export function HoursCalendar({ ranges, live, onLive, onCommit, onUndo, canUndo,
             {shown.map((range, index) => range.day === day && <button key={index} type="button" className="hours-block" data-index={index}
               aria-pressed={index === selected} data-overlap={clashes.has(index) || undefined} data-later={pairs.some(pair => pair[1] === range) || undefined}
               data-short={lengthOf(range) < 120 || undefined} onClick={() => choose(index)}
-              aria-label={`${day} ${range.start}–${range.end}, ${hoursText(lengthOf(range))}${clashes.has(index) ? ', overlaps' : ''}`}
+              aria-label={(clashes.has(index) ? t('{0} {1}–{2}, {3}, overlaps', t(day), range.start, range.end, hoursText(lengthOf(range))) : t(day) + ' ' + range.start + '–' + range.end + ', ' + hoursText(lengthOf(range)))}
               style={{ top: (minutes(range.start) - from * 60) / span * 100 + '%', height: lengthOf(range) / span * 100 + '%' }}>
               <i data-edge="start" /><span>{range.start}–{range.end} <small>{hoursText(lengthOf(range))}</small></span><i data-edge="end" /></button>)}
           </div>
@@ -154,25 +155,25 @@ export function HoursCalendar({ ranges, live, onLive, onCommit, onUndo, canUndo,
       </div>
     </div>
     {pairs.length > 0 && <div role="alert" className="hours-overlap">
-      {pairs.slice(0, 2).map(([a, b], index) => <span key={index}><strong>{a.day}</strong> {a.start}–{a.end} overlaps {b.start}–{b.end}</span>)}
-      {pairs.length > 2 && <span>and {pairs.length - 2} more</span>}
-      {!live && <Button variant="secondary" className="button--compact" onClick={() => apply(mergeOverlaps(ranges), -1)}>Merge blocks</Button>}
+      {pairs.slice(0, 2).map(([a, b], index) => <span key={index}><strong>{t(a.day)}</strong> {t('{0}–{1} overlaps {2}–{3}', a.start, a.end, b.start, b.end)}</span>)}
+      {pairs.length > 2 && <span>{t('and {0} more', pairs.length - 2)}</span>}
+      {!live && <Button variant="secondary" className="button--compact" onClick={() => apply(mergeOverlaps(ranges), -1)}>{t('Merge blocks')}</Button>}
     </div>}
     <div className="hours-inspector" data-selected={current ? true : undefined}>{current && !live ? <>
-      <SelectField label="Day" value={current.day} onChange={event =>
+      <SelectField label={t('Day|calendar')} value={current.day} onChange={event =>
         onCommit(ranges.map((range, index) => index === picked ? { ...range, day: event.target.value as Day } : range))}>
-        {workingDays.map(day => <option key={day} value={day}>{day}</option>)}</SelectField>
+        {workingDays.map(day => <option key={day} value={day}>{t(day)}</option>)}</SelectField>
       {timeFields(picked)}
       <div className="hours-inspector-actions">
-        {lengthOf(current) >= 90 && <Button variant="secondary" className="button--compact" onClick={() => apply(addBreak(ranges, picked), picked)}>Add 1 h break</Button>}
-        <Button variant="secondary" className="button--compact" onClick={() => apply(copyToWeekdays(ranges, current.day), -1)}>Copy day to weekdays</Button>
-        <Button variant="danger" className="button--compact" onClick={() => apply(ranges.filter((_, index) => index !== picked), -1)}>Remove</Button>
+        {lengthOf(current) >= 90 && <Button variant="secondary" className="button--compact" onClick={() => apply(addBreak(ranges, picked), picked)}>{t('Add 1 h break')}</Button>}
+        <Button variant="secondary" className="button--compact" onClick={() => apply(copyToWeekdays(ranges, current.day), -1)}>{t('Copy day to weekdays')}</Button>
+        <Button variant="danger" className="button--compact" onClick={() => apply(ranges.filter((_, index) => index !== picked), -1)}>{t('Remove')}</Button>
       </div>
-      <div className="hours-repeat" role="group" aria-label="Same hours on"><span className="muted">Same hours on</span>
-        {workingDays.map(day => <button type="button" key={day} aria-label={day} aria-pressed={repeats(ranges, current, day)} disabled={disabled || day === current.day}
+      <div className="hours-repeat" role="group" aria-label={t('Same hours on')}><span className="muted">{t('Same hours on')}</span>
+        {workingDays.map(day => <button type="button" key={day} aria-label={t(day)} aria-pressed={repeats(ranges, current, day)} disabled={disabled || day === current.day}
           onClick={() => apply(toggleRepeat(ranges, current, day), -1)}>{shortDay(day)}</button>)}</div>
-    </> : <p className="muted">{live && current ? `${current.day} ${current.start}–${current.end}, ${hoursText(lengthOf(current))}` : 'Select a block to set exact times or repeat it.'}</p>}</div>
-    <p id="hours-grid-keys" className="hours-grid-hint">Keyboard: arrows move the selected block, Shift with up or down changes its end, Delete removes it, Ctrl+Z undoes the last change.</p>
+    </> : <p className="muted">{live && current ? `${t(current.day)} ${current.start}–${current.end}, ${hoursText(lengthOf(current))}` : t('Select a block to set exact times or repeat it.')}</p>}</div>
+    <p id="hours-grid-keys" className="hours-grid-hint">{t('Keyboard: arrows move the selected block, Shift with up or down changes its end, Delete removes it, Ctrl+Z undoes the last change.')}</p>
     {actions}
   </fieldset>
 }

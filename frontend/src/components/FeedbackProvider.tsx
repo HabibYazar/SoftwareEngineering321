@@ -1,3 +1,4 @@
+import { live, t } from '../i18n/language'
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { createConfirmationRequest, type Confirmation, type ConfirmationRequest } from './confirmation'
@@ -62,7 +63,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
   return <FeedbackContext.Provider value={{ request, cancel, clear, begin, isCurrent: isSessionCurrent }}>
     {children}
-    <aside className="app-notifications" aria-label="Operation notifications">
+    <aside className="app-notifications" aria-label={t('Operation notifications')}>
       <div role="status" aria-atomic="true">{notice && notice.tone !== 'error' && <Notification notice={notice} onDismiss={() => clear()} />}</div>
       <div role="alert" aria-atomic="true">{notice?.tone === 'error' && <Notification notice={notice} onDismiss={() => clear()} />}</div>
     </aside>
@@ -73,8 +74,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
 function Notification({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
   return <div className={'app-notice app-notice--' + notice.tone}>
-    <div><strong>{titles[notice.tone]}</strong><p>{notice.message}</p></div>
-    <CloseButton label="Dismiss notification" onClick={onDismiss} />
+    <div><strong>{t(titles[notice.tone])}</strong><p>{live(notice.message)}</p></div>
+    <CloseButton label={t('Dismiss notification')} onClick={onDismiss} />
   </div>
 }
 
@@ -96,13 +97,13 @@ function ConfirmationDialog({ options, onAnswer }: { options: Confirmation; onAn
   return <dialog ref={dialog} className="app-confirmation" aria-labelledby={id} aria-describedby={id + '-description'}
     onCancel={event => { event.preventDefault(); onAnswer(false) }}>
     <div className="popup-heading">
-      <h2 id={id}>{options.title}</h2>
-      <CloseButton label="Close confirmation" onClick={() => onAnswer(false)} />
+      <h2 id={id}>{t(options.title)}</h2>
+      <CloseButton label={t('Close confirmation')} onClick={() => onAnswer(false)} />
     </div>
-    <p id={id + '-description'}>{options.description}</p>
+    <p id={id + '-description'}>{t(options.description)}</p>
     <div className="app-confirmation-actions">
-      <button ref={cancel} type="button" className="button button--secondary" onClick={() => onAnswer(false)}>Cancel</button>
-      <Button variant={options.danger ? 'danger' : 'primary'} onClick={() => onAnswer(true)}>{options.action}</Button>
+      <button ref={cancel} type="button" className="button button--secondary" onClick={() => onAnswer(false)}>{t('Cancel')}</button>
+      <Button variant={options.danger ? 'danger' : 'primary'} onClick={() => onAnswer(true)}>{t(options.action)}</Button>
     </div>
   </dialog>
 }

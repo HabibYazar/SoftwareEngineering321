@@ -1,3 +1,4 @@
+import { locale, t } from '../../i18n/language'
 import { useState, type FormEvent } from 'react'
 import { Dialog } from '../../components/Dialog'
 import { downloadBlob } from '../../components/download'
@@ -27,7 +28,7 @@ export function AuditExportDialog({ service, total, filtered, query, selected, o
   function download(event: FormEvent) {
     event.preventDefault()
     if (preview) { downloadBlob(preview.blob, name); return }
-    void action.run(file, blob => { downloadBlob(blob, name); return 'Audit log exported.' })
+    void action.run(file, blob => { downloadBlob(blob, name); return t('Audit log exported.') })
   }
   function view() {
     void action.run(async signal => {
@@ -38,24 +39,24 @@ export function AuditExportDialog({ service, total, filtered, query, selected, o
   }
 
   const scopes: [Scope, string, string, boolean][] = [
-    ['all', 'All events', 'Every recorded event', false],
-    ['filtered', 'Filtered events', filtered ? total.toLocaleString('en') + ' events match the current filters' : 'No filter is active', !filtered],
-    ['selected', 'Selected events', selected.length ? selected.length + ' of at most ' + maxSelected : 'Select events in the table first', !selected.length]]
-  return <Dialog className={preview ? 'audit-export audit-export--wide' : 'audit-export'} title="Export Audit Log" description="The export itself is recorded in the audit log." onClose={onClose}>
+    ['all', t('All events'), t('Every recorded event'), false],
+    ['filtered', t('Filtered events'), filtered ? t('{0} events match the current filters', total.toLocaleString(locale())) : t('No filter is active'), !filtered],
+    ['selected', t('Selected events'), selected.length ? t('{0} of at most {1}', selected.length, maxSelected) : t('Select events in the table first'), !selected.length]]
+  return <Dialog className={preview ? 'audit-export audit-export--wide' : 'audit-export'} title={t('Export Audit Log')} description={t('The export itself is recorded in the audit log.')} onClose={onClose}>
     <form className="staff-form" onSubmit={download}>
-      <fieldset className="option-list" disabled={action.busy}><legend>Events</legend>{scopes.map(([key, label, detail, disabled]) =>
+      <fieldset className="option-list" disabled={action.busy}><legend>{t('Events')}</legend>{scopes.map(([key, label, detail, disabled]) =>
         <label key={key}><input type="radio" name="audit-scope" checked={scope === key} disabled={disabled} onChange={() => change(() => setScope(key))} />
           <span><strong>{label}</strong><small>{detail}</small></span></label>)}</fieldset>
-      <fieldset className="option-list" disabled={action.busy}><legend>Format</legend>
-        <label><input type="radio" name="audit-format" checked={format === 'xlsx'} onChange={() => change(() => setFormat('xlsx'))} /><span><strong>Excel</strong><small>Workbook (.xlsx) with typed dates</small></span></label>
-        <label><input type="radio" name="audit-format" checked={format === 'json'} onChange={() => change(() => setFormat('json'))} /><span><strong>JSON</strong><small>Structured file for other systems</small></span></label></fieldset>
-      {tooMany && <Alert tone="warning">One file holds up to {exportLimit.toLocaleString('en')} events. Narrow the date range or the filters first.</Alert>}
-      {action.error && <Alert tone="error">{action.error.code === 'VALIDATION_FAILED' ? 'One file holds up to ' + exportLimit.toLocaleString('en') + ' events. Narrow the date range or the filters first.' : action.error.message}</Alert>}
-      {preview && <div className="audit-json"><pre tabIndex={0} aria-label="JSON preview">{preview.text}</pre>
-        {preview.cut && <p className="field-hint">The preview is shortened. The downloaded file is complete.</p>}</div>}
+      <fieldset className="option-list" disabled={action.busy}><legend>{t('Format')}</legend>
+        <label><input type="radio" name="audit-format" checked={format === 'xlsx'} onChange={() => change(() => setFormat('xlsx'))} /><span><strong>{t('Excel')}</strong><small>{t('Workbook (.xlsx) with typed dates')}</small></span></label>
+        <label><input type="radio" name="audit-format" checked={format === 'json'} onChange={() => change(() => setFormat('json'))} /><span><strong>{t('JSON')}</strong><small>{t('Structured file for other systems')}</small></span></label></fieldset>
+      {tooMany && <Alert tone="warning">{t('One file holds up to {0} events. Narrow the date range or the filters first.', exportLimit.toLocaleString(locale()))}</Alert>}
+      {action.error && <Alert tone="error">{action.error.code === 'VALIDATION_FAILED' ? t('One file holds up to {0} events. Narrow the date range or the filters first.', exportLimit.toLocaleString(locale())) : t(action.error.message)}</Alert>}
+      {preview && <div className="audit-json"><pre tabIndex={0} aria-label={t('JSON preview')}>{preview.text}</pre>
+        {preview.cut && <p className="field-hint">{t('The preview is shortened. The downloaded file is complete.')}</p>}</div>}
       <div className="dialog-actions">
-        {format === 'json' && !preview && <Button variant="secondary" disabled={action.busy || tooMany} onClick={view}><Icon name="eye" /> View JSON</Button>}
-        <Button type="submit" disabled={action.busy || tooMany} loading={action.busy}><Icon name="download" /> Download</Button>
+        {format === 'json' && !preview && <Button variant="secondary" disabled={action.busy || tooMany} onClick={view}><Icon name="eye" /> {t('View JSON')}</Button>}
+        <Button type="submit" disabled={action.busy || tooMany} loading={action.busy}><Icon name="download" /> {t('Download')}</Button>
       </div>
     </form>
   </Dialog>

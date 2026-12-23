@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import type { ReactNode } from 'react'
 import { workflowRoute } from '../auth/routing'
 import { Icon, type IconName } from './ui'
@@ -18,7 +19,7 @@ export function PageHeading({ path, id, title, description, actions }: {
 }) {
   const page = workflowRoute(path)
   return <div className="page-heading">
-    <HeadingText icon={page.icon} id={id} title={title ?? page.label} description={description ?? page.description} />
+    <HeadingText icon={page.icon} id={id} title={title ?? t(page.label)} description={description ?? t(page.description)} />
     {actions && <div className="page-actions">{actions}</div>}
   </div>
 }

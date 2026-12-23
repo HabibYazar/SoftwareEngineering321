@@ -1,3 +1,4 @@
+import { live } from '../i18n/language'
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 
 // Tek simge ailesi: 24 birimlik alan, 1.75 çizgi, yuvarlak uç. Menüdeki her ekranın kendi simgesi vardır.
@@ -118,16 +119,16 @@ export function TextField({ label, hint, error, id, className = '', ...props }:
     <input {...props} id={fieldId} className={`text-field ${className}`}
       aria-invalid={error ? true : undefined} aria-describedby={describedBy || undefined} />
     {hint && <span id={`${fieldId}-hint`} className="field-hint">{hint}</span>}
-    {error && <span id={`${fieldId}-error`} className="field-error">{error}</span>}
+    {error && <span id={`${fieldId}-error`} className="field-error">{live(error)}</span>}
   </div>
 }
 
 // Kart ortak yüzeyi sağlar ve çağıran bileşen kendi içeriğini yerleştirir.
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`card ${className}`}>{children}</div>
+  return <div className={`card ${className}`}>{typeof children === 'string' ? live(children) : children}</div>
 }
 
 // Hatalar hemen duyurulur. Bilgi ve uyarı mesajları konuşmayı kesmeden okunur.
 export function Alert({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'error' | 'warning' }) {
-  return <div className={`alert alert--${tone}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</div>
+  return <div className={`alert alert--${tone}`} role={tone === 'error' ? 'alert' : 'status'}>{typeof children === 'string' ? live(children) : children}</div>
 }
