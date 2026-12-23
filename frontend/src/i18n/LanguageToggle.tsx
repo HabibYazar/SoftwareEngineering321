@@ -2,10 +2,17 @@ import { Button } from '../components/ui'
 import { setLanguage, useLanguage } from './language'
 import './language.css'
 
-// Tek tıkla öteki dile geçer. Düğme, geçilecek dili kendi adıyla söyler; açık form ve seçimler korunur.
+const names = { en: 'English', tr: 'Türkçe' }
+const actions = { en: 'Switch to English', tr: 'Türkçeye geç' }
+
+// Tema seçicisiyle aynı görünüm: iki dil de görünür, etkin dil aria-pressed ile belirtilir. Açık form ve seçimler korunur.
 export function LanguageToggle() {
-  const next = useLanguage() === 'tr' ? 'en' : 'tr'
-  const label = next === 'tr' ? 'Türkçeye geç' : 'Switch to English'
-  return <Button variant="secondary" className="language-toggle" lang={next} aria-label={label + ' (' + next.toUpperCase() + ')'} title={label}
-    onClick={() => setLanguage(next)}>{next.toUpperCase()}</Button>
+  const current = useLanguage()
+  return <div className="theme-toggle language-toggle" role="group" aria-label={current === 'tr' ? 'Dil' : 'Language'}>
+    {(['en', 'tr'] as const).map(item => {
+      const label = item === current ? names[item] : actions[item]
+      return <Button key={item} variant="secondary" lang={item} aria-label={label + ' (' + item.toUpperCase() + ')'} title={label}
+        aria-pressed={item === current} onClick={() => setLanguage(item)}>{item.toUpperCase()}</Button>
+    })}
+  </div>
 }

@@ -1,1 +1,5 @@
-.language-toggle.button { min-height: 2.375rem; padding: 0.125rem var(--space-2); font-size: var(--text-sm); }
+/* Görünüm .theme-toggle ile ortaktır. Telefonda iki seçici gezinme düğmeleriyle aynı satıra sığar. */
+@media (min-width: 23rem) and (max-width: 30rem) {
+  .theme-toggle.language-toggle { margin-inline: -0.375rem; }
+  .theme-toggle.language-toggle .button { padding-inline: var(--space-1); }
+}
