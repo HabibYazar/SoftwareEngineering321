@@ -71,7 +71,7 @@ export function HttpStaffManagementPage({ service, analytics, username, can, can
   const departmentResource = useResource(mayReadDirectory && (mayManageAccounts || mayManageDepartments) ? loadDepartments : null, refreshVersion)
   const matrixResource = useResource(mayManageMatrix ? loadMatrix : null, refreshVersion)
   const activityResource = useResource(analytics && mayManageAccounts && mayReadDirectory ? loadActivity : null, refreshVersion)
-  const statuses = [accountResource.state.status, departmentResource.state.status, matrixResource.state.status]
+  const statuses = [accountResource.state.status, departmentResource.state.status, matrixResource.state.status, activityResource.state.status]
   useReportRefresh(reportRefresh, refreshVersion, action.busy || statuses.includes('loading') ? 'loading'
     : statuses.includes('error') ? 'error' : 'success')
 

@@ -37,8 +37,9 @@ const defaultSize: Record<AreaType, [number, number]> = { ROOM: [12, 10], SPACE:
 const shortcuts = 'V select · H pan (or hold Space / middle button) · R room · S space · Z zone · P rectangle/polygon · G grid · ' +
   'Enter or double-click closes a boundary · Backspace removes the last point · Delete removes · [ ] rotate a bed · Ctrl+Z / Ctrl+Y · Ctrl+S saves · Alt disables snapping'
 
-export function MapEditor({ service, wards, onDirtyChange, onSaved, onCreateBed }: {
-  service: FacilityService; wards: InventoryWard[]; onDirtyChange?: (dirty: boolean) => void; onSaved: () => void
+export function MapEditor({ service, refresh = 0, wards, onDirtyChange, onSaved, onCreateBed }: {
+  /** Yalnızca elle yenileme artırır; kaydedilmemiş değişiklik varken artmaz. */
+  service: FacilityService; refresh?: number; wards: InventoryWard[]; onDirtyChange?: (dirty: boolean) => void; onSaved: () => void
   /** Yeni yatak, servis ve yatak yönetiminin yetkili akışıyla (POST /wards/{id}/beds) eklenir. */
   onCreateBed?: (wardId: string, label: string, signal: AbortSignal) => Promise<void>
 }) {
@@ -55,7 +56,7 @@ export function MapEditor({ service, wards, onDirtyChange, onSaved, onCreateBed 
     const maps = await Promise.all(floors.filter(floor => floor.elementCount > 0).map(floor => service.map(floor.id, signal)))
     return { buildings, floors, departments, maps }
   }, [service])
-  const resource = useResource(load, revision)
+  const resource = useResource(load, revision + refresh)
   const [loaded, setLoaded] = useState<{ buildings: Building[]; floors: Floor[]; departments: { id: string; name: string }[]; maps: FacilityMap[] }>()
   if (resource.state.status === 'success' && loaded !== resource.state.data) setLoaded(resource.state.data)
   useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])

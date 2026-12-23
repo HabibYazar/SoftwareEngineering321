@@ -14,6 +14,8 @@ import { useResource } from '../../components/useResource'
 import { workflowMessage } from '../../sprintWorkflows/http'
 import { SelectField } from '../../sprintWorkflows/ui'
 import type { ApiAuditQuery, ApiAuditService, AuditResult, AuditSortColumn } from '../httpAdminService'
+import { activityEvents } from './activityReader'
+import { AuditActivity } from './AuditActivity'
 import { AuditDetailsDialog } from './AuditDetailsDialog'
 import { AuditExportDialog } from './AuditExportDialog'
 import { auditFilterLabels, auditResultLabel, auditResults, defaultPageSize, defaultSort, maxSelected, noAuditFilters, rangeProblem, trimmed, words,
@@ -54,10 +56,15 @@ export function HttpAuditLogsPage({ service, refreshVersion, reportRefresh }: {
   const load = useCallback((signal: AbortSignal) => service.search({ ...query, limit: size, offset: page * size }, signal), [service, query, size, page])
   const loadActions = useCallback((signal: AbortSignal) => service.actions(signal), [service])
   const loadTypes = useCallback((signal: AbortSignal) => service.entityTypes(signal), [service])
+  const loadActivity = useCallback(async (signal: AbortSignal) => {
+    const now = Date.now()
+    return { ...await activityEvents(service, signal, now), now }
+  }, [service])
   const events = useResource(load, refreshVersion)
+  const activity = useResource(loadActivity, refreshVersion)
   const actions = useResource(loadActions, refreshVersion)
   const types = useResource(loadTypes, refreshVersion)
-  const statuses = [events.state.status, actions.state.status, types.state.status]
+  const statuses = [events.state.status, actions.state.status, types.state.status, activity.state.status]
   useReportRefresh(reportRefresh, refreshVersion, statuses.includes('loading') ? 'loading' : statuses.includes('error') ? 'error' : 'success')
 
   const loading = events.state.status === 'loading'
@@ -90,6 +97,7 @@ export function HttpAuditLogsPage({ service, refreshVersion, reportRefresh }: {
 
   return <section className="admin-page" aria-labelledby="page-title">
     <PageHeading path={auditLogsPath} actions={<Button variant="secondary" aria-haspopup="dialog" disabled={!data} onClick={() => setExporting(true)}><Icon name="download" /> Export</Button>} />
+    <AuditActivity resource={activity} />
     <section className="table-card" aria-labelledby="audit-events">
       <div className="table-toolbar"><h2 id="audit-events">Events</h2>
         <span className="muted" role="status">{data ? data.total.toLocaleString('en') + (active.length ? ' matching events' : ' events') : 'Loading audit events…'}</span>

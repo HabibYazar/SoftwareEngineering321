@@ -12,6 +12,8 @@ type AuthContextValue = {
   granted: GrantedCodes
   can(permission: Permission): boolean
   checkPermissions(): Promise<void>
+  /** Oturumu ve izinleri sunucudan bir kez okur; demo oturumunda yoktur. */
+  recheckAccess?: () => Promise<boolean>
   login(credentials: LoginRequest): Promise<void>
   logout(): Promise<void>
   getAccessToken(): string | null
@@ -75,6 +77,8 @@ export function AuthProvider({ service, session, children }: {
     }
   }, [active, session, checkPermissions])
 
+  const recheckAccess = useMemo(() => session.synthetic ? undefined : () => refreshPermissions(session), [session])
+
   async function login(credentials: LoginRequest) {
     if (inFlight.current) return
     inFlight.current = true
@@ -102,7 +106,7 @@ export function AuthProvider({ service, session, children }: {
   }
 
   return <AuthContext.Provider value={{
-    role, granted, can, checkPermissions, username: active?.username ?? null,
+    role, granted, can, checkPermissions, recheckAccess, username: active?.username ?? null,
     sessionMarker, busy, notice, login, logout, getAccessToken: session.getAccessToken, isSessionCurrent,
     renameSignedInUser: (previous, next) => { session.renameUsername(active, previous, next) },
   }}>{children}</AuthContext.Provider>

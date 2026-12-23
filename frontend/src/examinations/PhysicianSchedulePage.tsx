@@ -66,7 +66,6 @@ function Schedule({ service, services, onDirtyChange, onNoteSavingChange, reques
   const demo = services.mode === 'demo'
   const canLoad = !selectClinician || Boolean(clinician)
   const assignedPhysicianActions = !selectClinician || demo
-  const schedule = useRefreshableResource(canLoad ? load : null, 'Schedule', demo)
   const [selected, setSelected] = useState<ScheduleItem | null>(null)
   const action = useAction()
   const { confirm } = useFeedback()
@@ -77,6 +76,11 @@ function Schedule({ service, services, onDirtyChange, onNoteSavingChange, reques
   const patientId = selected?.patientId
   const loadHistory = useCallback((signal: AbortSignal) => encounters!.previous(patientId!, signal), [encounters, patientId])
   const history = useRefreshableResource(encounters && patientId ? loadHistory : null, 'Examination history', demo)
+  // Doktor seçilmeden de bölüm ve doktor listeleri yenilenebilir.
+  const schedule = useRefreshableResource(canLoad ? load : null, canLoad ? 'Schedule' : 'Department and doctor lists', demo, 0,
+    [departments, doctors, history])
+  // Elle yenileme açık hasta kaydını kapatmaz; bölümlerini yeniden okutur.
+  const [recordRevision, setRecordRevision] = useState(0)
   const [noteDirty, setNoteDirty] = useState(false)
   const [noteSaving, setNoteSaving] = useState(false)
   const clinicalDraft = useClinicalDrafts()
@@ -157,16 +161,16 @@ function Schedule({ service, services, onDirtyChange, onNoteSavingChange, reques
 
   return <div className="physician-workspace" data-record-open={!!row}>
     <Card className="sprint-stack physician-timeline"><div className="admin-heading-row"><h2 id="daily-schedule">Appointments for {formatDateOnly(date)}</h2>
-      <RefreshControl label="Refresh schedule" pending={schedule.state.status === 'loading'} refreshing={schedule.refreshing}
-        lastSuccess={schedule.lastSuccess} disabled={pending || !canLoad} registerHeader={registerHeader} onRefresh={() => {
+      <RefreshControl label="Refresh schedule" pending={schedule.loading} refreshing={schedule.refreshing}
+        lastSuccess={schedule.lastSuccess} disabled={pending} registerHeader={registerHeader} onRefresh={() => {
           if (!action.pending() && !pendingNoteSave.current) requestLeave(() => {
-            if (schedule.refresh()) setSelected(null)
+            if (schedule.refresh()) setRecordRevision(previous => previous + 1)
           })
         }} />
     </div>
       <div className="admin-filters">
         {selectClinician && <>
-          <Resource resource={departments} loading="Loading departments…">{items =>
+          <Resource resource={{ ...departments, state: departments.lastSuccess ?? departments.state }} loading="Loading departments…">{items =>
             <SelectField label="Department" value={department} disabled={pending} onChange={event => {
               const next = event.target.value
               requestLeave(() => { setSelected(null); setClinician(''); setDepartment(next); action.clear() })
@@ -174,7 +178,7 @@ function Schedule({ service, services, onDirtyChange, onNoteSavingChange, reques
               {items.map(item => <option key={item.id} value={item.name}>{item.name}</option>)}
             </SelectField>}
           </Resource>
-          <Resource resource={doctors} loading="Loading doctors…">{items =>
+          <Resource resource={{ ...doctors, state: doctors.lastSuccess ?? doctors.state }} loading="Loading doctors…">{items =>
             <SelectField label="Doctor" value={clinician} disabled={pending} onChange={event => {
               const next = event.target.value
               requestLeave(() => { setSelected(null); setClinician(next); action.clear() })
@@ -217,20 +221,20 @@ function Schedule({ service, services, onDirtyChange, onNoteSavingChange, reques
               || (complete && (!savedDiagnosis || noteDirty || noteSaving))} onClick={transition} />}
         </div>
       </Card>
-      {clinical && <ClinicalPanels key={row.id} service={clinical} patientId={row.patientId}
+      {clinical && <ClinicalPanels key={row.id + ':' + recordRevision} service={clinical} patientId={row.patientId}
         canEdit={can('editClinicalRecords')} demo={demo} demoPdf={demoPdf} reportDraft={clinicalDraft.report} />}
-      {clinical && encounterId && (assignedPhysicianActions && (mayWriteNote || noteDirty) ? <ClinicalNoteEditor key={'clinical-note:' + encounterId} service={clinical} row={row}
+      {clinical && encounterId && (assignedPhysicianActions && (mayWriteNote || noteDirty) ? <ClinicalNoteEditor key={'clinical-note:' + encounterId + ':' + recordRevision} service={clinical} row={row}
         encounterId={encounterId} onDirtyChange={setNoteDirty} onSavingChange={sendSaving} onSavedDiagnosis={sendSavedDiagnosis} demo={demo}
         transitioning={action.busy} canSave={() => !action.pending()} /> :
-        <ReadExaminationNote service={clinical} encounterId={encounterId} patientId={row.patientId} />)}
+        <ReadExaminationNote key={'read-note:' + recordRevision} service={clinical} encounterId={encounterId} patientId={row.patientId} />)}
       {laboratory && encounterId
-        ? <ExaminationLaboratory key={'laboratory:' + encounterId} service={laboratory} encounterId={encounterId}
+        ? <ExaminationLaboratory key={'laboratory:' + encounterId + ':' + recordRevision} service={laboratory} encounterId={encounterId}
           patientId={row.patientId} active={complete} demo={demo} />
         : !demo && <UnavailableExaminationLaboratory active={complete} />}
       {clinical && (encounters
         ? <PreviousExaminations history={history} clinical={clinical} patientId={row.patientId} refreshDisabled={pending || noteDirty}
           scheduledVisits={schedule.state.status === 'success' ? schedule.state.data : undefined} laboratory={laboratory} demo={demo} />
-        : examinations && <PatientExaminationHistory key={row.patientId + ':' + row.status} service={examinations}
+        : examinations && <PatientExaminationHistory key={row.patientId + ':' + row.status + ':' + recordRevision} service={examinations}
           clinical={clinical} patientId={row.patientId} laboratory={laboratory} demo={demo} />)}
     </section>}
   </div>

@@ -4,7 +4,6 @@ import { useRangeResource } from '../../analytics/useRangeResource'
 import { workingHoursPath } from '../../auth/routing'
 import { useFeedback } from '../../components/FeedbackProvider'
 import type { RegisterHeaderRefresh } from '../../components/refresh'
-import type { RefreshReport } from '../../components/refreshFeedback'
 import { Alert } from '../../components/ui'
 import type { WorkingHoursService } from '../../sprintWorkflows/model'
 import { WorkflowPage } from '../../sprintWorkflows/ui'
@@ -19,7 +18,7 @@ type View = 'overview' | 'comparison' | 'doctor' | 'schedule'
 const views: Record<View, string> = { overview: 'All Doctors', comparison: 'Doctor Comparison', doctor: 'Individual Doctor', schedule: 'Weekly Schedules' }
 
 interface HoursPageProps {
-  demo: boolean; refreshVersion?: number; reportRefresh?: RefreshReport; onDirtyChange?: (dirty: boolean) => void
+  demo: boolean; onDirtyChange?: (dirty: boolean) => void
   analytics?: AnalyticsService; shifts?: ShiftService; registerHeader?: RegisterHeaderRefresh
 }
 
@@ -31,12 +30,16 @@ export function WorkingHoursPage({ service, analytics, ...props }: HoursPageProp
   </WorkflowPage>
 }
 
-function HoursWorkspace({ service, analytics, shifts, onDirtyChange, registerHeader, ...props }: HoursPageProps & { service: WorkingHoursService; analytics: AnalyticsService }) {
+function HoursWorkspace({ service, analytics, shifts, demo, onDirtyChange, registerHeader }: HoursPageProps & { service: WorkingHoursService; analytics: AnalyticsService }) {
   const [view, setView] = useState<View>('overview')
   const [dirty, setDirty] = useState(false)
   const [doctorId, setDoctorId] = useState('')
   const { confirm } = useFeedback()
-  const { data, loading, control, notice, today } = useRangeResource(analytics.staffActivity, 'Working hours', registerHeader, 30)
+  // Ortak Refresh görünen sekmeyi yeniler: haftalık şablon ve seçili doktor kendi kaynaklarını kendileri kaydeder.
+  const ownRefresh = view === 'schedule' || (view === 'doctor' && doctorId !== '')
+  const { data, loading, control, notice, today, resource } = useRangeResource(analytics.staffActivity, 'Working hours', ownRefresh ? undefined : registerHeader, 30)
+  // Seçili doktor listeden çıktıysa seçim kalkar; ekran yenilenebilir listeye döner.
+  if (doctorId && data && !data.doctors.some(doctor => doctor.id === doctorId)) setDoctorId('')
   const { rows, bar, selects } = useDoctorFilters(data?.doctors ?? [])
   const reportDirty = useCallback((value: boolean) => { setDirty(value); onDirtyChange?.(value) }, [onDirtyChange])
 
@@ -50,10 +53,10 @@ function HoursWorkspace({ service, analytics, shifts, onDirtyChange, registerHea
   return <WorkflowPage path={workingHoursPath} demo={false} actions={view === 'schedule' ? undefined : control}>
     <div className="segmented" role="group" aria-label="View">{(Object.keys(views) as View[]).map(key =>
       <button key={key} type="button" aria-pressed={view === key} onClick={() => open(key)}>{views[key]}</button>)}</div>
-    {view === 'schedule' ? <WeeklyScheduleEditor service={service} {...props} onDirtyChange={reportDirty} /> : <>
+    {view === 'schedule' ? <WeeklyScheduleEditor service={service} demo={demo} registerHeader={registerHeader} onDirtyChange={reportDirty} /> : <>
       {notice}
       {data && (view === 'doctor'
-        ? <IndividualDoctor data={data} today={today} busy={loading} hours={service} shifts={shifts} doctorId={doctorId} onSelect={setDoctorId} />
+        ? <IndividualDoctor data={data} today={today} busy={loading} hours={service} shifts={shifts} doctorId={doctorId} onSelect={setDoctorId} activity={resource} registerHeader={registerHeader} />
         : <>{bar}{view === 'overview' ? <HoursOverview doctors={rows} data={data} busy={loading} filters={<>{selects}{control}</>} />
           : <DoctorComparison doctors={rows} total={data.doctors.length} onOpen={id => { setDoctorId(id); setView('doctor') }} />}</>)}
     </>}
