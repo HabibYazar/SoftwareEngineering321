@@ -20,22 +20,32 @@ public record Patient(
     String phone,
     String address,
     ConditionLevel conditionLevel,
-    RelativeInformation relativeInformation) {
+    RelativeInformation relativeInformation,
+    long version) {
 
     public Patient {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(nationalId, "nationalId");
     }
 
+    public Patient(UUID id, String firstName, String lastName, String nationalId,
+            LocalDate dateOfBirth, String gender, String phone, String address,
+            ConditionLevel conditionLevel, RelativeInformation relativeInformation) {
+        this(id, firstName, lastName, nationalId, dateOfBirth, gender, phone,
+            address, conditionLevel, relativeInformation, 0L);
+    }
+
     public static Patient create(UUID id, String nationalId, PatientDetails details) {
         return new Patient(id, details.firstName(), details.lastName(), nationalId, details.dateOfBirth(),
             details.gender(), details.phone(), details.address(), details.conditionLevel(),
-            details.relativeInformation());
+            details.relativeInformation(), 0L);
     }
 
     /** Kimliği ve ulusal kimlik numarasını koruyarak diğer tüm alanları değiştirir. */
     public Patient withDetails(PatientDetails details) {
-        return create(id, nationalId, details);
+        return new Patient(id, details.firstName(), details.lastName(), nationalId,
+            details.dateOfBirth(), details.gender(), details.phone(), details.address(),
+            details.conditionLevel(), details.relativeInformation(), version);
     }
 
     public PatientDetails details() {

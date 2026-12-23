@@ -204,6 +204,100 @@ class PostgresFacilityMapTest extends PostgresAppointmentSupport {
         assertThat(body(call(get("/api/v1/beds/" + bedId), nurse, null)).hasNonNull("lastCleanedAt")).isTrue();
     }
 
+    private long bedVersion(UUID bed) {
+        return database().admin().sql("SELECT version FROM hospital_beds WHERE id = ?").param(bed).query(Long.class).single();
+    }
+
+    private Map<String, JsonNode> capacityByWard() throws Exception {
+        Map<String, JsonNode> wards = new HashMap<>();
+        body(call(get("/api/v1/bed-capacity"), nurse, null).andExpect(status().isOk())).get("wards")
+            .forEach(ward -> wards.put(ward.get("id").asText(), ward));
+        return wards;
+    }
+
+    private static int bedTotal(Map<String, JsonNode> capacity, UUID ward) {
+        JsonNode listed = capacity.get(ward.toString());
+        return listed == null ? 0 : listed.get("beds").get("total").asInt();
+    }
+
+    /** Regression: a bed moved to another ward must leave no ghost on the old floor map and keep every count consistent. */
+    @Test
+    void relocatedBedLeavesNoGhostOnTheOldFloorMapAndCountsStayConsistent() throws Exception {
+        UUID otherWard = created(post("/api/v1/wards"), Map.of("name", "Hedef " + UUID.randomUUID().toString().substring(0, 8)));
+        saveMap(0, List.of(element("ZONE", 0, 0, 20, 14, "category", "WARD", "wardId", wardId.toString()), room(null, "Z-01"), bed()));
+        JsonNode before = map(admin);
+        assertThat(before.get("floor").get("elementCount").asInt()).isEqualTo(3);
+        long floorVersion = before.get("floor").get("version").asLong();
+
+        call(put("/api/v1/beds/" + bedId), admin, Map.of("wardId", otherWard.toString(), "label", "H-1", "version", bedVersion(bedId)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.wardId").value(otherWard.toString()));
+
+        JsonNode after = map(nurse);
+        assertThat(after.get("elements")).extracting(element -> element.get("type").asText()).containsExactlyInAnyOrder("ZONE", "ROOM");
+        assertThat(after.get("floor").get("elementCount").asInt()).as("floor summary").isEqualTo(after.get("elements").size()).isEqualTo(2);
+        assertThat(after.get("floor").get("version").asLong()).as("old map editors must reload").isEqualTo(floorVersion + 1);
+        assertThat(ofType(after, "ROOM").get("beds").get("available").asInt()).isZero();
+        assertThat(database().admin().sql("SELECT count(*) FROM facility_map_elements WHERE bed_id = ?").param(bedId)
+            .query(Long.class).single()).isZero();
+        assertThat(database().admin().sql("SELECT room_id IS NULL FROM hospital_beds WHERE id = ?").param(bedId)
+            .query(Boolean.class).single()).isTrue();
+        JsonNode details = body(call(get("/api/v1/beds/" + bedId), nurse, null).andExpect(status().isOk()));
+        assertThat(details.get("wardId").asText()).isEqualTo(otherWard.toString());
+        assertThat(details.hasNonNull("roomNumber")).isFalse();
+
+        Map<String, JsonNode> capacity = capacityByWard();
+        assertThat(bedTotal(capacity, wardId)).isZero();
+        assertThat(bedTotal(capacity, otherWard)).isEqualTo(1);
+
+        // An editor still holding the old map cannot put the ghost back.
+        call(put("/api/v1/facility/floors/" + floorId + "/map"), admin, changes(floorVersion, List.of(room(null, "Z-01"), bed())))
+            .andExpect(status().isConflict());
+        assertThat(map(admin).get("elements")).hasSize(2);
+    }
+
+    @Test
+    void renamingABedInItsOwnWardKeepsItOnTheMap() throws Exception {
+        saveMap(0, List.of(room(null, "Z-01"), bed()));
+        long floorVersion = map(admin).get("floor").get("version").asLong();
+
+        call(put("/api/v1/beds/" + bedId), admin, Map.of("wardId", wardId.toString(), "label", "H-1A", "version", bedVersion(bedId)))
+            .andExpect(status().isOk());
+
+        JsonNode map = map(admin);
+        assertThat(ofType(map, "BED").get("label").asText()).isEqualTo("H-1A");
+        assertThat(map.get("floor").get("elementCount").asInt()).isEqualTo(2);
+        assertThat(map.get("floor").get("version").asLong()).isEqualTo(floorVersion);
+    }
+
+    @Test
+    void staleBedRelocationChangesNothing() throws Exception {
+        UUID otherWard = created(post("/api/v1/wards"), Map.of("name", "Hedef " + UUID.randomUUID().toString().substring(0, 8)));
+        saveMap(0, List.of(room(null, "Z-01"), bed()));
+        long stale = bedVersion(bedId);
+        call(put("/api/v1/beds/" + bedId), admin, Map.of("wardId", wardId.toString(), "label", "H-1B", "version", stale))
+            .andExpect(status().isOk());
+
+        call(put("/api/v1/beds/" + bedId), admin, Map.of("wardId", otherWard.toString(), "label", "H-1B", "version", stale))
+            .andExpect(status().isConflict());
+
+        JsonNode map = map(admin);
+        assertThat(ofType(map, "BED").get("bedId").asText()).isEqualTo(bedId.toString());
+        assertThat(map.get("floor").get("elementCount").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void deletedBedIsRemovedFromTheFloorSummary() throws Exception {
+        saveMap(0, List.of(room(null, "Z-01"), bed()));
+        long floorVersion = map(admin).get("floor").get("version").asLong();
+
+        call(delete("/api/v1/beds/" + bedId), admin, null).andExpect(status().isNoContent());
+
+        JsonNode map = map(admin);
+        assertThat(map.get("elements")).hasSize(1);
+        assertThat(map.get("floor").get("elementCount").asInt()).isEqualTo(1);
+        assertThat(map.get("floor").get("version").asLong()).isEqualTo(floorVersion + 1);
+    }
+
     @Test
     void bedCapacityAndWardOccupancyShowTheSameNumbers() throws Exception {
         UUID department = database().admin().sql("SELECT id FROM departments ORDER BY name LIMIT 1").query(UUID.class).single();

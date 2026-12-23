@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.ts'
 import { formatDateOnly, isDateOnly, localDateValue } from '../components/dateOnly.ts'
 import { isSupportedGender } from './formOptions.ts'
 import { defaultPhoneCountry, validatePhone, type PhoneCountry, type PhoneField } from './phoneNumbers.ts'
@@ -43,17 +44,17 @@ export const nationalIdPattern = /^[0-9]{11}$/
 // Sağlama yalnızca yeni kayıt içindir. Kurallar numaranın matematiksel yapısını denetler.
 export function validateTurkishNationalId(value: string): string | undefined {
   if (value.length !== 11 || !nationalIdPattern.test(value)) {
-    return 'Enter exactly 11 digits (0–9) without spaces or other characters.'
+    return t('Enter exactly 11 digits (0–9) without spaces or other characters.')
   }
-  if (value[0] === '0') return 'The first digit of the national ID cannot be zero.'
+  if (value[0] === '0') return t('The first digit of the national ID cannot be zero.')
 
   const [first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh] = Array.from(value, Number)
   const oddSum = first + third + fifth + seventh + ninth
   const evenSum = second + fourth + sixth + eighth
   const weighted = oddSum * 7 - evenSum
   // JavaScript kalan işlemi negatif olabilir. Onuncu haneyi 0–9 aralığına taşırız.
-  if (((weighted % 10) + 10) % 10 !== tenth) return 'The 10th digit of the national ID is incorrect.'
-  if ((oddSum + evenSum + tenth) % 10 !== eleventh) return 'The 11th digit of the national ID is incorrect.'
+  if (((weighted % 10) + 10) % 10 !== tenth) return t('The 10th digit of the national ID is incorrect.')
+  if ((oddSum + evenSum + tenth) % 10 !== eleventh) return t('The 11th digit of the national ID is incorrect.')
 }
 // Kayıt ve düzenleme için PostgreSQL hasta servisinin kabul ettiği en erken tarih.
 export const earliestPatientBirthDate = '1900-01-01'
@@ -73,9 +74,9 @@ function isValidText(value: unknown, limit: number) {
 
 function validateText(draft: PatientDetailsDraft, errors: PatientDetailsErrors, field: keyof typeof fieldLimits) {
   const value = draft[field].trim()
-  if (!value) errors[field] = 'This field is required.'
-  else if (value.length > fieldLimits[field]) errors[field] = 'Use ' + fieldLimits[field] + ' characters or fewer.'
-  else if (field === 'gender' && !isSupportedGender(draft.gender)) errors.gender = 'Choose a supported gender option.'
+  if (!value) errors[field] = t('This field is required.')
+  else if (value.length > fieldLimits[field]) errors[field] = t('Use {0} characters or fewer.', fieldLimits[field])
+  else if (field === 'gender' && !isSupportedGender(draft.gender)) errors.gender = t('Choose a supported gender option.')
 }
 
 // Kayıt ve düzenleme aynı kişi ve yakın alanlarını doğrular. Kimlik numarası bu aşamaya dahil değildir.
@@ -87,10 +88,10 @@ export function validatePatientDetails(draft: PatientDetailsDraft, includeRelati
   const withRelative = level === 'ADVANCED' || includeRelative
 
   patientTextFields.forEach(field => { if (field !== 'phone') validateText(draft, errors, field) })
-  if (!isDateOnly(draft.dateOfBirth)) errors.dateOfBirth = 'Enter a valid date of birth.'
-  else if (draft.dateOfBirth < earliestPatientBirthDate) errors.dateOfBirth = 'Date of birth must be on or after ' + formatDateOnly(earliestPatientBirthDate) + '.'
-  else if (draft.dateOfBirth > localDateValue()) errors.dateOfBirth = 'Date of birth cannot be in the future.'
-  if (!level) errors.conditionLevel = 'Choose a condition level.'
+  if (!isDateOnly(draft.dateOfBirth)) errors.dateOfBirth = t('Enter a valid date of birth.')
+  else if (draft.dateOfBirth < earliestPatientBirthDate) errors.dateOfBirth = t('Date of birth must be on or after {0}.', formatDateOnly(earliestPatientBirthDate))
+  else if (draft.dateOfBirth > localDateValue()) errors.dateOfBirth = t('Date of birth cannot be in the future.')
+  if (!level) errors.conditionLevel = t('Choose a condition level.')
   if (withRelative) relativeFields.forEach(field => validateText(draft, errors, field))
 
   const phone = validatePhone(draft.phone, draft.phoneCountry, savedPhones.phone)
@@ -139,6 +140,7 @@ export function isPatientId(value: unknown): value is string {
 export function isPatient(value: unknown): value is Patient {
   if (!isRecord(value)
     || !isPatientId(value.id)
+    || (value.version !== undefined && (typeof value.version !== "number" || !Number.isSafeInteger(value.version) || value.version < 0))
     || typeof value.nationalId !== 'string' || !nationalIdPattern.test(value.nationalId)
     || !isDateOnly(value.dateOfBirth) || value.dateOfBirth < earliestPatientBirthDate || !isConditionLevel(value.conditionLevel)
     || !patientTextFields.every(field => isValidText(value[field], fieldLimits[field]))) return false

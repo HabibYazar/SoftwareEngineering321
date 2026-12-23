@@ -57,7 +57,7 @@ class PatientUpdateServiceTest {
         PatientDetails changed = new PatientDetails("Yeni", "Soyad", LocalDate.of(1991, 6, 18), "Female",
             "0555 000 00 55", "Yeni Sentetik Adres No:5", ConditionLevel.MODERATE, SyntheticPatients.relative());
 
-        Patient updated = service.update(mild.id(), null, changed, RECEPTIONIST);
+        Patient updated = service.update(mild.id(), null, changed, mild.version(), RECEPTIONIST);
 
         assertThat(updated.details()).isEqualTo(changed);
         assertThat(updated.id()).isEqualTo(mild.id());
@@ -67,7 +67,7 @@ class PatientUpdateServiceTest {
 
     @Test
     void updateDoesNotProduceAJavaSideDuplicateAuditEvent() {
-        service.update(mild.id(), null, withPhone(mild.details(), "0555 000 00 77"), RECEPTIONIST);
+        service.update(mild.id(), null, withPhone(mild.details(), "0555 000 00 77"), mild.version(), RECEPTIONIST);
 
         assertThat(auditStore.events()).isEmpty();
     }
@@ -76,7 +76,7 @@ class PatientUpdateServiceTest {
     void raisingToAdvancedWithRelativeStoresTheRelative() {
         PatientDetails advanced = withLevelAndRelative(mild.details(), ConditionLevel.ADVANCED, SyntheticPatients.relative());
 
-        Patient updated = service.update(mild.id(), null, advanced, RECEPTIONIST);
+        Patient updated = service.update(mild.id(), null, advanced, mild.version(), RECEPTIONIST);
 
         assertThat(updated.conditionLevel()).isEqualTo(ConditionLevel.ADVANCED);
         assertThat(updated.relativeInformation()).isEqualTo(SyntheticPatients.relative());
@@ -85,7 +85,7 @@ class PatientUpdateServiceTest {
     @Test
     void changingTheNationalIdIsRejected() {
         assertThatThrownBy(() -> service.update(mild.id(), SyntheticPatients.OTHER_NATIONAL_ID,
-                withPhone(mild.details(), "0555 000 00 66"), RECEPTIONIST))
+                withPhone(mild.details(), "0555 000 00 66"), mild.version(), RECEPTIONIST))
             .isInstanceOfSatisfying(RequestValidationException.class, ex ->
                 assertThat(ex.violations()).extracting(FieldViolation::field, FieldViolation::code)
                     .containsExactly(org.assertj.core.groups.Tuple.tuple("nationalId", "Immutable")));
@@ -97,7 +97,7 @@ class PatientUpdateServiceTest {
     @Test
     void sendingTheUnchangedNationalIdIsAllowed() {
         Patient updated = service.update(mild.id(), SyntheticPatients.NATIONAL_ID,
-            withPhone(mild.details(), "0555 000 00 66"), RECEPTIONIST);
+            withPhone(mild.details(), "0555 000 00 66"), mild.version(), RECEPTIONIST);
 
         assertThat(updated.phone()).isEqualTo("0555 000 00 66");
     }
@@ -106,7 +106,7 @@ class PatientUpdateServiceTest {
     void raisingToAdvancedWithoutRelativeIsRejected() {
         PatientDetails advancedWithoutRelative = withLevelAndRelative(mild.details(), ConditionLevel.ADVANCED, null);
 
-        assertThatThrownBy(() -> service.update(mild.id(), null, advancedWithoutRelative, RECEPTIONIST))
+        assertThatThrownBy(() -> service.update(mild.id(), null, advancedWithoutRelative, mild.version(), RECEPTIONIST))
             .isInstanceOfSatisfying(RequestValidationException.class, ex ->
                 assertThat(ex.violations()).extracting(FieldViolation::code).containsExactly("RequiredForAdvancedCondition"));
 
@@ -119,7 +119,7 @@ class PatientUpdateServiceTest {
         Patient advanced = service.register(SyntheticPatients.OTHER_NATIONAL_ID, SyntheticPatients.advancedDetails(), RECEPTIONIST);
         PatientDetails withoutRelative = withLevelAndRelative(advanced.details(), ConditionLevel.ADVANCED, null);
 
-        assertThatThrownBy(() -> service.update(advanced.id(), null, withoutRelative, RECEPTIONIST))
+        assertThatThrownBy(() -> service.update(advanced.id(), null, withoutRelative, advanced.version(), RECEPTIONIST))
             .isInstanceOf(RequestValidationException.class);
     }
 
@@ -128,7 +128,7 @@ class PatientUpdateServiceTest {
         PatientDetails invalid = new PatientDetails(" ", mild.lastName(), LocalDate.now().plusDays(1), mild.gender(),
             "abc", mild.address(), mild.conditionLevel(), new RelativeInformation("Ad", "", "0555 000 00 00"));
 
-        assertThatThrownBy(() -> service.update(mild.id(), null, invalid, RECEPTIONIST))
+        assertThatThrownBy(() -> service.update(mild.id(), null, invalid, mild.version(), RECEPTIONIST))
             .isInstanceOfSatisfying(RequestValidationException.class, ex ->
                 assertThat(ex.violations()).extracting(FieldViolation::field).containsExactlyInAnyOrder(
                     "firstName", "dateOfBirth", "phone", "relativeInformation.relationship"));
@@ -136,11 +136,49 @@ class PatientUpdateServiceTest {
 
     @Test
     void unknownPatientIs404() {
-        assertThatThrownBy(() -> service.update(UUID.randomUUID(), null, mild.details(), RECEPTIONIST))
+        assertThatThrownBy(() -> service.update(UUID.randomUUID(), null, mild.details(), 0L, RECEPTIONIST))
             .isInstanceOf(PatientNotFoundException.class);
         assertThat(auditStore.events()).isEmpty();
     }
 
+    @Test
+    void successfulUpdateIncrementsTheVersion() {
+        Patient updated = service.update(mild.id(), null, withPhone(mild.details(), "0555 000 00 44"), mild.version(), RECEPTIONIST);
+
+        assertThat(updated.version()).isEqualTo(mild.version() + 1);
+    }
+
+    @Test
+    void staleVersionIsRejectedAndTheNewerChangeIsKept() {
+        Patient first = service.update(mild.id(), null, withPhone(mild.details(), "0555 000 00 41"), mild.version(), RECEPTIONIST);
+
+        assertThatThrownBy(() -> service.update(mild.id(), null, withPhone(mild.details(), "0555 000 00 42"), mild.version(),
+                RECEPTIONIST))
+            .isInstanceOfSatisfying(PatientVersionConflictException.class, ex -> {
+                assertThat(ex.status().value()).isEqualTo(409);
+                assertThat(ex.code()).isEqualTo("PATIENT_VERSION_CONFLICT");
+            });
+
+        assertThat(repository.findById(mild.id())).contains(first);
+        assertThat(auditStore.events()).isEmpty();
+    }
+
+    @Test
+    void aVersionFromTheFutureIsAlsoAConflict() {
+        assertThatThrownBy(() -> service.update(mild.id(), null, mild.details(), mild.version() + 5, RECEPTIONIST))
+            .isInstanceOf(PatientVersionConflictException.class);
+        assertThat(repository.findById(mild.id())).contains(mild);
+    }
+
+    /** The repository repeats the check, so a write prepared from an old read loses even if it skipped the service. */
+    @Test
+    void repositoryRejectsAWritePreparedFromAnOldRead() {
+        Patient saved = repository.update(mild.withDetails(withPhone(mild.details(), "0555 000 00 43")), RECEPTIONIST);
+
+        assertThatThrownBy(() -> repository.update(mild.withDetails(withPhone(mild.details(), "0555 000 00 44")), RECEPTIONIST))
+            .isInstanceOf(PatientVersionConflictException.class);
+        assertThat(repository.findById(mild.id())).contains(saved);
+    }
 
     private static PatientDetails withPhone(PatientDetails details, String phone) {
         return new PatientDetails(details.firstName(), details.lastName(), details.dateOfBirth(), details.gender(),

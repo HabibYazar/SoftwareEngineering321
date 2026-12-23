@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.ts'
 import { adjacentCalendarDate } from './dateOnly.ts'
 
 export interface DateRange { from: string; to: string }
@@ -14,7 +15,7 @@ export function rangeDays({ from, to }: DateRange) {
 }
 
 export function rangeError(range: DateRange) {
-  if (!range.from || !range.to) return 'Choose a start and an end date.'
+  if (!range.from || !range.to) return t('Choose a start and an end date.')
   const days = rangeDays(range)
-  return days < 1 ? 'The end date must not be before the start date.' : days > maxRangeDays ? 'Choose a range of up to one year.' : ''
+  return days < 1 ? t('The end date must not be before the start date.') : days > maxRangeDays ? t('Choose a range of up to one year.') : ''
 }

@@ -1,4 +1,7 @@
+import { t } from '../i18n/language'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { refreshPermissions } from './currentSession'
+import { hasPermission, type GrantedCodes, type Permission } from './permissions'
 import { hasSessionExpired, type AuthSession } from './session'
 import type { AuthService, LoginRequest, Role } from './types'
 import { normalizeUsername } from './username'
@@ -6,6 +9,12 @@ import { normalizeUsername } from './username'
 type AuthContextValue = {
   role: Role | null; sessionMarker: object | null; busy: boolean; notice: string
   username: string | null
+  /** Rolün sunucudaki güncel izin kodları; demo girişinde undefined. */
+  granted: GrantedCodes
+  can(permission: Permission): boolean
+  checkPermissions(): Promise<void>
+  /** Oturumu ve izinleri sunucudan bir kez okur; demo oturumunda yoktur. */
+  recheckAccess?: () => Promise<boolean>
   login(credentials: LoginRequest): Promise<void>
   logout(): Promise<void>
   getAccessToken(): string | null
@@ -20,7 +29,9 @@ export function AuthProvider({ service, session, children }: {
   service: AuthService; session: AuthSession; children: ReactNode
 }) {
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot)
-  const { session: active, notice } = snapshot
+  const { session: active, notice, permissions: granted } = snapshot
+  const role = active?.role ?? null
+  const can = useCallback((permission: Permission) => hasPermission(role, permission, granted), [role, granted])
   // Geçici ekran verilerini belirteci paylaşmadan belirli bir girişe bağlarız.
   const sessionMarker = useMemo(() => active ? {} : null, [active])
   const isSessionCurrent = useCallback(() => session.getSnapshot().session === active
@@ -42,14 +53,41 @@ export function AuthProvider({ service, session, children }: {
     return () => clearTimeout(timer)
   }, [active, session, snapshot])
 
+  // Yönetici bir izni verince veya kaldırınca açık oturumun menüsü buna uyar: pencereye dönünce, sunucu bir isteği
+  // reddedince ve pencere açıkken en geç bir dakikada bir okunur. Yetkiyi her istekte yine sunucu denetler.
+  const permissionCheck = useRef<AbortController | null>(null)
+  const checkPermissions = useCallback(async () => {
+    permissionCheck.current?.abort()
+    const controller = new AbortController()
+    permissionCheck.current = controller
+    await refreshPermissions(session, undefined, controller.signal)
+  }, [session])
+  useEffect(() => {
+    if (!active || session.synthetic) return
+    const check = () => { if (!document.hidden) void checkPermissions() }
+    const stopListening = session.onDenied(check)
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
+    const timer = setInterval(check, 60_000)
+    return () => {
+      permissionCheck.current?.abort()
+      clearInterval(timer)
+      stopListening()
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [active, session, checkPermissions])
+
+  const recheckAccess = useMemo(() => session.synthetic ? undefined : () => refreshPermissions(session), [session])
+
   async function login(credentials: LoginRequest) {
     if (inFlight.current) return
     inFlight.current = true
     setBusy(true)
     session.update(null)
     try {
-      const response = await service.login(credentials)
-      session.update({ ...response, username: normalizeUsername(credentials.username) })
+      const { permissions, ...response } = await service.login(credentials)
+      session.update({ ...response, username: normalizeUsername(credentials.username) }, '', permissions)
     } finally { inFlight.current = false; setBusy(false) }
   }
 
@@ -59,17 +97,17 @@ export function AuthProvider({ service, session, children }: {
     setBusy(true)
     const accessToken = session.getAccessToken()
     // Sunucudan yanıt gelmeden yerel yetki kaldırılır. Hata oluşursa oturum geri açılmaz.
-    session.update(null, 'Signing out…')
+    session.update(null, t('Signing out…'))
     try {
       if (accessToken) await service.logout(accessToken)
-      session.update(null, 'You have signed out.')
+      session.update(null, t('You have signed out.'))
     } catch {
-      session.update(null, 'You are signed out on this browser, but server sign-out could not be confirmed. Your server session may remain active until it expires.')
+      session.update(null, t('You are signed out on this browser, but server sign-out could not be confirmed. Your server session may remain active until it expires.'))
     } finally { inFlight.current = false; setBusy(false) }
   }
 
   return <AuthContext.Provider value={{
-    role: active?.role ?? null, username: active?.username ?? null,
+    role, granted, can, checkPermissions, recheckAccess, username: active?.username ?? null,
     sessionMarker, busy, notice, login, logout, getAccessToken: session.getAccessToken, isSessionCurrent,
     renameSignedInUser: (previous, next) => { session.renameUsername(active, previous, next) },
   }}>{children}</AuthContext.Provider>

@@ -10,11 +10,13 @@ const session = { accessToken: 'test-only-token', tokenType: 'Bearer', role: 'Ph
 
 test('HTTP login follows the contract and logout sends Bearer authorization', async () => {
   const calls = []
+  const permissions = ['PATIENT_VIEW', 'APPOINTMENT_VIEW_OWN']
   const service = createHttpAuthService(async (url, options) => {
     calls.push({ url, options })
+    if (url.endsWith('/session')) return Response.json({ username: credentials.username, role: session.role, expiresAt: session.expiresAt, permissions })
     return url.endsWith('/login') ? Response.json(session) : new Response(null, { status: 204 })
   })
-  assert.deepEqual(await service.login(credentials), session)
+  assert.deepEqual(await service.login(credentials), { ...session, permissions })
   await service.logout(session.accessToken)
   assert.equal(calls[0].url, '/api/v1/auth/login')
   assert.equal(calls[0].options.method, 'POST')
@@ -22,9 +24,29 @@ test('HTTP login follows the contract and logout sends Bearer authorization', as
   assert.equal(calls[0].options.headers['Content-Type'], 'application/json')
   assert.equal(calls[0].options.cache, 'no-store')
   assert.equal(calls[0].options.credentials, 'omit')
-  assert.equal(calls[1].url, '/api/v1/auth/logout')
+  // Girişten hemen sonra rolün güncel izinleri okunur; menü bunlarla kurulur.
+  assert.equal(calls[1].url, '/api/v1/auth/session')
   assert.equal(calls[1].options.headers.Authorization, `Bearer ${session.accessToken}`)
+  assert.equal(calls[2].url, '/api/v1/auth/logout')
+  assert.equal(calls[2].options.headers.Authorization, `Bearer ${session.accessToken}`)
 })
+
+for (const [reply, code] of [[() => new Response(null, { status: 500 }), 'server'],
+  [() => Response.json({ username: 'synthetic.demo', role: 'Nurse', expiresAt: session.expiresAt, permissions: [] }), 'server'],
+  [() => { throw new Error('private transport details') }, 'network']]) {
+  test(`login fails closed and ends the new server session when permissions cannot be read (${code})`, async () => {
+    const calls = []
+    const service = createHttpAuthService(async (url, options) => {
+      calls.push([url, options.headers?.Authorization])
+      if (url.endsWith('/login')) return Response.json(session)
+      if (url.endsWith('/session')) return reply()
+      return new Response(null, { status: 204 })
+    })
+    await assert.rejects(service.login(credentials), { code })
+    assert.deepEqual(calls.map(([url]) => url), ['/api/v1/auth/login', '/api/v1/auth/session', '/api/v1/auth/logout'])
+    assert.equal(calls[2][1], `Bearer ${session.accessToken}`)
+  })
+}
 
 for (const [status, code] of [[400, 'request'], [401, 'invalid'], [403, 'forbidden'], [500, 'server']]) {
   test(`login handles HTTP ${status} without exposing server details`, async () => {

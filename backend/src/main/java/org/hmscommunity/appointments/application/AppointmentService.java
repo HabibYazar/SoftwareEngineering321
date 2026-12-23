@@ -52,6 +52,11 @@ public class AppointmentService {
         return appointments.hospitalZone();
     }
 
+    /** Historical appointment lookup does not make inactive doctors bookable. */
+    public List<AppointmentRepository.HistoricalClinician> historicalClinicians() {
+        return appointments.historicalClinicians();
+    }
+
     /** US-11 / US-25 (#320): doktorun o günkü çalışma saatleri ve vardiyaları içindeki, dolu ve geçmiş olmayan slotları. */
     public List<TimeSlot> availableSlots(UUID clinicianId, LocalDate date) {
         requireBookable(clinicianId);

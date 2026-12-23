@@ -1,6 +1,7 @@
 package org.hmscommunity.security.authentication;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -36,6 +37,13 @@ public interface StaffSessionStore {
      * oturumu güncel rol ve izinleriyle döndürür.
      */
     Optional<StaffSession> findActive(byte[] tokenHash);
+
+    /**
+     * Hesabın o anki izinlerinin kodları ({@code has_permission}), katalog sırasıyla. {@link StaffSession}
+     * yalnızca backend'in koruduğu izinleri taşır; burada kataloğun tamamı değerlendirilir, çünkü arayüz
+     * henüz uç noktası olmayan izinlerin (ör. laboratuvar) ekranlarını da bu listeye göre gösterir.
+     */
+    List<String> permissionCodes(UUID accountId);
 
     /** {@code auth_logout}: oturumu hemen sonlandırır; zaten sonlanmışsa {@code false} döner. */
     boolean close(UUID sessionId);

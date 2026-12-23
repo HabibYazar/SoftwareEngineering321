@@ -59,6 +59,12 @@ public class PatientController {
     @PutMapping("/{patientId}")
     public Patient update(@PathVariable UUID patientId, @RequestBody PatientRequest request,
             @AuthenticationPrincipal AuthenticatedStaff actor) {
-        return patientService.update(patientId, request.normalizedNationalId(), request.toDetails(), actor);
+        if (request.version() == null || request.version() < 0) {
+            throw new org.hmscommunity.common.web.RequestValidationException(
+                List.of(new org.hmscommunity.common.web.FieldViolation(
+                    "version", "Required", "a non-negative patient version is required")));
+        }
+        return patientService.update(patientId, request.normalizedNationalId(),
+            request.toDetails(), request.version(), actor);
     }
 }

@@ -1,3 +1,4 @@
+import { t, useLanguage } from './i18n/language'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AdmissionsPage } from './admissions/AdmissionsPage'
 import { AuditLogsPage } from './admin/audit/AuditLogsPage'
@@ -10,11 +11,11 @@ import { PhysicianShiftsPage } from './admin/shifts/PhysicianShiftsPage'
 import { AppointmentsPage } from './appointments/AppointmentsPage'
 import { useAuth } from './auth/AuthProvider'
 import { LoginPage } from './auth/LoginPage'
-import { hasPermission } from './auth/permissions'
 import { ProtectedRoute } from './auth/ProtectedRoute'
-import { admissionsPath, appointmentsPath, auditLogsPath, bedCapacityPath, doctorsPath, homePath, laboratoryPath, patientSearchPath, physicianSchedulePath,
+import { admissionsPath, appointmentsPath, auditLogsPath, bedCapacityPath, canAccessRoute, doctorsPath, homePath, laboratoryPath, patientSearchPath, physicianSchedulePath,
   readPatientProfilePath, registrationPath, staffManagementPath, wardOccupancyPath, workflowRoutes, workingHoursPath,
   bedCleaningPath, physicianShiftsPath, wardManagementPath } from './auth/routing'
+import { isPhysicianRole } from './auth/types'
 import { AppLayout } from './components/AppLayout'
 import { useFeedback, type Announce } from './components/FeedbackProvider'
 import { headerRefreshForScope, type RefreshControlState, type RegisterHeaderRefresh } from './components/refresh'
@@ -38,6 +39,13 @@ import type { SprintServices } from './sprintWorkflows/model'
 import { WardOccupancyPage } from './wards/WardOccupancyPage'
 import { BedCleaningPage, WardInventoryPage } from './wards/WardInventoryPage'
 
+// Yenilenecek kaydı olmayan ekranlarda Refresh oturumu ve izinleri sunucudan yeniden okur; ileti bunu açıkça söyler.
+const accessOnly: Partial<Record<string, string>> = {
+  [registrationPath]: 'This form has no saved data to reload. Your entries are unchanged.',
+  [patientSearchPath]: 'There is no search to repeat yet.',
+  [laboratoryPath]: 'The laboratory worklist is still unavailable in this release.',
+}
+
 const leaveMessages = {
   registration: 'Leave patient registration? An unsaved form will be lost. If a registration is in progress, its outcome may be unknown.',
   profile: 'Leave patient editing? Unsaved changes will be lost. If a save is in progress, its outcome may be unknown.',
@@ -54,7 +62,8 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   patientProfileService: PatientProfileService
   createSprintServices: () => SprintServices
 }) {
-  const { role, username, sessionMarker, isSessionCurrent, busy, logout, renameSignedInUser } = useAuth()
+  const language = useLanguage()
+  const { role, granted, can, checkPermissions, recheckAccess, username, sessionMarker, isSessionCurrent, busy, logout, renameSignedInUser } = useAuth()
   const feedback = useFeedback()
   const sprint = useMemo(() => sessionMarker ? createSprintServices() : null, [createSprintServices, sessionMarker])
   // Kayıt ve düzenleme aynı ayrılma denetimini kullanır. Yalnızca açık form uyarı gösterebilir.
@@ -72,7 +81,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   }, [setExaminationDirty, setNoteSaving])
   function savingBlocksLeave() {
     if (noteSaving.current) {
-      feedback.notify('warning', 'Wait for the clinical record to finish saving before leaving.')
+      feedback.notify('warning', t('Wait for the clinical record to finish saving before leaving.'))
       return true
     }
     return false
@@ -80,21 +89,32 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   // Native browser history changes have already happened when popstate/hashchange
   // fires. Preserve the synchronous guard for restoring the previous entry safely.
   function confirmBrowserLeave() {
-    return !savingBlocksLeave() && (!dirtyForm.current || window.confirm(leaveMessages[dirtyForm.current]))
+    return !savingBlocksLeave() && (!dirtyForm.current || window.confirm(t(leaveMessages[dirtyForm.current])))
   }
   function requestLeave(accept: () => void) {
     if (savingBlocksLeave()) return
     if (!dirtyForm.current) { accept(); return }
     feedback.confirm({
-      title: 'Leave this form?',
-      description: leaveMessages[dirtyForm.current],
-      action: 'Leave form',
+      title: t('Leave this form?'),
+      description: t(leaveMessages[dirtyForm.current]),
+      action: t('Leave form'),
       danger: true,
     }, () => { if (!savingBlocksLeave()) accept() })
   }
-  const { path: route, navigate, back, forward, canGoBack, canGoForward } = useAppNavigation(role, confirmBrowserLeave, requestLeave, feedback.cancelConfirmation)
-  const { cancelConfirmation, clearNotice } = feedback
+  const { path: route, navigate, back, forward, canGoBack, canGoForward } = useAppNavigation(role, confirmBrowserLeave, requestLeave, feedback.cancelConfirmation, granted)
+  const { cancelConfirmation, clearNotice, notify } = feedback
   useLayoutEffect(() => { cancelConfirmation?.(); clearNotice?.() }, [route, cancelConfirmation, clearNotice])
+  // Açık sayfanın izni kaldırılınca ana sayfaya dönülür; nedeni söylenmezse hata gibi görünür.
+  const shownRoute = useRef(route)
+  const announce = useRef(notify)
+  useEffect(() => { announce.current = notify })
+  useEffect(() => {
+    const previous = shownRoute.current
+    shownRoute.current = route
+    if (role && previous !== route && previous !== '/login' && !canAccessRoute(previous, role, granted)) {
+      announce.current('warning', t('Your role permissions changed. The page you had open is no longer available.'))
+    }
+  }, [route, role, granted])
   const [refreshVersion, setRefreshVersion] = useState(0)
   const refreshCounter = useRef(0)
   const refreshScope = useMemo(() => ({}), [route, sessionMarker])
@@ -102,6 +122,9 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   const [refreshing, setRefreshing] = useState(false)
   const [reportedRefresh, setReportedRefresh] = useState<{ scope: object; ready: boolean } | null>(null)
   const [searchRefreshReady, setSearchRefreshReady] = useState(false)
+  const [searching, setSearching] = useState(false)
+  const reportSearch = useCallback((ready: boolean, busy = false) => { setSearchRefreshReady(ready); setSearching(busy) }, [])
+  const [checkingAccess, setCheckingAccess] = useState(false)
   const [pageRefresh, setPageRefresh] = useState<{ scope: object; controls: RefreshControlState } | null>(null)
   const registerHeader: RegisterHeaderRefresh = useCallback(controls => {
     setPageRefresh(previous => controls ? { scope: refreshScope, controls }
@@ -117,6 +140,16 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     setRefreshing(true)
     refresh()
   }
+  async function refreshAccess() {
+    if (!recheckAccess || checkingAccess || !feedback.isCurrent()) return
+    const announce = feedback.begin()
+    const note = t(accessOnly[route] ?? 'This page has no data to reload.')
+    setCheckingAccess(true)
+    const read = await recheckAccess()
+    setCheckingAccess(false)
+    if (read) announce(route === laboratoryPath ? 'warning' : 'success', t('{0} Your access was checked again.', note))
+    else announce('error', t('Could not reach the server to check your access. Try again.'))
+  }
   const reportRefresh: RefreshReport = useCallback((version, outcome, demo) => {
     if (!isSessionCurrent() || version !== refreshCounter.current) return
     if (route !== patientSearchPath) {
@@ -128,9 +161,9 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     if (outcome === 'loading' || pending?.scope !== refreshScope || pending.version !== version) return
     pendingRefresh.current = null
     setRefreshing(false)
-    const prefix = demo ? 'Demo: ' : ''
-    if (outcome === 'success') pending.announce('success', prefix + 'Page data refreshed.')
-    if (outcome === 'error') pending.announce('error', prefix + 'Could not refresh the page data.')
+    const prefix = demo ? t('Demo:') + ' ' : ''
+    if (outcome === 'success') pending.announce('success', t('{0}Page data refreshed.', prefix))
+    if (outcome === 'error') pending.announce('error', t('{0}Could not refresh the page data.', prefix))
   }, [isSessionCurrent, refreshScope, route])
   const profile = readPatientProfilePath(route)
   const profileMode = profile?.mode
@@ -154,17 +187,19 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   }
 
   useEffect(() => {
-    const title = profileMode ? (profileMode === 'edit' ? 'Edit Patient Profile' : 'Patient Profile')
-      : workflowRoutes.find(workflow => workflow.path === route)?.label
-        ?? (role ? 'Hospital Overview' : 'Staff Sign In')
-    document.title = title + ' | HMS Community'
-  }, [profileMode, role, route])
+    const title = profileMode ? (profileMode === 'edit' ? t('Edit Patient Profile') : t('Patient Profile'))
+      : t(workflowRoutes.find(workflow => workflow.path === route)?.label)
+        ?? (role ? t('Hospital Overview') : t('Staff Sign In'))
+    document.title = t('{0} | HMS Community', title)
+  }, [profileMode, role, route, language])
 
   // Page controls share their handler with the header. These older screens use the refresh version instead.
+  // Anything else has no page data; the header then rereads the session and permissions.
   const versionedRefresh = route === doctorsPath || route === auditLogsPath || route === staffManagementPath
-    || route === patientSearchPath || route === appointmentsPath || route === workingHoursPath
+    || (route === patientSearchPath && (searchRefreshReady || searching)) || route === appointmentsPath
   const headerRefresh = headerRefreshForScope(refreshScope, pageRefresh, versionedRefresh
-    ? { onRefresh: manualRefresh, disabled: !legacyRefreshReady, refreshing } : undefined)
+    ? { onRefresh: manualRefresh, disabled: !legacyRefreshReady, refreshing }
+    : recheckAccess && { onRefresh: () => void refreshAccess(), disabled: checkingAccess, refreshing: checkingAccess })
   const navigation = {
     canGoBack,
     canGoForward,
@@ -179,7 +214,7 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     requestLeave(() => void logout())
   }
 
-  return <AppLayout role={role} route={route} busy={busy} onSignOut={signOut}
+  return <AppLayout role={role} granted={granted} route={route} busy={busy} onSignOut={signOut}
     onNavigate={navigate} navigation={navigation}>
     {route === '/login' && <LoginPage />}
     {/* Bu ekranların demo durumu, merkezi rota yetkisini değiştirmez. */}
@@ -187,7 +222,8 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
       {apiAudit ? <HttpAuditLogsPage service={apiAudit} refreshVersion={refreshVersion} reportRefresh={reportRefresh} /> : <AuditLogsPage service={audit} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />}
     </ProtectedRoute>}
     {route === staffManagementPath && <ProtectedRoute path={staffManagementPath}>
-      {apiStaff ? <HttpStaffManagementPage service={apiStaff} analytics={sprint?.analytics} username={username} refreshVersion={refreshVersion} reportRefresh={reportRefresh}
+      {apiStaff ? <HttpStaffManagementPage service={apiStaff} analytics={sprint?.analytics} username={username} can={can} canRename={role === 'Administrator'}
+        onPermissionsChange={() => void checkPermissions()} refreshVersion={refreshVersion} reportRefresh={reportRefresh}
         onRenameSelf={renameSignedInUser} /> : <StaffManagementPage service={staffManagement} username={username}
         refreshVersion={refreshVersion} reportRefresh={reportRefresh} onRenameSelf={renameSignedInUser} />}
     </ProtectedRoute>}
@@ -202,47 +238,49 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     {(route === patientSearchPath || profile) && <ProtectedRoute path={patientSearchPath}>
       <div hidden={route !== patientSearchPath}>
         <PatientSearchPage service={patientSearchService} refreshVersion={refreshVersion}
-          reportRefresh={reportRefresh} onRefreshReady={setSearchRefreshReady} active={route === patientSearchPath} recentPatients={recentPatients} />
+          reportRefresh={reportRefresh} onRefreshReady={reportSearch} active={route === patientSearchPath} recentPatients={recentPatients} />
       </div>
     </ProtectedRoute>}
     {profile && <ProtectedRoute path={route}>
       {profile.mode === 'edit'
         ? <PatientProfilePage key={route} mode="edit" patientId={profile.id} service={patientProfileService}
-          onDirtyChange={setProfileDirty} onSaved={recordUpdate} sprint={sprint} />
+          onDirtyChange={setProfileDirty} onSaved={recordUpdate} sprint={sprint} registerHeader={registerHeader} />
         : <PatientProfilePage key={route} mode="view" patientId={profile.id} load={patientProfileService.load} sprint={sprint}
           registerHeader={registerHeader} onClinicalDraft={setProfileClinicalDraft} />}
     </ProtectedRoute>}
     {sprint && route === appointmentsPath && <ProtectedRoute path={route}>
       <AppointmentsPage service={sprint.appointments} examinations={sprint.examinations} demo={sprint.mode === 'demo'}
-        canCheckIn={hasPermission(role, 'checkInPatients')} refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
+        access={{ view: can('viewAppointments'), book: can('bookAppointments'), cancel: can('cancelAppointments'),
+          reschedule: can('rescheduleAppointments'), checkIn: can('checkInPatients'), findPatients: can('searchPatients') }}
+        refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
     </ProtectedRoute>}
     {sprint && route === physicianSchedulePath && <ProtectedRoute path={route}>
       <PhysicianSchedulePage services={sprint} onDirtyChange={setExaminationDirty}
         onNoteSavingChange={setNoteSaving} requestLeave={requestLeave} registerHeader={registerHeader}
-        selectClinician={role === 'Administrator'} />
+        selectClinician={!isPhysicianRole(role)} />
     </ProtectedRoute>}
     {sprint && route === workingHoursPath && <ProtectedRoute path={route}>
-      <WorkingHoursPage service={sprint.hours} demo={sprint.mode === 'demo'} refreshVersion={refreshVersion}
-        reportRefresh={reportRefresh} onDirtyChange={setHoursDirty}
+      <WorkingHoursPage service={sprint.hours} demo={sprint.mode === 'demo'} onDirtyChange={setHoursDirty}
         analytics={sprint.analytics} shifts={sprint.shifts} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === laboratoryPath && <ProtectedRoute path={route}>
       <LaboratoryPage service={sprint.laboratory} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === bedCapacityPath && <ProtectedRoute path={route}>
-      <BedCapacityPage analytics={sprint.analytics} canManage={hasPermission(role, 'manageWardInventory')} registerHeader={registerHeader} />
+      <BedCapacityPage analytics={sprint.analytics} canManage={can('manageWardInventory')} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === wardOccupancyPath && <ProtectedRoute path={route}>
       <WardOccupancyPage service={sprint.wards} analytics={sprint.analytics} facility={sprint.facility} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === admissionsPath && <ProtectedRoute path={route}>
-      <AdmissionsPage service={sprint.admissions} facility={sprint.facility} demo={sprint.mode === 'demo'}
-        canManage={hasPermission(role, 'manageAdmissions')}
+      <AdmissionsPage service={sprint.admissions} facility={can('viewFloorMap') ? sprint.facility : undefined} demo={sprint.mode === 'demo'}
+        canManage={can('manageAdmissions')} canViewBeds={can('viewWardDemo')}
         registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === wardManagementPath && <ProtectedRoute path={route}>
-      <WardInventoryPage service={sprint.wardInventory} facility={sprint.facility} onMapDirty={setMapDirty} demo={sprint.mode === 'demo'} canManage={hasPermission(role, 'manageWardInventory')}
-        registerHeader={registerHeader} />
+      <WardInventoryPage key={String(can('manageWardInventory'))} service={sprint.wardInventory} facility={sprint.facility} onMapDirty={setMapDirty}
+        demo={sprint.mode === 'demo'} canManage={can('manageWardInventory')} canChangeStatus={can('manageWardStatus')}
+        canListDepartments={can('viewDoctors')} registerHeader={registerHeader} />
     </ProtectedRoute>}
     {sprint && route === bedCleaningPath && <ProtectedRoute path={route}>
       <BedCleaningPage service={sprint.wardInventory} facility={sprint.facility} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
@@ -250,7 +288,8 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     {sprint && route === physicianShiftsPath && <ProtectedRoute path={route}>
       <PhysicianShiftsPage service={sprint.shifts} demo={sprint.mode === 'demo'} registerHeader={registerHeader} />
     </ProtectedRoute>}
-    {role && route === homePath(role) && <WorkspacePage role={role} analytics={sprint?.analytics} registerHeader={registerHeader} />}
+    {/* Panelin bölümlerini sunucu izinlere göre seçer; izinler değişince panel yeniden yüklenir. */}
+    {role && route === homePath(role) && <WorkspacePage key={granted?.join()} role={role} granted={granted} analytics={sprint?.analytics} registerHeader={registerHeader} />}
   </AppLayout>
 }
 

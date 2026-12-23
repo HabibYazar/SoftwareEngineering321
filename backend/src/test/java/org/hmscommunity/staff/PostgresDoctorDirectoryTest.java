@@ -31,7 +31,7 @@ import org.springframework.http.HttpHeaders;
 class PostgresDoctorDirectoryTest extends PostgresIntegrationTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    /** db/seed altındaki iki US-09 seed dosyasının birleşimi (R__us09_synthetic..., R__us09_yilmaz...). */
+    /** db/seed altındaki US-09 seed dosyalarının birleşimi (R__us09_synthetic..., R__us09_yilmaz...). */
     private static final List<String> SEEDED_DEPARTMENTS = List.of("Acil Tıp", "Adli Tıp",
         "Çocuk Sağlığı ve Hastalıkları", "Genel Cerrahi", "Göz Hastalıkları", "İç Hastalıkları", "Kardiyoloji",
         "Nöroloji", "Ortopedi ve Travmatoloji", "Tıbbi Biyokimya");
@@ -73,11 +73,24 @@ class PostgresDoctorDirectoryTest extends PostgresIntegrationTest {
 
     @Test
     void departmentWithoutDoctorsAndUnknownDepartmentReturnEmptyArrays() throws Exception {
-        mvc.perform(get("/api/v1/staff").param("department", "Acil Tıp").header(HttpHeaders.AUTHORIZATION, bearer(receptionist)))
-            .andExpect(status().isOk()).andExpect(content().json("[]"));
+        String empty = "Doktorsuz Bölüm";
+        database().asAdministrator("INSERT INTO departments (name) VALUES (?)", empty);
+        try {
+            assertThat(getJson("/api/v1/departments")).extracting(node -> node.get("name").asText()).contains(empty);
+            assertThat(getJson("/api/v1/staff?department=" + empty)).isEmpty();
+        } finally {
+            database().asAdministrator("DELETE FROM departments WHERE name = ?", empty);
+        }
         mvc.perform(get("/api/v1/staff").param("department", "Bulunmayan Departman")
                 .header(HttpHeaders.AUTHORIZATION, bearer(receptionist)))
             .andExpect(status().isOk()).andExpect(content().json("[]"));
+    }
+
+    @Test
+    void emergencyDepartmentListsTheTeamDoctors() throws Exception {
+        assertThat(getJson("/api/v1/staff?department=Acil Tıp")).extracting(node -> node.get("displayName").asText())
+            .containsExactlyInAnyOrder("Uzm. Dr. Ali Ardıl Erkol", "Dr. Doom", "Doç. Dr. Arda Servet Usta",
+                "Prof. Dr. Hüseyin Tutak", "Doç. Dr. Yılmaz Şanlı", "Dr. Yusuf Arda Şanlı", "Prof. Dr. Habib Yazar");
     }
 
     @Test
@@ -123,19 +136,27 @@ class PostgresDoctorDirectoryTest extends PostgresIntegrationTest {
         long departments = count("departments");
         long doctors = count("doctor_departments");
         long staff = count("staff_members");
+        long workingHours = count("physician_working_hours");
+        long labRequests = count("lab_requests");
+        assertThat(labRequests).isPositive();
 
-        try (Connection connection = DriverManager.getConnection(database().jdbcUrl(), database().adminUser(),
-                database().adminPassword());
-             InputStream script = getClass().getResourceAsStream("/db/seed/R__us09_synthetic_doctor_directory.sql");
-             Statement statement = connection.createStatement()) {
-            connection.setAutoCommit(false);
-            statement.execute(new String(script.readAllBytes(), StandardCharsets.UTF_8));
-            connection.commit();
+        for (String seed : List.of("R__us09_synthetic_doctor_directory.sql", "R__us09_team_emergency_doctors.sql",
+                "R__us99_demo_laboratory.sql")) {
+            try (Connection connection = DriverManager.getConnection(database().jdbcUrl(), database().adminUser(),
+                    database().adminPassword());
+                 InputStream script = getClass().getResourceAsStream("/db/seed/" + seed);
+                 Statement statement = connection.createStatement()) {
+                connection.setAutoCommit(false);
+                statement.execute(new String(script.readAllBytes(), StandardCharsets.UTF_8));
+                connection.commit();
+            }
         }
 
         assertThat(count("departments")).isEqualTo(departments);
         assertThat(count("doctor_departments")).isEqualTo(doctors);
         assertThat(count("staff_members")).isEqualTo(staff);
+        assertThat(count("physician_working_hours")).isEqualTo(workingHours);
+        assertThat(count("lab_requests")).isEqualTo(labRequests);
         assertThat(database().migrate(database().jdbcUrl(), PostgresTestDatabase.MIGRATION_AND_SEED_LOCATIONS)).isZero();
         assertThat(database().admin().sql("SELECT count(*) FROM flyway_schema_history WHERE NOT success")
             .query(Long.class).single()).isZero();

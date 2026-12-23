@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import { useCallback, useEffect, useState } from 'react'
 import { doctorsPath } from '../auth/routing'
 import { useReportRefresh, type RefreshReport } from '../components/refreshFeedback'
@@ -19,7 +20,7 @@ function DepartmentSelector({ departments, selected, onSelect }: {
       variant="secondary" className="department-button" aria-pressed={selected === department}
       onClick={() => onSelect(department)}>
       <Icon name={department === null ? 'grid' : 'hospital'} />
-      <span>{department ?? 'All Departments'}</span>
+      <span>{department ?? t('All Departments')}</span>
     </Button>)}
   </div>
 }
@@ -27,7 +28,7 @@ function DepartmentSelector({ departments, selected, onSelect }: {
 function DirectoryFailure({ message, retry }: { message: string; retry?: () => void }) {
   return <div className="result-state">
     <Alert tone="error">{message}</Alert>
-    {retry && <Button variant="secondary" onClick={retry}>Try again</Button>}
+    {retry && <Button variant="secondary" onClick={retry}>{t('Try again')}</Button>}
   </div>
 }
 
@@ -35,11 +36,11 @@ function DoctorResults({ clinicians, department, query }: {
   clinicians: Clinician[]; department: string | null; query: string
 }) {
   const matches = filterClinicians(clinicians, department, query)
-  const emptyMessage = query.trim() ? 'No doctors match your search.'
-    : department ? 'No doctors are assigned to this department.' : 'No doctors are available.'
+  const emptyMessage = query.trim() ? t('No doctors match your search.')
+    : department ? t('No doctors are assigned to this department.') : t('No doctors are available.')
   return <>
     <p className="result-count muted" data-empty={matches.length === 0} role="status">
-      {matches.length === 0 ? emptyMessage : matches.length + (matches.length === 1 ? ' doctor' : ' doctors')}
+      {matches.length === 0 ? emptyMessage : (matches.length === 1 ? t('{0} doctor', matches.length) : t('{0} doctors', matches.length))}
     </p>
     {matches.length > 0 && <ul className="doctor-grid">
       {matches.map(clinician => <li key={clinician.id}>
@@ -88,32 +89,32 @@ export function DoctorDirectory({ directory, refreshVersion, reportRefresh }: {
 
   return <section className="intro directory" aria-labelledby="page-title">
     <PageHeading path={doctorsPath} />
-    {modes.staff === 'mock' && <Alert tone="warning">Demo directory. All doctor names are synthetic.</Alert>}
+    {modes.staff === 'mock' && <Alert tone="warning">{t('Demo directory. All doctor names are synthetic.')}</Alert>}
     {modes.preview && <Alert tone="warning">
-      Development HTTP preview. Endpoint availability depends on the local backend.
-      {modes.departments === 'pr251' && ' The temporary PR #251 response adapter is enabled.'}
+      {t('Development HTTP preview. Endpoint availability depends on the local backend.')}
+      {modes.departments === 'pr251' && ' ' + t('The temporary PR #251 response adapter is enabled.')}
     </Alert>}
     <Card className="directory-filter">
       <section aria-labelledby="department-heading">
-        <h2 id="department-heading">Departments</h2>
-        {departmentState.status === 'loading' && <p className="muted resource-loading" role="status">Loading departments…</p>}
+        <h2 id="department-heading">{t('Departments')}</h2>
+        {departmentState.status === 'loading' && <p className="muted resource-loading" role="status">{t('Loading departments…')}</p>}
         {departmentState.status === 'error' && <DirectoryFailure
-          message={departmentError instanceof DepartmentError ? departmentError.message : 'Unable to load departments.'}
+          message={departmentError instanceof DepartmentError ? t(departmentError.message) : t('Unable to load departments.')}
           retry={canRetryDepartments ? departmentRequest.retry : undefined} />}
-        {canonical && canonical.length === 0 && <p className="muted" role="status">No departments are available.</p>}
-        {departmentState.status === 'error' && names.length > 0 && <p className="muted">Showing departments from doctor results.</p>}
+        {canonical && canonical.length === 0 && <p className="muted" role="status">{t('No departments are available.')}</p>}
+        {departmentState.status === 'error' && names.length > 0 && <p className="muted">{t('Showing departments from doctor results.')}</p>}
         <DepartmentSelector departments={names} selected={selected} onSelect={setSelection} />
       </section>
     </Card>
     <section className="directory-results" aria-labelledby="results-heading">
       <div className="results-heading">
-        <h2 id="results-heading" tabIndex={-1}>{selected ?? 'All doctors'}</h2>
-        <TextField label="Search by name" type="search" value={query}
+        <h2 id="results-heading" tabIndex={-1}>{selected ?? t('All doctors')}</h2>
+        <TextField label={t('Search by name')} type="search" value={query}
           onChange={event => setQuery(event.target.value)} />
       </div>
-      {results.state.status === 'loading' && <p className="result-state muted resource-loading" role="status">Loading doctors…</p>}
+      {results.state.status === 'loading' && <p className="result-state muted resource-loading" role="status">{t('Loading doctors…')}</p>}
       {results.state.status === 'error' && <DirectoryFailure
-        message={doctorError instanceof StaffError ? doctorError.message : 'Unable to load doctors.'}
+        message={doctorError instanceof StaffError ? t(doctorError.message) : t('Unable to load doctors.')}
         retry={canRetryDoctors ? results.retry : undefined} />}
       {results.lastSuccess && <DoctorResults clinicians={results.lastSuccess.data} department={selected} query={query} />}
     </section>

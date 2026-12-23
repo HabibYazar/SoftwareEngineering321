@@ -80,9 +80,10 @@ test('editing every allowed field reuses validation and updates the shared searc
   assert.deepEqual(payload, {
     firstName: 'Synthetic', lastName: 'Updated', dateOfBirth: '2004-02-29', gender: 'Female',
     phone: '+905000000111', address: 'New synthetic address', conditionLevel: 'ADVANCED', relativeInformation: relative,
+    version: 0,
   })
   const updated = await profile.update(patient.id, payload, token)
-  assert.deepEqual(updated, { ...payload, id: patient.id, nationalId: patient.nationalId })
+  assert.deepEqual(updated, { ...payload, id: patient.id, nationalId: patient.nationalId, version: 1 })
   assert.deepEqual(await search.search({ mode: 'name', value: 'Synthetic Updated' }, token), [updated])
   assert.deepEqual(await search.search({ mode: 'nationalId', value: patient.nationalId }, token), [updated])
   assert.equal((await search.search({ mode: 'name', value: 'Avery' }, token)).some(record => record.id === patient.id), false)
@@ -146,14 +147,16 @@ test('existing contacts are preserved when conditions change and removal is expl
   const withRelative = { ...validateProfile(draftFromPatient(initial), false).payload, relativeInformation: relative }
   const patient = await profile.update(initial.id, withRelative, token)
   const draft = { ...draftFromPatient(patient), conditionLevel: 'MODERATE' }
-  const { payload } = validateProfile(draft, true)
+  // Each save is made against the version returned by the previous save, as the profile form does.
+  const { payload } = validateProfile(draft, true, patient)
   const preserved = await profile.update(initial.id, payload, token)
   assert.deepEqual(preserved.relativeInformation, relative)
-  const { relativeInformation: _omitted, ...withoutProperty } = payload
-  assert.deepEqual((await profile.update(initial.id, withoutProperty, token)).relativeInformation, relative)
-  await assert.rejects(profile.update(initial.id, { ...payload, relativeInformation: false }, token), { code: 'invalid' })
+  const { relativeInformation: _omitted, ...withoutProperty } = { ...payload, version: preserved.version }
+  const kept = await profile.update(initial.id, withoutProperty, token)
+  assert.deepEqual(kept.relativeInformation, relative)
+  await assert.rejects(profile.update(initial.id, { ...payload, version: kept.version, relativeInformation: false }, token), { code: 'invalid' })
   assert.deepEqual((await profile.load(initial.id, token)).relativeInformation, relative)
-  const removed = await profile.update(initial.id, validateProfile(draft, false).payload, token)
+  const removed = await profile.update(initial.id, validateProfile(draft, false, kept).payload, token)
   assert.equal(removed.relativeInformation, undefined)
 })
 
@@ -169,6 +172,51 @@ test('mock rejects invalid, missing, expired or canceled operations without chan
   const signal = AbortSignal.abort()
   await assert.rejects(profile.update(initial.id, { ...payload, firstName: 'Cancelled' }, token, signal), { name: 'AbortError' })
   assert.deepEqual(store.find(initial.id), initial)
+})
+
+test('US-08 demo store rejects a stale version so a second editor never overwrites the first save', async () => {
+  const { profile, store, search } = setup()
+  const opened = await profile.load(first().id, token)
+  assert.equal(opened.version, 0)
+  // Two editors open the same record and read the same version.
+  const firstEditor = validateProfile({ ...draftFromPatient(opened), address: 'First editor synthetic address' }, false, opened).payload
+  const secondEditor = validateProfile({ ...draftFromPatient(opened), address: 'Second editor synthetic address' }, false, opened).payload
+  const saved = await profile.update(opened.id, firstEditor, token)
+  assert.equal(saved.version, 1)
+  await assert.rejects(profile.update(opened.id, secondEditor, token), error =>
+    error instanceof PatientProfileError && error.code === 'conflict')
+  await assert.rejects(profile.update(opened.id, { ...secondEditor, version: 5 }, token), { code: 'conflict' })
+  assert.deepEqual(store.find(opened.id), saved)
+  assert.equal((await search.search({ mode: 'nationalId', value: opened.nationalId }, token))[0].address, 'First editor synthetic address')
+  // After reloading, the second editor saves against the current version.
+  const reloaded = await profile.load(opened.id, token)
+  const retried = await profile.update(opened.id, validateProfile({ ...draftFromPatient(reloaded), address: 'Second editor synthetic address' }, false, reloaded).payload, token)
+  assert.equal(retried.version, 2)
+  assert.equal(retried.address, 'Second editor synthetic address')
+})
+
+test('US-08 profile saver surfaces a stale-version conflict and keeps the newer stored record', async () => {
+  const { profile, store } = setup()
+  const opened = store.list()[0]
+  await profile.update(opened.id, validateProfile({ ...draftFromPatient(opened), lastName: 'Newer' }, false, opened).payload, token)
+  const result = await createProfileSaver(profile).save(opened,
+    validateProfile({ ...draftFromPatient(opened), lastName: 'Stale' }, false, opened).payload, token)
+  assert.deepEqual(result, { error: new PatientProfileError('conflict').message })
+  assert.equal(store.find(opened.id).lastName, 'Newer')
+})
+
+test('US-08 HTTP update sends the loaded version and maps 409 PATIENT_VERSION_CONFLICT to a conflict error', async () => {
+  const patient = { ...first(), version: 7 }
+  const bodies = []
+  const service = createHttpPatientProfileService(async (_url, options) => {
+    bodies.push(JSON.parse(options.body))
+    return Response.json({ status: 409, code: 'PATIENT_VERSION_CONFLICT', detail: 'synthetic private detail' },
+      { status: 409, headers: { 'Content-Type': 'application/problem+json' } })
+  })
+  const { payload } = validateProfile(draftFromPatient(patient), false, patient)
+  await assert.rejects(service.update(patient.id, payload, token), error =>
+    error.code === 'conflict' && !error.message.includes('synthetic private detail'))
+  assert.equal(bodies[0].version, 7)
 })
 
 test('HTTP GET and PUT use the UUID and Bearer token and never send an editable identity', async () => {

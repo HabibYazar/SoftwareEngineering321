@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) & Product Backlog
 
-> **Status: Final iteration requirements, revision 1.6 (19 December 2026; revision 1.5 of 19 December 2026; revision 1.4 of 18 December 2026; revision 1.3 of 16 December 2026; Sprint 3 revision 1.2 of 8 December 2026; Sprint 2 baseline v1.0 of 23 November 2026).** Implementation evidence and Product Owner acceptance are reported separately.
+> **Status: Final iteration requirements, revision 1.7 (21 December 2026; revision 1.6 of 19 December 2026; revision 1.5 of 19 December 2026; revision 1.4 of 18 December 2026; revision 1.3 of 16 December 2026; Sprint 3 revision 1.2 of 8 December 2026; Sprint 2 baseline v1.0 of 23 November 2026).** Implementation evidence and Product Owner acceptance are reported separately.
 
 > Any changes to this document must be traceable. Entries must have a clear reason for existing / traceable link to the required functionality.
 
@@ -14,9 +14,9 @@
 | Course | BM321 / SENG321, Team 15 |
 | Baseline | Sprint 2, version 1.0 |
 | Baseline date | 23 November 2026 |
-| Current revision | 1.6 — 19 December 2026: denied access attempts (HTTP 403) are written to the audit log (FR-03.7 and acceptance checkpoint 6 of US-03, Product Owner decision of 19 December 2026, `#334`); Final load 67 points; traceability and the status of 19 December 2026 updated |
-| Previous revision | 1.5 — 19 December 2026: issue statuses updated after the merges of 18 and 19 December 2026 (`#327` V19 and V20, `#312` frontend, `#329` backend with V21; `develop` merged into `main` in `#328` and `#330`); username change by the Administrator added as a Final change (`#331`, DR-01.2), Final load 66 points; V21 recorded as merged with the backend and verified by `db-tests/doctor_role_tests.sql` (DR-02.1); removal of a bed with admission history recorded (DR-24.1); Sprint 2 and Sprint 3 statuses of US-03, US-08 and US-17.1 corrected |
-| Earlier revisions | 1.4 — 18 December 2026: Product Owner decisions of 18 December 2026 on bed management, physician shifts and a separate Doctor role. US-24 Manage Wards, Beds and Bed Status and US-25 Physician Shifts and On-Call Duty added to the Final iteration as Could items (sections 2.3, 3.7 and 3.8; V19 and V20); US-22 and US-23 changed (four bed statuses, the Nurse admits and discharges, a discharged bed waits for cleaning); Doctor role and Administrator screen access added to US-02 (V21, merged together with backend support); scope, stakeholders, constraints and traceability updated; 1.3 — 16 December 2026: Final iteration backlog added (section 2.3), with US-23 moved into the Final iteration as Could (Product Owner decision of 15 December 2026, `#173`); requirements and data requirements for US-19 to US-23 added (sections 3.6 and 3.7; V15 to V18, `#146`, `#166`, `#298`); Product Owner decisions on the Sprint 3 findings in `#234` added as Final iteration changes to US-11, US-14, US-15 and US-18 (follow-up issues `#302` to `#306`) and as known limitations (section 1.5); Sprint 2 and Sprint 3 issue statuses updated; scope, stakeholders and traceability updated for the Final iteration; 1.2 — 8 December 2026: Sprint 3 refined backlog added (section 2.2); data requirements for US-11 to US-18 added (`#183`, `#102`, `#117`, `#124`, `#131`, `#139`; V13 in `#284`); Sprint 2 issue statuses updated; scope and constraints updated for Sprint 3; list formatting of FR-02.6, FR-07.6 and FR-08.7 corrected; 1.1 — 2 December 2026: data requirements for US-01, US-06 and US-08 added (`#114`, `#177`, `#196`); US-03 issue status corrected; gender values recorded (Product Owner decision, `#254`) |
+| Current revision | 1.13 — 23 December 2026: Product Owner decisions of 23 December 2026: missed appointments get the status No-Show (US-16, V29; replaces decision 5 of `#234`), out-of-service beds get a maintenance plan and a worklist (US-24, V30), and admissions get a reason, a responsible physician and a discharge summary (US-23, V31) |
+| Previous revision | 1.12 — 22 December 2026: demonstration data for the laboratory (DR-19.6) and doctors with weekend hours in the emergency department (DR-10.4); V28 is merged (`#358`) |
+| Earlier revisions | 1.11 — 22 December 2026: walls and doors of the floor plan defined in the data model (DR-26.4, V28); statuses updated after the merge of `#356`; 1.10 — 22 December 2026: Product Owner decision on the appointments of a doctor who can no longer be booked, for example after the account is deactivated (FR-05.11, FR-12.8, DR-12.5; integration check in `#236`); the Administrator may also create medical reports (FR-17.3.11, `#324`); statuses updated after the merges of `#354` and `#355`; US-26 rewritten: `#352` is the base, and seven parts of `#340` are added to it after the laboratory screens (section 3.9, `#235`); data requirements for V22 to V26 added (DR-26.1 to DR-26.4); floor plan limitation removed (section 1.5); 1.9 — 22 December 2026: revisions 1.7 and 1.8 and the changes of `#344`, `#346` and `#348`, which `#352` had removed from `develop`, restored; the check-in migration of US-16 renumbered from V22 to V27, because `#352` uses V22 to V26; open decision on the two versions of US-26 recorded (section 3.9); status of 22 December 2026 added; 1.8 — 21 December 2026: the menu, home page, routes and page actions follow the current permissions of the signed-in role, read from the backend (`GET /api/v1/auth/session`), so a granted or revoked permission takes effect in open sessions without a new sign-in (FR-02.2, FR-02.3, FR-02.11, FR-02.12, FR-05.8; exception added to FR-01.7); the working-hours operations of US-10 described in the API contract; US-16 status updated after V22 was merged in `#346`; 1.7 — 21 December 2026: Product Owner decisions of 21 December 2026. The laboratory stories stay in the Final iteration and start now, with the backend shared by two developers; US-26 Dashboards, Interface Language and Ward Floor Plan added as a Could item (section 3.9, `#339`, `#340`); staff members change their own password and must replace a temporary one (FR-01.6 to FR-01.8, DR-01.6, `#341`); Final submission and demo date recorded; Final load 75 points; floor plan limitation added (section 1.5); role count in DR-01.1 corrected to eight; requirements for US-04, US-05, US-10 and US-16 added (sections 3.2, 3.4 and 3.8); statuses updated after `#332`, `#333` and `#336` to `#338`; 1.6 — 19 December 2026: denied access attempts (HTTP 403) are written to the audit log (FR-03.7 and acceptance checkpoint 6 of US-03, Product Owner decision of 19 December 2026, `#334`); Final load 67 points; traceability and the status of 19 December 2026 updated; 1.5 — 19 December 2026: issue statuses updated after the merges of 18 and 19 December 2026 (`#327` V19 and V20, `#312` frontend, `#329` backend with V21; `develop` merged into `main` in `#328` and `#330`); username change by the Administrator added as a Final change (`#331`, DR-01.2), Final load 66 points; V21 recorded as merged with the backend and verified by `db-tests/doctor_role_tests.sql` (DR-02.1); removal of a bed with admission history recorded (DR-24.1); Sprint 2 and Sprint 3 statuses of US-03, US-08 and US-17.1 corrected; 1.4 — 18 December 2026: Product Owner decisions of 18 December 2026 on bed management, physician shifts and a separate Doctor role. US-24 Manage Wards, Beds and Bed Status and US-25 Physician Shifts and On-Call Duty added to the Final iteration as Could items (sections 2.3, 3.7 and 3.8; V19 and V20); US-22 and US-23 changed (four bed statuses, the Nurse admits and discharges, a discharged bed waits for cleaning); Doctor role and Administrator screen access added to US-02 (V21, merged together with backend support); scope, stakeholders, constraints and traceability updated; 1.3 — 16 December 2026: Final iteration backlog added (section 2.3), with US-23 moved into the Final iteration as Could (Product Owner decision of 15 December 2026, `#173`); requirements and data requirements for US-19 to US-23 added (sections 3.6 and 3.7; V15 to V18, `#146`, `#166`, `#298`); Product Owner decisions on the Sprint 3 findings in `#234` added as Final iteration changes to US-11, US-14, US-15 and US-18 (follow-up issues `#302` to `#306`) and as known limitations (section 1.5); Sprint 2 and Sprint 3 issue statuses updated; scope, stakeholders and traceability updated for the Final iteration; 1.2 — 8 December 2026: Sprint 3 refined backlog added (section 2.2); data requirements for US-11 to US-18 added (`#183`, `#102`, `#117`, `#124`, `#131`, `#139`; V13 in `#284`); Sprint 2 issue statuses updated; scope and constraints updated for Sprint 3; list formatting of FR-02.6, FR-07.6 and FR-08.7 corrected; 1.1 — 2 December 2026: data requirements for US-01, US-06 and US-08 added (`#114`, `#177`, `#196`); US-03 issue status corrected; gender values recorded (Product Owner decision, `#254`) |
 | Requirements owner | Hüseyin Tutak — Product Owner |
 | Architecture owner | Habib Yazar — Technical Lead |
 | QA owner | Yusuf Arda Şanlı |
@@ -28,7 +28,7 @@
 
 ### 1.1 Purpose and scope
 
-This SRS establishes the functional and quality requirements for the educational HMS Community prototype. Sprint 2 covered staff authentication, authorization, audit infrastructure, patient registration, search and update, and the clinician directory. Sprint 3 (Week 8 MVP) adds appointment management, the physician daily schedule, the outpatient examination and core electronic medical records. The Final iteration (Week 10) adds laboratory requests and results, audit log viewing, staff and working-hour administration, patient check-in and bed occupancy, and, as Could items, inpatient admission and discharge, ward and bed management and physician shifts.
+This SRS establishes the functional and quality requirements for the educational HMS Community prototype. Sprint 2 covered staff authentication, authorization, audit infrastructure, patient registration, search and update, and the clinician directory. Sprint 3 (Week 8 MVP) adds appointment management, the physician daily schedule, the outpatient examination and core electronic medical records. The Final iteration (Week 10) adds laboratory requests and results, audit log viewing, staff and working-hour administration, patient check-in and bed occupancy, and, as Could items, inpatient admission and discharge, ward and bed management, physician shifts, and dashboards with a Turkish and English interface.
 
 All demonstration data must be synthetic. The application is not approved for clinical deployment.
 
@@ -39,7 +39,7 @@ All demonstration data must be synthetic. The application is not approved for cl
 - **Accepted:** the Product Owner has formally accepted the complete story.
 - A merged PR or a passing build does not automatically mean that every acceptance criterion is verified or that the parent Issue should be closed.
 
-The GitHub Issue states in this document were checked on 23 November 2026 and re-checked on 2, 8 and 16 December 2026. Issue status and implementation evidence are deliberately tracked separately.
+The GitHub Issue states in this document were checked on 23 November 2026 and re-checked on 2, 8, 16, 19 and 21 December 2026. Issue status and implementation evidence are deliberately tracked separately.
 
 ---
 
@@ -72,23 +72,24 @@ The GitHub Issue states in this document were checked on 23 November 2026 and re
 - Architecture is a modular monolith with one backend deployment.
 - Hospital local time is Europe/Istanbul: working hours, appointment slots and "today" in the physician schedule use it.
 - The laboratory test catalog is a fixed list of 16 tests with general adult reference ranges for demonstration (V16). Ranges by age or sex and non-numeric results are outside the current scope.
-- Inpatient care is limited to admission, discharge and bed status (US-23, US-24). Transfers of admitted patients between wards or beds and admission notes are outside the current scope.
+- Inpatient care is limited to admission, discharge, bed status and the maintenance plan of a bed (US-23, US-24). Transfers of admitted patients between wards or beds and daily notes during the stay are outside the current scope.
 - A physician shift is one record from its start to its end date and time; it may cross midnight and last several days (US-25). Recurring shift patterns are outside the current scope; the weekly working hours (US-10) remain the regular pattern.
 - National ID: the API accepts any 11 digits; the checksum check in the user interface is an additional client-side check. All identities are synthetic (Product Owner decision 6 in `#234`).
+- The Final submission and demo are on 27 December 2026 (Product Owner, 21 December 2026).
 - Quality targets must not be reported as achieved without measurement evidence.
 
 **Known limitations (Product Owner decisions in `#234`, 15 December 2026):**
 
-- There is no no-show status. A past appointment that was not attended stays `SCHEDULED` and can still be cancelled (decision 5).
+- A past appointment that nobody marks stays `SCHEDULED` and can still be cancelled. Decision 5 (no no-show status) was replaced on 23 December 2026: the data model has the status `NO_SHOW` (DR-16.5). The limitation remains until the backend and the screens support it (FR-16.8 to FR-16.11).
 - A completed examination has no addendum. The note can be written only while the examination is in progress, so from the Final iteration an examination is completed only after a note with a diagnosis has been saved (decision 1, FR-15.9).
 
 ### 1.6 Requirement traceability
 
 Every Sprint 2 parent story is associated with its GitHub Issue, implementation files, verification tests and relevant integration evidence in the [requirements traceability matrix](sprint-2/traceability-matrix.md).
 
-Database requirements are numbered `DR-xx.y` after the story they serve and trace to that story's data sub-issue (owner `@huseyin-tutak`); US-12, US-13 and US-15 have no data sub-issue, so their requirements trace to the migration that implements them; US-20 and US-21 trace to the laboratory data sub-issue `#146`, which covers US-19 to US-21. They are implemented by the Flyway migrations (Sprint 3: V6 to V13; Final iteration: V14 to V21) and verified by `db-tests/schema_tests.sql`, `db-tests/clinical_note_rules_tests.sql` (US-17.1), `db-tests/encounter_completion_tests.sql` (US-15), `db-tests/laboratory_tests.sql` (US-19 to US-21), `db-tests/patient_slot_ward_access_tests.sql` (DR-11.7, DR-22.2), `db-tests/admissions_tests.sql` (US-23), `db-tests/bed_management_tests.sql` (US-24), `db-tests/shift_tests.sql` (US-25) and `db-tests/doctor_role_tests.sql` (DR-02.1).
+Database requirements are numbered `DR-xx.y` after the story they serve and trace to that story's data sub-issue (owner `@huseyin-tutak`); US-04, US-12, US-13 and US-15 have no data sub-issue, so their requirements trace to the migration that implements them; US-16 has no data sub-issue either and traces to V27 and V29; US-20 and US-21 trace to the laboratory data sub-issue `#146`, which covers US-19 to US-21. They are implemented by the Flyway migrations (Sprint 3: V6 to V13; Final iteration: V14 to V21 and V27 to V31; V22 to V26 belong to `#352`, section 3.9) and verified by `db-tests/schema_tests.sql`, `db-tests/clinical_note_rules_tests.sql` (US-17.1), `db-tests/encounter_completion_tests.sql` (US-15), `db-tests/laboratory_tests.sql` (US-19 to US-21), `db-tests/patient_slot_ward_access_tests.sql` (DR-11.7, DR-22.2), `db-tests/admissions_tests.sql` (US-23), `db-tests/bed_management_tests.sql` (US-24), `db-tests/shift_tests.sql` (US-25), `db-tests/doctor_role_tests.sql` (DR-02.1), `db-tests/check_in_tests.sql` and `db-tests/no_show_tests.sql` (US-16), `db-tests/floor_plan_tests.sql` (DR-26.4), `db-tests/bed_maintenance_tests.sql` (DR-24.7 to DR-24.10) and `db-tests/admission_details_tests.sql` (DR-23.7 to DR-23.10).
 
-Requirements added by the Product Owner decisions on the Sprint 3 findings are listed under "Final Iteration Changes" in the story they change and trace to `#234` and to their follow-up issues (section 2.3). Requirements added by the Product Owner decisions of 18 December 2026 trace to `#313`, `#318`, `#323` and `#324` (section 2.3). The username change (DR-01.2) and the audit of denied access attempts (FR-03.7) of 19 December 2026 trace to `#331` and `#334`.
+Requirements added by the Product Owner decisions on the Sprint 3 findings are listed under "Final Iteration Changes" in the story they change and trace to `#234` and to their follow-up issues (section 2.3). Requirements added by the Product Owner decisions of 18 December 2026 trace to `#313`, `#318`, `#323` and `#324` (section 2.3). The username change (DR-01.2) and the audit of denied access attempts (FR-03.7) of 19 December 2026 trace to `#331` and `#334`. The Product Owner decisions of 21 December 2026 trace to `#144`, `#151` and `#158` (laboratory), `#339` and `#340` (US-26) and `#341` (own password change, FR-01.6 to FR-01.8). The Product Owner decision of 22 December 2026 on the appointments of a doctor who can no longer be booked (FR-05.11, FR-12.8, DR-12.5) traces to the integration check in `#236`; the decision of the same day on the parts of `#340` in US-26 traces to `#235`, and the decision on medical reports by the Administrator (FR-17.3.11) to `#324`. The Product Owner decisions of 23 December 2026 trace to the stories they change: `#111` (missed appointments), `#173` (admission details) and `#313` (bed maintenance); their backend and frontend work is tracked in `#361`.
 
 ## 2. Refined Product Backlog
 
@@ -130,23 +131,29 @@ The Sprint 3 scope contains nine parent user stories totaling **35 Story Points*
 
 ### 2.3 Final Iteration (Week 10)
 
-The Final iteration contains eleven parent user stories totaling **53 Story Points**: 12 Must-priority points, 11 Should-priority points and 30 Could-priority points. [Product Backlog V3](sprint-1/backlog.md) planned eight stories (35 points) and listed US-23 as Won't (this term); the Product Owner moved US-23 into the Final iteration as a Could item on 15 December 2026 (`#173`) and added US-24 and US-25 as Could items on 18 December 2026. Must items are delivered first; Should and Could items depend on the remaining capacity. Technical sub-issues do not add separate Story Points.
+The Final iteration contains twelve parent user stories totaling **58 Story Points**: 12 Must-priority points, 11 Should-priority points and 35 Could-priority points. [Product Backlog V3](sprint-1/backlog.md) planned eight stories (35 points) and listed US-23 as Won't (this term); the Product Owner moved US-23 into the Final iteration as a Could item on 15 December 2026 (`#173`), added US-24 and US-25 as Could items on 18 December 2026 and US-26 as a Could item on 21 December 2026. Must items are delivered first; Should and Could items depend on the remaining capacity. Technical sub-issues do not add separate Story Points.
+
+**Delivery order (Product Owner decisions of 21 December 2026):** The Final submission and demo are on 27 December 2026.
+
+1. The laboratory stories US-19, US-20 and US-21 (Must) stay in scope and start now. `@Zmly007` and `@HabibYazar` share the backend work (`#147`, `#153`, `#160`).
+2. US-26 (Could) is accepted into the Final iteration. `#352` is its base. The parts taken from `#340` follow after the laboratory screens, in small pull requests from the current `develop` (Product Owner decision of 22 December 2026, `#235`).
 
 | Story | Parent Issue | Epic | Priority | SP | Issue status | Implementation evidence |
 |---|---|---|---|---:|---|---|
-| US-19 Request Laboratory Tests | [#144](https://github.com/HabibYazar/SoftwareEngineering321/issues/144) | EP-06 | Must | 5 | Open | Data model V16 merged (`#297`); data `#146` closed; backend `#147`, frontend `#149` and QA `#150` open |
-| US-20 Enter Laboratory Results | [#151](https://github.com/HabibYazar/SoftwareEngineering321/issues/151) | EP-06 | Must | 5 | Open | Data model V16 (`#297`); backend `#153`, frontend `#155` and QA `#156` open |
-| US-21 View Laboratory Results | [#158](https://github.com/HabibYazar/SoftwareEngineering321/issues/158) | EP-06 | Must | 2 | Open | Data model V16 (`#297`); backend `#160`, frontend `#161` and QA `#162` open |
+| US-19 Request Laboratory Tests | [#144](https://github.com/HabibYazar/SoftwareEngineering321/issues/144) | EP-06 | Must | 5 | Open | Data model V16 merged (`#297`); data `#146` closed; backend `#147` not started; frontend `#149` waits for the API (status of 21 December below); QA `#150` open |
+| US-20 Enter Laboratory Results | [#151](https://github.com/HabibYazar/SoftwareEngineering321/issues/151) | EP-06 | Must | 5 | Open | Data model V16 (`#297`); backend `#153` not started; frontend `#155` waits for the API; QA `#156` open |
+| US-21 View Laboratory Results | [#158](https://github.com/HabibYazar/SoftwareEngineering321/issues/158) | EP-06 | Must | 2 | Open | Data model V16 (`#297`); backend `#160` not started; frontend `#161` waits for the API; QA `#162` open |
 | US-04 View Audit Log | [#152](https://github.com/HabibYazar/SoftwareEngineering321/issues/152) | EP-08 | Should | 3 | Open | Audit storage from Sprint 2 (V2); backend `#154` closed (`#329`); frontend `#157` (code in `#312`) and QA `#159` open |
-| US-05 Manage Staff Accounts and Permissions | [#163](https://github.com/HabibYazar/SoftwareEngineering321/issues/163) | EP-08 | Should | 8 | Open | Data `#165` and backend `#167` (`#329`) closed; frontend `#169` (code in `#312`) and QA `#172` open; username change follows in `#331` |
-| US-10 Define Doctor Working Hours | [#192](https://github.com/HabibYazar/SoftwareEngineering321/issues/192) | EP-03 | Could | 5 | Open | Data `#194` closed; administrator write access and the overlap rule in V14 (`#292`); backend `#195`, frontend `#198` (code in `#312`) and QA `#199` open |
-| US-16 Patient Check-in | [#111](https://github.com/HabibYazar/SoftwareEngineering321/issues/111) | EP-04 | Could | 2 | Open | Backend `#112`, frontend `#113` and QA `#115` open |
+| US-05 Manage Staff Accounts and Permissions | [#163](https://github.com/HabibYazar/SoftwareEngineering321/issues/163) | EP-08 | Should | 8 | Open | Data `#165` and backend `#167` (`#329`) closed; frontend `#169` (code in `#312`) and QA `#172` open; username change `#331` merged (backend `#332`, frontend `#337`), QA open; menus follow the current permissions (FR-02.11) in revision 1.8 |
+| US-10 Define Doctor Working Hours | [#192](https://github.com/HabibYazar/SoftwareEngineering321/issues/192) | EP-03 | Could | 5 | Open | Data `#194` closed; administrator write access and the overlap rule in V14 (`#292`); backend `#195` open (operations implemented and described in the API contract since revision 1.8); frontend `#198` (code in `#312`) and QA `#199` open |
+| US-16 Patient Check-in | [#111](https://github.com/HabibYazar/SoftwareEngineering321/issues/111) | EP-04 | Could | 2 | Open | Data model V27 (Waiting status; merged as V22 in `#346`, renumbered after `#352`) verified by `db-tests/check_in_tests.sql`; No-Show status in V29; backend `#112` not started; frontend `#113` and QA `#115` open |
 | US-22 View Bed Occupancy | [#164](https://github.com/HabibYazar/SoftwareEngineering321/issues/164) | EP-07 | Could | 5 | Open | Wards and beds in V15 (`#292`); role access in V17 (`#307`); four bed statuses in V19 (`#327`); data `#166` and backend `#168` (`#329`) closed; frontend `#170` and QA `#171` open |
-| US-23 Admit and Discharge Patient | [#173](https://github.com/HabibYazar/SoftwareEngineering321/issues/173) | EP-07 | Could | 8 | Open | Data model V18 (`#307`); Nurse access and bed cleaning in V19 (`#327`); data `#298` and backend `#299` (`#329`) closed; frontend `#300` and QA `#301` open |
-| US-24 Manage Wards, Beds and Bed Status | [#313](https://github.com/HabibYazar/SoftwareEngineering321/issues/313) | EP-07 | Could | 5 | Open | Data model V19 (`#327`) with `db-tests/bed_management_tests.sql`; data `#314` and backend `#315` (`#329`) closed; frontend `#316` and QA `#317` open |
-| US-25 Physician Shifts and On-Call Duty | [#318](https://github.com/HabibYazar/SoftwareEngineering321/issues/318) | EP-03 | Could | 5 | Open | Data model V20 (`#327`) with `db-tests/shift_tests.sql`; data `#319` and backend `#320` (`#329`) closed; frontend `#321` and QA `#322` open |
+| US-23 Admit and Discharge Patient | [#173](https://github.com/HabibYazar/SoftwareEngineering321/issues/173) | EP-07 | Could | 8 | Open | Data model V18 (`#307`); Nurse access and bed cleaning in V19 (`#327`); reason, responsible physician and discharge summary in V31 (backend and screens open); data `#298` and backend `#299` (`#329`) closed; frontend `#300` (code in `#337`) and QA `#301` open |
+| US-24 Manage Wards, Beds and Bed Status | [#313](https://github.com/HabibYazar/SoftwareEngineering321/issues/313) | EP-07 | Could | 5 | Open | Data model V19 (`#327`) with `db-tests/bed_management_tests.sql`; maintenance plan in V30 (backend and screens open); data `#314` and backend `#315` (`#329`) closed; frontend `#316` (code in `#337`) and QA `#317` open |
+| US-25 Physician Shifts and On-Call Duty | [#318](https://github.com/HabibYazar/SoftwareEngineering321/issues/318) | EP-03 | Could | 5 | Open | Data model V20 (`#327`) with `db-tests/shift_tests.sql`; data `#319` and backend `#320` (`#329`) closed; frontend `#321` (code in `#337`) and QA `#322` open |
+| US-26 Dashboards, Interface Language and Ward Floor Plan | [#339](https://github.com/HabibYazar/SoftwareEngineering321/issues/339) | Cross-cutting | Could | 5 | Open | Base merged in `#352`; seven parts of `#340` planned after the laboratory screens, walls and doors also need V28 and backend support (section 3.9) |
 
-**Follow-ups from Sprint 3 acceptance (`#234`):** The Product Owner decisions of 15 December 2026 change accepted Sprint 3 stories. Each follow-up has its own Final issue; the estimates (8 points: 4 Must, 4 Should) are used for sprint planning and are not counted again as Story Points of the parent stories. The planned Final load was therefore 51 points; with US-24, US-25 and the changes of 18 and 19 December 2026 below it is 67 points.
+**Follow-ups from Sprint 3 acceptance (`#234`):** The Product Owner decisions of 15 December 2026 change accepted Sprint 3 stories. Each follow-up has its own Final issue; the estimates (8 points: 4 Must, 4 Should) are used for sprint planning and are not counted again as Story Points of the parent stories. The planned Final load was therefore 51 points; with US-24, US-25, US-26 and the changes of 18 to 21 December 2026 below it is 75 points.
 
 | Follow-up | Issue | Parent stories | Areas | Priority | Estimate | Requirements |
 |---|---|---|---|---|---:|---|
@@ -165,11 +172,31 @@ The Final iteration contains eleven parent user stories totaling **53 Story Poin
 | The Administrator changes a staff member's username (integration check in `#236`) | [#331](https://github.com/HabibYazar/SoftwareEngineering321/issues/331) | US-05 | Backend, frontend | Should | 1 | DR-01.2 |
 | Denied access attempts (HTTP 403) are written to the audit log | [#334](https://github.com/HabibYazar/SoftwareEngineering321/issues/334) | US-03 | Backend | Should | 1 | FR-03.7 |
 
+**Change of 21 December 2026 (Product Owner decision):** An administrator sets a temporary password for a new account and for a password reset. The database marks it as temporary (`must_change_password`), but the application does not ask the staff member to replace it and offers no way to change a password. The change is estimated like the follow-ups above (3 points, Should).
+
+| Change | Issue | Parent stories | Areas | Priority | Estimate | Requirements |
+|---|---|---|---|---|---:|---|
+| Staff members change their own password; a temporary password must be replaced after sign-in | [#341](https://github.com/HabibYazar/SoftwareEngineering321/issues/341) | US-01, US-05 | Backend, frontend | Should | 3 | FR-01.6 to FR-01.8, DR-01.6 |
+
+**Change of 22 December 2026 (Product Owner decision):** The integration check in `#236` found that the appointments of a deactivated doctor stay scheduled, but the appointment screen no longer shows the doctor, so nobody can cancel them there. An account can still be deactivated at any time. The appointments stay unchanged, and the Receptionist or the Administrator finds and cancels them (US-05: FR-05.11; US-12: FR-12.8 and DR-12.5). `#356`, merged on 22 December 2026, contains a first version of this lookup; the mark for unavailable doctors is still missing (FR-12.8). The change is part of US-05 and has no separate estimate. The same check found that the Administrator sees the form for medical reports but gets an error (403) on saving. The Administrator may create reports (US-17.3: FR-17.3.11, `#324`); only the backend has to change.
+
+**Changes of 23 December 2026 (Product Owner decisions):** Three gaps in finished screens are closed. The data model is ready; the backend and the screens are open (`#361`). The changes are optional (Could), come after the laboratory stories and are not part of the planned Final load. The migrations do not change how the current backend and screens work, so they can be merged first.
+
+| Change | Parent story | Areas | Requirements |
+|---|---|---|---|
+| Missed appointments get the status No-Show instead of staying Scheduled | US-16 (`#111`) | Data (V29), backend, frontend | FR-16.8 to FR-16.11, DR-16.5 to DR-16.7 |
+| An out-of-service bed has a responsible person and an expected end date; worklist for maintenance | US-24 (`#313`) | Data (V30), backend, frontend | FR-24.5 to FR-24.8, DR-24.7 to DR-24.10 |
+| An admission has a reason and a responsible physician; a discharge has a summary | US-23 (`#173`) | Data (V31), backend, frontend | FR-23.7 to FR-23.11, DR-23.7 to DR-23.10 |
+
 **Status on 16 December 2026:** The data models for the laboratory stories (V16, `#297`), the patient slot rule and ward access (V17, `#307`) and admissions (V18, `#307`) are merged into `develop` with their database acceptance tests. The data part of `#305` is therefore in place. No Final story has been implemented end to end yet.
 
 **Status on 18 December 2026:** V19 (US-24) and V20 (US-25) are proposed with their database acceptance tests. V21 (Doctor role) is ready but is merged only together with backend support, because the backend maps every role row of the database to its own role list.
 
 **Status on 19 December 2026:** V19 and V20 are merged into `develop` (`#327`). The backend for US-22 to US-25 and for `#302`, `#304`, `#305` and `#323` is merged in `#329`, together with V21 (Doctor role); the frontend for `#157`, `#169`, `#170`, `#198`, `#302`, `#303`, `#304` and `#306` is merged in `#312`. `develop` is merged into `main` (`#328`, `#330`). The database acceptance tests for the Doctor role are in `db-tests/doctor_role_tests.sql`. The laboratory stories, US-16, the screens for US-23, US-24, US-25 and the Doctor role, and `#324`, `#331` and `#334` are still open; no Final story has been through QA yet.
+
+**Status on 21 December 2026:** The username change is merged (`#332` backend). `#337` added the screens for US-23, US-24, US-25, the Doctor role, the username change and the Administrator's access to every screen. `develop` is merged into `main` (`#338`). The laboratory backend has not started, and in live operation the laboratory screens show that the function is unavailable: the API contract has no operations yet for the test catalog, the list of pending requests and the requests of an examination, and its result fields and statuses differ from the data model (section 3.6, V16). V22 (US-16) is proposed with its database acceptance test. US-16, `#334` and `#341` are open; no Final story has been through QA yet.
+
+**Status on 22 December 2026:** `#352` (floor plan editor, dashboards, audit export; V22 to V26) was merged into `develop` and `main` (`#353`) from an older copy and removed the changes of `#344` to `#346` and `#348`. The data, the documents, the backend and the API contract were restored in `#354`, the frontend part of `#348` in `#355`; both were merged into `develop` on the same day. The laboratory backend has not started.
 
 ---
 
@@ -224,11 +251,20 @@ The Final iteration contains eleven parent user stories totaling **53 Story Poin
 **Integration status:** `POST /api/v1/auth/login` and `POST /api/v1/auth/logout` are implemented. Seven role-based login cases (six demo accounts and one administrator) passed the local Docker smoke test. Logout revocation requires its own acceptance evidence.
 
 ##### Dependent Data Requirements (`#114` — Owner: `@huseyin-tutak`)
-* **DR-01.1 (Role Catalogue):** The database shall store exactly the seven roles of US-02, with codes equal to the OpenAPI `LoginResponse.role` values.
+* **DR-01.1 (Role Catalogue):** The database shall store exactly the eight roles of US-02 (seven until V21 added Doctor), with codes equal to the OpenAPI `LoginResponse.role` values.
 * **DR-01.2 (Accounts):** Each staff member shall have at most one user account with a unique, case-insensitive username that only an administrator can change.
 * **DR-01.3 (Password Storage):** Passwords shall be stored only as BCrypt or Argon2 hashes; any other value shall be rejected (`HV001`).
 * **DR-01.4 (Sessions):** Sessions shall store only the SHA-256 hash of the token. Logout shall end the session so that the token is rejected immediately; an administrator shall be able to end any session.
 * **DR-01.5 (Inactive Accounts):** No session shall be created for a deactivated account (`HS003`).
+
+##### Final Iteration Changes (Product Owner decision of 21 December 2026, `#341`)
+
+- **FR-01.6 (Own Password Change):** Every signed-in staff member shall be able to change their own password by entering the current password once and the new password twice. The new password follows the rule for passwords set by an administrator (at least 12 characters, at most 72 bytes) and differs from the current one.
+- **FR-01.7 (Temporary Password):** After sign-in with a password that an administrator has set, for a new account or a reset, the application shall show only the password change screen. Until the password has been changed, the backend shall reject every other operation except sign-out and reading the own session (`GET /api/v1/auth/session`, FR-02.12) with HTTP 403 and the code `PASSWORD_CHANGE_REQUIRED`.
+- **FR-01.8 (Password Feedback):** The frontend shall show a clear message when the current password is wrong, the new password breaks the rule or the two entries differ. After a successful change the staff member continues in the same session.
+* **DR-01.6 (Password Change Data):** An account shall carry the mark `must_change_password`, set when an administrator creates the account or resets its password. `auth_validate_session` returns the mark with every request; `auth_change_own_password` stores the new hash, clears the mark, keeps the current session, ends the other sessions of the account and writes an audit event. Available since V1 and V2, so no migration is needed; verified by `db-tests/schema_tests.sql`.
+
+**Verification Method:** Test a new account and a reset account that must change the password first, a direct API call before the change, a voluntary change, a wrong current password, a short new password, different entries, the end of the other sessions and the audit event without any password.
 
 ---
 
@@ -241,8 +277,8 @@ The Final iteration contains eleven parent user stories totaling **53 Story Poin
 **Functional Requirements:**
 
 - **FR-02.1 (Supported Roles):** The frontend shall recognize eight roles: Administrator, Receptionist, Physician, Doctor, Nurse, Patient Care Assistant, Lab Technician and Cleaning Staff. Doctor was added by Product Owner decision of 18 December 2026 (DR-02.1).
-- **FR-02.2 (Permission Matrix):** The frontend shall determine access permissions using the Product Owner-approved role-permission matrix. Any unspecified permission shall be denied by default.
-- **FR-02.3 (Menu Visibility):** The frontend shall hide navigation items and workflow actions that are not authorized for the signed-in user's role.
+- **FR-02.2 (Permission Matrix):** The frontend shall determine access permissions from the current permissions of the signed-in role in the database role-permission matrix, which it reads from the backend at sign-in and after a page reload (FR-02.12). Any unspecified permission shall be denied by default. The demo sign-in without a server uses the Product Owner-approved default matrix.
+- **FR-02.3 (Menu Visibility):** The frontend shall hide navigation items, home page cards and workflow actions that are not authorized for the signed-in user's role, and shall show those that are.
 - **FR-02.4 (Protected Routes):** The frontend shall prevent unauthorized access through direct URLs, browser history navigation and page refresh.
 - **FR-02.5 (Authorization Errors):** The frontend shall handle applicable HTTP 401 responses by invalidating the current client session and HTTP 403 responses by displaying an access-denied message without incorrectly logging the user out.
 - **FR-02.6 (Physician Patient Access):** The frontend shall allow authorized Physicians to search patients and view existing patient profiles according to the approved `PATIENT_VIEW` permission.
@@ -258,8 +294,13 @@ The Final iteration contains eleven parent user stories totaling **53 Story Poin
 
 ##### Final Iteration Changes (Product Owner decisions of 18 December 2026)
 
-- **FR-02.10 (Administrator Access):** The Administrator holds every permission, so the frontend shall offer the Administrator every screen and action, including clinical records, prescriptions and medication history, laboratory results, admissions, bed management and shifts (`#324`).
+- **FR-02.10 (Administrator Access):** The Administrator holds every permission, so the frontend shall offer the Administrator every screen and action, including clinical records, prescriptions and medication history, medical reports (FR-17.3.11), laboratory results, admissions, bed management and shifts (`#324`).
 * **DR-02.1 (Doctor Role):** A Doctor role (code `Doctor`, Turkish name "Doktor") shall exist next to Physician. Both roles belong to the physician category: they can be assigned to departments, appear in the doctor directory, be booked, run examinations and hold shifts. The Doctor role starts with exactly the permissions of Physician; the Administrator can change the permissions of the two roles separately (US-05). Implemented by V21, merged together with the backend and OpenAPI support for the new role in `#329` (`#323`), and verified by `db-tests/doctor_role_tests.sql`.
+
+##### Final Iteration Changes (Product Owner decision of 21 December 2026)
+
+- **FR-02.11 (Permission Changes):** When the Administrator grants or revokes a permission (FR-05.8), the menu, home page cards, routes and page actions of open sessions of that role shall follow without a new sign-in: when the window regains focus or becomes visible, after a request refused with HTTP 403, and at least once a minute while the window is visible. A page whose permission is revoked shall close, return to the home page and say why; a newly granted page shall appear in the menu. A page whose own permission is granted but which needs another one, for example the doctor list for working hours, shall name the missing permission instead of failing. Where a requirement offers a screen only to one role, it describes the default matrix; the screen follows the permission named for it in the data requirements and the API contract. The backend still checks every request (FR-02.5).
+- **FR-02.12 (Session Permissions):** The backend shall provide `GET /api/v1/auth/session` for every signed-in user, without a further permission. It returns the username, role, session expiry and the codes of all permissions the role currently holds in the database (`has_permission`; all codes for the Administrator), including permissions the backend does not use yet. An invalid or ended session receives HTTP 401. If the permissions cannot be read at sign-in, the sign-in fails and the new session is ended.
 
 ---
 
@@ -291,6 +332,66 @@ The Final iteration contains eleven parent user stories totaling **53 Story Poin
 **Verification:** Database migration V2, audit-related database tests and [data requirements](SRS-data-requirements.md). The complete acceptance checklist still requires QA/PO confirmation; closure of the technical issue alone is not evidence of end-to-end coverage.
 
 ---
+
+#### US-04: View Audit Log (`#152`)
+
+Planned for the Final iteration (Should). Reads the events that US-03 records.
+
+**User Story:** As an administrator, I want to view and filter the audit log so that I can investigate system activity.
+
+##### Frontend Requirements (`#157` — Owner: `@ardaservetusta-lang`)
+
+- **FR-04.1 (Access):** The frontend shall offer the audit log only to the Administrator. Other roles shall neither see the menu item nor open the screen through a direct URL.
+- **FR-04.2 (Filters):** The Administrator shall be able to filter events by username, action type, start date and end date, alone or together, and to clear the filters. The action types come from the action catalogue of the database.
+- **FR-04.3 (Dates):** Both dates are calendar days in hospital time (Europe/Istanbul) and are included in the result. The frontend shall reject an end date before the start date with a message and without a search.
+- **FR-04.4 (Event Information):** Each event shall show its time in hospital time, the username and role of the actor, the action, the result (`SUCCESS`, `FAILURE` or `DENIED`) and the type of the affected record. The newest event comes first. The list does not show the recorded changes; the details of one event show them with the masking of DR-26.3.
+- **FR-04.5 (Paging):** The screen shall show the total number of matching events and 100 events per page, with previous and next actions.
+- **FR-04.6 (Read Only and Feedback):** The screen shall offer no action that changes or deletes an event. It shall show loading, empty and error states; an unknown username gives an empty result, not an error.
+
+**Verification Method:** Test each filter alone and all filters together, events just before and after midnight in hospital time, an end date before the start date, an unknown username, paging over more than 100 events, and access for each role through the menu, a direct URL and the API.
+
+##### Dependent Data Requirements (V2, no data sub-issue — Owner: `@huseyin-tutak`)
+* **DR-04.1 (Search):** The database function `audit_search` shall filter events by account, action and time range and return them newest first with the total number of matches. Archived events that have been restored (FR-03.6) shall be included.
+* **DR-04.2 (Access):** Reading the log requires `AUDIT_LOG_VIEW` (`HA403`), which the migrations grant only to the Administrator. The application reads the log only through this function.
+* **DR-04.3 (Audited Reading):** Every search shall itself be logged (`AUDIT_LOG_VIEWED`) with its filter values.
+
+---
+
+#### US-05: Manage Staff Accounts and Permissions (`#163`)
+
+Planned for the Final iteration (Should).
+
+**User Story:** As an administrator, I want to manage staff accounts and role permissions within the system so that access can be fully controlled from the application.
+
+##### Frontend Requirements (`#169` — Owner: `@ardaservetusta-lang`)
+
+- **FR-05.1 (Access):** The frontend shall offer staff management only to the Administrator.
+- **FR-05.2 (Staff List):** The Administrator shall see every staff account with name, username, role and status, and the department of physicians and doctors, and shall be able to search the list.
+- **FR-05.3 (Create Account):** The Administrator shall be able to create an account with username, first name, last name, optional title, role and temporary password. A username has 3 to 50 characters: lowercase English letters, digits, dots, underscores or dashes. A password has at least 12 characters and at most 72 bytes.
+- **FR-05.4 (Edit Account):** The Administrator shall be able to change the name, title, role and username (DR-01.2). If another administrator has changed the account in the meantime, the change shall be rejected with a message and nothing is overwritten.
+- **FR-05.5 (Deactivate and Reactivate):** The Administrator shall be able to deactivate and reactivate an account after a confirmation. A deactivated user cannot sign in, and open sessions of the account end.
+- **FR-05.6 (Password Reset):** The Administrator shall be able to set a new temporary password for an account after a confirmation. The user replaces it after sign-in (FR-01.7).
+- **FR-05.7 (Administrator Safeguards):** The frontend shall not offer the Administrator to deactivate their own account or change their own role, and shall show a clear message when the server refuses to remove the last active administrator.
+- **FR-05.8 (Permission Matrix):** The Administrator shall see the permissions of every role and be able to grant or revoke each one after a confirmation. The permissions of the Administrator role cannot be revoked. A change applies from the next request, without a new sign-in or deployment; open sessions of the role show the changed menu within one minute, or at once when the window regains focus (FR-02.11).
+- **FR-05.9 (Departments):** The Administrator shall be able to add a department and to assign a physician or doctor to one active department, change the assignment or remove it. A name that already exists is rejected with a message; upper and lower case, including Turkish letters, count as equal.
+- **FR-05.10 (Feedback):** Messages for invalid values shall name the field. A failed request shall never be shown as successful. Passwords shall not appear in lists, messages or logs.
+- **FR-05.11 (Doctor with Upcoming Appointments):** The Administrator shall be able to deactivate the account of a physician or doctor who has upcoming appointments. The deactivation does not cancel or move them; they stay available for cancellation (FR-12.8, DR-12.5). Product Owner decision of 22 December 2026 (`#236`).
+
+**Verification Method:** Test creating, editing, deactivating and reactivating an account, sign-in after each step, a duplicate and an invalid username, a short password, the own account and the last administrator, two administrators editing the same account, a granted and a revoked permission with an affected user, a duplicate department name, assignments for each role, a deactivated doctor with an upcoming appointment, and access for each role.
+
+**Integration status:** The backend applies a changed permission from the next request, and `GET /api/v1/auth/session` returns the current permissions of the role (FR-02.12). The frontend part (FR-02.11) was merged in `#348`, removed by `#352` and restored in `#355`. In a local Docker check of `#348` on 21 December 2026, a permission granted to the Nurse role appeared in the menu of an open nurse session within one minute without a new sign-in, the open page closed with a message when the permission was revoked, and a page missing a second permission named it. QA acceptance (`#172`) remains open.
+
+##### Dependent Data Requirements (`#165`, V1 and V21 — Owner: `@huseyin-tutak`)
+The numbers correspond to FR-05.1 to FR-05.5 in the [data requirements](SRS-data-requirements.md).
+
+* **DR-05.1 (Permission Matrix):** The role–permission matrix shall be stored as editable rows. The Administrator role holds every permission, and none can be removed from it (`HS005`). Changing the matrix requires `ROLE_PERMISSION_MANAGE`.
+* **DR-05.2 (Account Lifecycle):** Accounts can be deactivated and reactivated. Deactivation, a role change and a password reset shall end the sessions of the account. Managing accounts requires `STAFF_ACCOUNT_MANAGE`.
+* **DR-05.3 (Administrator Safety):** An administrator cannot deactivate or delete their own account (`HS002`). The last active administrator cannot be deactivated, deleted or given another role (`HS001`).
+* **DR-05.4 (Departments):** Department names shall be unique without regard to case. Only staff of the physician category (Physician or Doctor, DR-02.1) can be assigned, each to one active department (`HS004`). A change to a role outside this category removes the assignment. Managing departments requires `DEPARTMENT_MANAGE`.
+* **DR-05.5 (Deletion with Reason):** Permanent deletion of a staff member or an account requires `STAFF_DELETE` and a reason of 1 to 1000 characters (`HV001`), stored in the deletion register and the audit log. The database supports it; the application offers deactivation only.
+
+---
+
 #### US-06: Register Patient (`#175` — Frontend `#182`)
 
 **Owner:** `@ardaservetusta-lang`
@@ -429,6 +530,12 @@ The Final iteration contains eleven parent user stories totaling **53 Story Poin
 * **DR-12.3 (No Deletion):** The application shall not delete appointments. An appointment is removed only together with its patient, by an administrator, with a recorded reason (US-03).
 * **DR-12.4 (Audit):** A cancellation shall be logged as its own action (`RECORD_CANCEL`) with the previous and new status.
 
+##### Final Iteration Changes (Product Owner decision of 22 December 2026, `#236`)
+- **FR-12.8 (Physician Who Can No Longer Be Booked):** The frontend shall let the Receptionist and the Administrator find the appointments of a physician or doctor who can no longer be booked because the account is deactivated, the department assignment is removed or the role has changed. The screen shall mark this person as no longer available. The appointments can be viewed and, while they are `SCHEDULED`, cancelled; booking and rescheduling shall not be offered. The patient gets a new appointment with another physician.
+* **DR-12.5 (Appointments Stay Unchanged):** When a physician can no longer be booked (DR-11.3), the existing appointments keep their time, physician and status. A `SCHEDULED` one can be cancelled (DR-12.1), but not moved (DR-13.3). The existing rules of V6 and V20 cover this; no migration is needed.
+
+**Verification Method:** Book an appointment, deactivate the doctor, find and cancel the appointment, and check that no new appointment and no new time can be chosen for this doctor. Repeat it with a removed department assignment.
+
 #### US-13: Reschedule Appointment (`#97`)
 
 ##### Frontend Requirements (`#99` — Owner: `@ardaservetusta-lang`)
@@ -501,6 +608,51 @@ The Final iteration contains eleven parent user stories totaling **53 Story Poin
 ##### Final Iteration Changes (`#234` — Product Owner decisions of 15 December 2026)
 - **FR-15.9 (Diagnosis Before Completion):** An examination shall be completed only after its note has been saved with a diagnosis (an ICD-10 code or diagnosis text, US-17.1). Otherwise the backend shall reject completion with 409, and the appointment and the encounter stay `IN_EXAMINATION`. The Complete action stays disabled until such a note has been saved; unsaved changes in the form do not count. There is no addendum after completion (decision 1, `#302`).
 - **FR-15.10 (Start Day):** An appointment whose day in hospital time is after today shall not be started (409, no change). Appointments of today, at any time of the day, and past appointments can be started, so late entries from paper records remain possible. The rule is checked in the backend service, not in the database (decision 3, `#304`).
+
+#### US-16: Patient Check-in (`#111`)
+
+Planned for the Final iteration (Could). The laboratory stories (Must) come first.
+
+**User Story:** As a receptionist, I want to mark a patient as arrived so that the physician knows who is waiting.
+
+##### Frontend Requirements (`#113` — Owner: `@ardaservetusta-lang`)
+
+- **FR-16.1 (Check-in):** The frontend shall let the Receptionist mark a scheduled appointment of the current day as arrived. Appointments of other days or with another status shall not offer the action.
+- **FR-16.2 (Waiting Status):** After a successful check-in the appointment list shall show the status Waiting. The physician's daily schedule shall show it as a readable label at the next load or refresh; the order by appointment time stays (FR-14.3).
+- **FR-16.3 (Start from Waiting):** The physician shall be able to start the examination of a waiting patient as in US-15. Check-in is not a condition for the start: a scheduled appointment can still be started directly, for example for late entries (FR-15.10).
+- **FR-16.4 (Patient Leaves):** A waiting appointment can be cancelled like a scheduled one (US-12), but it cannot be rescheduled.
+- **FR-16.5 (Feedback):** The frontend shall show a clear message when a check-in is rejected and shall not show the patient as waiting in that case.
+
+##### Backend Requirements (`#112` — Owner: `@Zmly007`)
+
+- **FR-16.6 (Check-in Operation):** The backend shall provide an operation that changes a scheduled appointment to `WAITING`. An appointment whose day in hospital time is not today, or whose status is not `SCHEDULED`, shall be rejected with 409 and stay unchanged.
+- **FR-16.7 (Status in the API):** The API contract shall list `WAITING` as an appointment status. The operations for starting an examination (US-15) and for cancelling (US-12) shall accept it.
+
+**Verification Method:** Test check-in today, for another day, twice and for a cancelled appointment; the status in the reception list and in the physician's own schedule; starting with and without check-in; cancelling and rescheduling a waiting appointment; access for each role and the audit entry.
+
+##### Dependent Data Requirements (V27, no data sub-issue — Owner: `@huseyin-tutak`)
+* **DR-16.1 (Waiting Status):** An appointment shall have the additional status `WAITING`. A waiting appointment occupies its slot for the physician and for the patient like a scheduled one (US-11).
+* **DR-16.2 (Allowed Changes):** In addition to DR-12.1 and DR-15.1, an appointment may change from `SCHEDULED` to `WAITING`, from `WAITING` to `IN_EXAMINATION` (only its own physician, `ENCOUNTER_MANAGE`) and from `WAITING` to `CANCELLED` (`APPOINTMENT_CANCEL`). Any other change shall be rejected (`HB001`).
+* **DR-16.3 (Permission):** Check-in requires the new permission `APPOINTMENT_CHECK_IN`, granted to the Receptionist; the Administrator holds it automatically (`HA403`).
+* **DR-16.4 (Audit):** A check-in shall be logged with the previous and the new status (US-03), so the time of arrival can be traced.
+
+**Data status:** The migration was merged as V22 in `#346`, removed by `#352` and restored with the same content as V27, together with its database acceptance test (`db-tests/check_in_tests.sql`). It is merged before the backend; no appointment becomes `WAITING` until the check-in operation (FR-16.6, `#112`) exists.
+
+##### Final Iteration Changes (Product Owner decision of 23 December 2026)
+
+- **FR-16.8 (Missed Appointment):** The frontend shall let the Receptionist and the Administrator mark a scheduled appointment as No-Show after its start time, with a confirmation. Before that time and for any other status the action shall not be offered.
+- **FR-16.9 (Late Arrival):** For a No-Show appointment of the current day the frontend shall offer check-in (FR-16.1), so that a patient who comes late, or was marked by mistake, becomes Waiting.
+- **FR-16.10 (Lists and Charts):** No-Show shall be shown with its own readable label in the reception list and in the physician's schedule. Lists, dashboards and exports (US-26) shall count it separately and not as scheduled, waiting or cancelled.
+- **FR-16.11 (Operations):** The backend shall provide an operation that changes a `SCHEDULED` appointment to `NO_SHOW` and shall reject it with 409 before the start time or for another status. The check-in operation (FR-16.6) shall also accept a `NO_SHOW` appointment of the current day. The API contract shall list `NO_SHOW` as an appointment status.
+
+**Verification Method:** Mark a past and a future appointment, a waiting, a completed and a cancelled one; record a late arrival and complete the examination; try to start, cancel and reschedule a missed appointment; compare the figures in the lists and charts; check access for each role and the audit entries.
+
+##### Dependent Data Requirements (V29 — Owner: `@huseyin-tutak`)
+* **DR-16.5 (No-Show Status):** An appointment shall have the additional status `NO_SHOW`. It can be set only from `SCHEDULED` and only after the start time of the appointment; otherwise it is rejected (`HB001`). It is never set automatically, because a physician may still record an examination later (FR-15.10).
+* **DR-16.6 (Allowed Changes):** A `NO_SHOW` appointment can change only to `WAITING`. It cannot be cancelled or rescheduled (`HB001`), and no examination can start from it (`HB001`, `HB005`).
+* **DR-16.7 (Permission and Audit):** Both changes require `APPOINTMENT_CHECK_IN` (Receptionist and Administrator, `HA403`) and shall be logged with the previous and the new status (US-03).
+
+**Data status:** V29 is verified by `db-tests/no_show_tests.sql`. No appointment becomes `NO_SHOW` until the operation (FR-16.11) exists.
 
 ### 3.5 Epic EP-05: Electronic Medical Records (EMR) — Sprint 3
 
@@ -577,6 +729,11 @@ The Final iteration contains eleven parent user stories totaling **53 Story Poin
 * **DR-17.3.5 (Immutability):** Reports and their attachments cannot be changed after saving (`HC001`). A medication cannot move to another patient (`HC001`), and a medication update based on an older version shall be rejected.
 * **DR-17.3.6 (Permissions):** As DR-17.2.6.
 
+##### Final Iteration Changes (Product Owner decision of 22 December 2026, `#324`)
+- **FR-17.3.11 (Reports by the Administrator):** The Administrator shall also be able to create medical reports, with or without a PDF attachment. The report shows the Administrator as its author; nobody can save a report in the name of another staff member (DR-17.3.3). Other roles without `CLINICAL_RECORD_EDIT` are still rejected. The examination note remains with the assigned physician (US-17.1).
+
+**Integration status:** The form and the database (V9) already allow this. The backend still accepts only physician accounts and answers 403, and the API contract describes it that way; both are changed in the backend.
+
 #### US-18: View Patient History (`#138`)
 
 ##### Frontend Requirements (`#142` — Owner: `@ardaservetusta-lang`)
@@ -621,6 +778,7 @@ The Final iteration contains eleven parent user stories totaling **53 Story Poin
 * **DR-19.3 (Examination in Progress):** A request can be created only while the appointment and its encounter are `IN_EXAMINATION` (`HB005`), and only by the examination's own physician (`HC002`) holding `LAB_REQUEST_CREATE` (`HA403`).
 * **DR-19.4 (Initial Status):** A new request shall have the status `REQUESTED` and no result (`HB007`). The same test cannot be pending twice in one examination (409 `CONFLICT`).
 * **DR-19.5 (Deletion and Audit):** Requests are deleted only together with their patient, by an administrator, with a recorded reason (US-03). Requests and results shall be audited with the changed field names and the patient identifier only (DR-17.1.6); result values and notes are not copied into the audit log.
+* **DR-19.6 (Demonstration Data):** Laboratory requests and results for demonstrations come from synthetic local seed data; migrations contain only the test catalog. The seed gives the demonstration physician one examination in progress with pending requests, and earlier examinations with low, normal and high results.
 
 #### US-20: Enter Laboratory Results (`#151`)
 
@@ -701,6 +859,24 @@ Moved from Won't (this term) into the Final iteration as a Could item by Product
 * **DR-23.5 (Permissions):** Admitting and discharging require `ADMISSION_MANAGE` (Physician, Nurse and Administrator; Nurse from V19, Product Owner decision of 18 December 2026). Viewing admissions requires `ADMISSION_VIEW` (Physician, Nurse, Receptionist and Administrator). Other roles shall be rejected (`HA403`). Product Owner decision of 15 December 2026.
 * **DR-23.6 (Deletion and Audit):** Admissions are deleted only together with their patient, by an administrator, with a recorded reason (US-03). Admission and discharge shall be audited with the changed field names and the patient identifier only (DR-17.1.6).
 
+##### Final Iteration Changes (Product Owner decision of 23 December 2026)
+
+- **FR-23.7 (Admission Details):** The admission form shall ask for the reason of the admission and for the responsible physician. Both are required for a new admission.
+- **FR-23.8 (During the Stay):** The list of admitted patients shall show the responsible physician. A Physician, Nurse or Administrator shall be able to correct the reason and to hand the patient over to another physician while the patient is admitted.
+- **FR-23.9 (Discharge Summary):** The discharge form shall require a summary. After the discharge the reason and the summary are read-only.
+- **FR-23.10 (Operations):** The backend shall accept `reason` and `responsiblePhysicianId` for an admission, provide an operation to change both during the stay, and accept `dischargeSummary` for a discharge. Missing or invalid values shall be rejected with 400. The API requires them from the release in which the screens send them, so that the existing screens keep working until then.
+- **FR-23.11 (Protection of Clinical Text):** The reason and the summary shall be returned only to accounts with `ADMISSION_MANAGE`. The Receptionist sees the patient, the bed, the dates and the responsible physician, but not these texts.
+
+**Verification Method:** Admit with and without a reason and a physician; choose a nurse and a deactivated physician; hand the patient over; discharge with and without a summary; try to change a closed admission; open an admission from before V31; read an admission as Receptionist; check the audit entries.
+
+##### Dependent Data Requirements (V31 — Owner: `@huseyin-tutak`)
+* **DR-23.7 (Admission Reason):** An admission can have a reason of up to 1000 characters (`HV001`). The column is optional in the database, because earlier admissions have none.
+* **DR-23.8 (Responsible Physician):** The responsible physician shall be a staff member of the physician category (Physician or Doctor) whose account is not deactivated (`HV001`). Reason and physician can change while the patient is admitted, with `ADMISSION_MANAGE` (`HA403`). An admission keeps its physician when the account is deactivated later.
+* **DR-23.9 (Discharge Summary):** A summary of up to 4000 characters is written only together with the discharge (`HB009`). After the discharge the reason, the physician and the summary cannot change (`HB009`).
+* **DR-23.10 (Audit and Staff Records):** The audit log shall contain the names of the changed fields, never the texts (DR-23.6). A staff member who is the responsible physician of an admission cannot be deleted (`23503`).
+
+**Data status:** V31 is verified by `db-tests/admission_details_tests.sql`. Existing admissions stay unchanged.
+
 
 #### US-24: Manage Wards, Beds and Bed Status (`#313`)
 
@@ -725,7 +901,50 @@ Added to the Final iteration as a Could item by Product Owner decision of 18 Dec
 * **DR-24.5 (Earlier Data):** A bed marked occupied without an open admission (data from before V18) can be corrected by the Administrator or the Nurse.
 * **DR-24.6 (Audit):** Changes to wards and beds shall be audited (US-03), with the status before and after and the reason.
 
-### 3.8 Epic EP-03: Physician Shifts — Final
+##### Final Iteration Changes (Product Owner decision of 23 December 2026)
+
+- **FR-24.5 (Maintenance Plan):** When a bed is set to Out of Service, the frontend shall also offer a responsible person and an expected end date. Both are optional and can be added or changed later.
+- **FR-24.6 (Maintenance Worklist):** The frontend shall show the Administrator and the Nurse the out-of-service beds with ward, reason, start, responsible person and expected end date. The earliest end date comes first and beds without a date come last. A bed whose end date has passed is marked as overdue, not by color alone.
+- **FR-24.7 (End of the Work):** From the worklist, the Administrator and the Nurse shall be able to finish the work and set the bed to Available or Cleaning.
+- **FR-24.8 (Operations):** The bed status operation shall accept the optional fields `maintenanceResponsibleId` and `maintenanceDueOn` and keep the plan when they are not sent. The backend shall provide the worklist and, for the selection, the names and roles of the staff members who can be responsible. All three require `BED_STATUS_MANAGE`.
+
+**Verification Method:** Plan the maintenance of a bed with and without a person and a date; enter a past date and a deactivated staff member; change only the reason; let the end date pass; finish the work to Available and to Cleaning; check the order of the worklist, access for each role and the audit entries.
+
+##### Dependent Data Requirements (V30 — Owner: `@huseyin-tutak`)
+* **DR-24.7 (Maintenance Plan):** An out-of-service bed can have a responsible staff member and an expected end date; both are optional. Changing them requires `BED_STATUS_MANAGE` (`HA403`). A bed with another status cannot have a plan (`HB010`).
+* **DR-24.8 (Validation):** The account of the responsible person shall not be deactivated, and an end date that is entered shall not be before the current day in hospital time (`HV001`). An end date that passes later stays stored, and the bed can still be changed.
+* **DR-24.9 (End of the Work):** When the bed leaves Out of Service, the plan is cleared together with the reason (DR-24.3), and the time of the last maintenance is stored. If the staff record is deleted, the bed stays out of service without a responsible person.
+* **DR-24.10 (Audit):** The plan shall be audited with the values before and after, like the bed status (DR-24.6).
+
+**Data status:** V30 is verified by `db-tests/bed_maintenance_tests.sql`. Existing beds stay unchanged and have no plan.
+
+### 3.8 Epic EP-03: Doctor Working Hours and Physician Shifts — Final
+
+#### US-10: Define Doctor Working Hours (`#192`)
+
+Planned for the Final iteration (Could). Complemented by US-25 for duty that does not repeat every week.
+
+**User Story:** As an administrator, I want to define each doctor's working hours so that appointment slots reflect real availability.
+
+##### Frontend Requirements (`#198` — Owner: `@ardaservetusta-lang`)
+
+- **FR-10.1 (Access):** The frontend shall offer the management of working hours only to the Administrator.
+- **FR-10.2 (Weekly Schedule):** The Administrator shall be able to select a physician or doctor and see their saved hours for each day from Monday to Sunday.
+- **FR-10.3 (Time Ranges):** The Administrator shall be able to add, change and remove time ranges for each day in quarter-hour steps. A day can have several ranges, for example before and after lunch; a day without a range is not a working day.
+- **FR-10.4 (Validation):** The frontend shall show a clear message when an end time is not after the start time or when ranges of the same day overlap. Ranges that only touch are allowed.
+- **FR-10.5 (Saving):** The whole week shall be saved at once, with a confirmation message after success. Unsaved changes shall not be lost without a warning.
+- **FR-10.6 (Booking):** Appointment booking shall offer slots according to the saved hours (US-11).
+
+**Verification Method:** Test one and several ranges per day, touching and overlapping ranges, times outside the quarter-hour steps, an empty week, the free slots before and after a change, an existing appointment outside the new hours, unsaved changes, access for each role and the audit entries.
+
+**Integration status:** The backend reads and replaces a weekly schedule (`GET` and `PUT /staff/{staffMemberId}/working-hours`), the screen uses both operations, and the API contract describes them since revision 1.8 (`getWorkingHours`, `replaceWorkingHours`; `#195`).
+
+##### Dependent Data Requirements (`#194`, V6 and V14 — Owner: `@huseyin-tutak`)
+* **DR-10.1 (Weekly Hours):** Working hours shall be stored per physician as ranges with an ISO weekday (1 = Monday to 7 = Sunday), a start time and an end time in quarter-hour steps. The end shall be after the start.
+* **DR-10.2 (No Overlap):** Ranges of the same physician on the same weekday shall not overlap, also when two changes arrive at the same time (400 `WORKING_HOURS_OVERLAP`, `HB006`).
+* **DR-10.3 (Permission and Audit):** Changing working hours requires `DEPARTMENT_MANAGE` (Administrator). Every added or removed range shall be audited with its values (US-03).
+* **DR-10.4 (Seeded Hours):** Until an administrator sets them, the demonstration physicians have seeded hours: Monday to Friday 09:00–12:00 and 13:00–17:00. The doctors of the emergency department (Acil Tıp) have the same hours on every day of the week. The seed fills in only physicians without any hours, so it does not overwrite changed hours.
+* **DR-10.5 (Effect on Appointments):** New and moved appointments shall follow the changed hours (DR-11.5). Existing appointments stay unchanged, also when they are outside the new hours. A physician without working hours and without shifts (US-25) has no bookable slots.
 
 #### US-25: Physician Shifts and On-Call Duty (`#318`)
 
@@ -748,6 +967,39 @@ Added to the Final iteration as a Could item by Product Owner decision of 18 Dec
 * **DR-25.3 (Appointments and Availability):** An appointment slot is bookable when it lies completely inside the weekly working hours (DR-11.5) or completely inside one shift; otherwise `HB004`. The database function `physician_available_periods(physician, from, to)` returns the merged available periods of a time window for the free-slot list.
 * **DR-25.4 (Permissions and Audit):** Managing shifts requires `DEPARTMENT_MANAGE` (Administrator), like working hours. Changes shall be audited (US-03).
 * **DR-25.5 (Weekly Pattern):** The weekly working hours (US-10) remain the regular pattern. Shifts are managed separately and do not change them.
+
+### 3.9 Dashboards and Interface — Final
+
+#### US-26: Dashboards, Interface Language and Ward Floor Plan (`#339`)
+
+Added to the Final iteration as a Could item by Product Owner decision of 21 December 2026.
+
+**Product Owner decision of 22 December 2026 (`#235`):** Two versions of this story existed. `#352`, merged on 22 December 2026, stays as the base. Seven parts of `#340` are added to it: the Turkish/English interface, the interactive weekly working hours, the weekly shift timeline, the booking load and the appointment comparison, the audit activity of the last 24 hours, walls and doors in the floor plan, and the regression and end-to-end tests. The laboratory screens come first. Each part gets its own small pull request from the current `develop`; `#340` itself is not merged.
+
+**User Story:** As a staff member, I want charts of the data I work with, the interface in Turkish or English and a floor plan of the hospital so that I can understand the current situation quickly.
+
+##### Frontend Requirements (`#352` and `#340` — Owner: `@ardaservetusta-lang`)
+
+- **FR-26.1 (Role Dashboards):** The home screen shall show figures, charts and alerts for a chosen period that fit the permissions of the signed-in user: patients, appointments (a physician sees only the own ones), admissions, beds, staff and laboratory requests. From `#340`, the Administrator also sees the audit events of the last 24 hours by time and result.
+- **FR-26.2 (Booking Load and Comparison, from `#340`):** The Administrator shall see for each doctor of a department how many slots of the next seven days are booked. The Administrator and the Receptionist shall be able to compare the appointments of up to five doctors on one day by doctor, department and status.
+- **FR-26.3 (Real Data Only):** Charts shall use only data that the API returns for the permissions of the signed-in user. When the API does not provide a figure, the screen shall say so and shall not show an invented value.
+- **FR-26.4 (Interface Language, from `#340`):** The user shall be able to switch the interface between Turkish and English at any time, on every screen including the floor plan editor and the messages about permissions. Dates and calendars follow the language, and the browser remembers the choice.
+- **FR-26.5 (Hospital Floor Plan):** The user shall see the floors of the hospital with wards, rooms and other spaces and with each bed in its current status. Every user sees the same saved plan. Only staff members with `WARD_MANAGE` (Administrator) can add, rename and order buildings and floors and edit a plan; for others the plan is read-only.
+- **FR-26.6 (Readable Charts):** Every chart shall show its labels and values as text and shall not rely on color alone.
+- **FR-26.7 (Interactive Weekly Hours, from `#340`):** The working-hours screen (US-10) shall show the week as a grid in which the Administrator can add, move, lengthen and shorten time ranges by dragging, in quarter-hour steps. The same changes are possible with the keyboard and with time fields. FR-10.1 to FR-10.6 stay valid.
+- **FR-26.8 (Weekly Shift Timeline, from `#340`):** The shift screen (US-25) shall show the shifts of all physicians in one week on a timeline, with a way to the previous and the next week. Selecting a shift opens it for editing.
+- **FR-26.9 (Walls and Doors, from `#340`):** The floor plan editor shall let the Administrator draw walls and place doors independently of rooms. They are saved with the plan, so every user sees them (DR-26.4).
+- **FR-26.10 (No Loss of Existing Functions):** Adding the parts of `#340` shall keep the functions of `develop`: the charts, exports and floor plan of `#352` and the menus that follow the current permissions (FR-02.11). Where both versions show the same figure, one chart is kept. The tests of `#340` are adapted and pass together with the existing tests.
+
+**Verification Method:** Compare the figures with the lists of the same data for each role; test a role without permission, a failed request, a day without records, both languages on every screen, a time range changed by dragging and by keyboard, and a floor plan with a wall and a door that is saved on one computer and opened on another. Two administrators edit the same floor; the second save is refused. Run the unit and end-to-end tests.
+
+##### Dependent Data Requirements (V22 to V26 in `#352`; V28 — Owner: `@huseyin-tutak`)
+* **DR-26.1 (Buildings and Floors, V22 and V26):** A floor belongs to one building. Building names are unique without regard to case, and a level exists once per building. A building with floors (409 `BUILDING_NOT_EMPTY`) and a floor with elements (409 `FLOOR_NOT_EMPTY`) cannot be deleted.
+* **DR-26.2 (Floor Plan, V22 and V26):** A plan consists of zones, rooms, other spaces and beds. A room and a bed appear at most once in the whole plan, and a bed can only stand in a room of its own ward (409 `MAP_PLACEMENT_CONFLICT`, `HB013`). The plan never stores a bed status; it always comes from the bed (DR-24.2). Changes require `WARD_MANAGE`, and a save based on an older version is rejected (409 `CONCURRENT_UPDATE`).
+* **DR-26.3 (Specialty, Audit Search and Figures, V23 to V25):** A staff member may have a specialty of up to 100 characters, separate from the department. The audit log can also be searched by role, module, record type, result and keyword and exported as JSON or Excel; this requires `AUDIT_LOG_VIEW`, and reading and exporting are logged (`AUDIT_LOG_VIEWED`, `AUDIT_LOG_EXPORTED`). For patient and clinical records and personal contact data only the name of a changed field is shown, not its values. V25 only adds indexes for the figures over a period.
+* **DR-26.4 (Walls and Doors, V28):** A wall or a door is a straight line between two different points of the floor grid. For a door, the points are the two ends of the opening. Walls and doors do not belong to a ward, a room or a bed, and they have no name, so no free text is stored with them. A door does not need a wall behind it. The permission and version rules of DR-26.2 apply. V28 adds both to the data model and is merged before the backend. Until the floor plan operations of the API contract accept them, no wall or door can be saved.
+
+**Integration status:** FR-26.1 (without the audit activity), FR-26.3, FR-26.5 and FR-26.6 and DR-26.1 to DR-26.3 are merged with `#352`. FR-26.2, FR-26.4 and FR-26.7 to FR-26.10 are open. V28 (DR-26.4) is merged with `#358`; the API contract and the editor do not support walls and doors yet. The home screen still labels scheduled appointments as waiting (`#236`). QA acceptance remains open.
 
 
 ## 4. Non-Functional Requirements (NFRs) & Quality Measures

@@ -1,4 +1,5 @@
-import { isIntegrationPending, readApiProblem } from '../apiProblem.ts'
+import { isIntegrationPending } from '../apiProblem.ts'
+import { readCurrentSession } from './currentSession.ts'
 import { hasSessionExpired, type AuthSession } from './session.ts'
 import { AuthError, isLoginResponse, type AuthService } from './types.ts'
 
@@ -7,19 +8,15 @@ export async function verifyRestoredHttpSession(session: AuthSession, request: t
   const active = snapshot.session
   if (!active) return
 
-  // The read-only departments endpoint distinguishes a rejected token (401) from a valid
-  // session without directory permission (403 ACCESS_DENIED). It returns no patient data.
+  // The session operation needs no permission. It rejects an invalid token (401) and returns
+  // the current permissions of the role, from which the menu is built. No patient data.
   const signal = AbortSignal.timeout(15000)
   try {
-    const response = await request('/api/v1/departments', {
-      headers: { Authorization: `Bearer ${active.accessToken}`, Accept: 'application/json, application/problem+json' },
-      cache: 'no-store', credentials: 'omit', redirect: 'error', signal,
-    })
-    const valid = response.status === 200
-      ? response.headers.get('Content-Type')?.split(';', 1)[0].trim() === 'application/json'
-      : response.status === 403 && (await readApiProblem(response, signal))?.code === 'ACCESS_DENIED'
-    void response.body?.cancel().catch(() => {})
-    if (valid && !signal.aborted && !hasSessionExpired(active)) return
+    const { data } = await readCurrentSession(active.accessToken, request, signal)
+    if (data?.role === active.role && !signal.aborted && !hasSessionExpired(active)) {
+      session.setPermissions(active, data.permissions)
+      return
+    }
   } catch { /* Do not expose protected pages if verification is unavailable. */ }
   session.expire(snapshot)
 }
@@ -46,7 +43,15 @@ export function createHttpAuthService(request: typeof fetch = fetch): AuthServic
       let data: unknown
       try { data = await response.json() } catch { throw new AuthError('response') }
       if (!isLoginResponse(data) || hasSessionExpired(data)) throw new AuthError('response')
-      return data
+      const { accessToken, role } = data
+      let failure: AuthError['code'] = 'server'
+      try {
+        const current = await readCurrentSession(accessToken, request, AbortSignal.timeout(15000))
+        if (current.data?.role === role) return { ...data, permissions: current.data.permissions }
+      } catch { failure = 'network' }
+      // İzinler okunamadıysa menü kurulamaz; açılan oturum sunucuda bırakılmaz.
+      await post('logout', { headers: { Authorization: `Bearer ${accessToken}` } }).catch(() => {})
+      throw new AuthError(failure)
     },
     // POST /api/v1/auth/logout geçerli tokenı iptal eder. 401, tokenın artık geçerli olmadığını belirtir.
     async logout(accessToken) {

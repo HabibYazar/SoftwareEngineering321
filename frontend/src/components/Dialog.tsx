@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { CloseButton } from './ui'
 import './dialog.css'
@@ -27,7 +28,7 @@ export function Dialog({ title, description, className = '', onClose, children }
     }}>
     <div className="popup-heading">
       <div><h2 id={id}>{title}</h2>{description && <p id={id + '-description'} className="muted">{description}</p>}</div>
-      <CloseButton label="Close" onClick={onClose} />
+      <CloseButton label={t('Close')} onClick={onClose} />
     </div>
     {children}
   </dialog>

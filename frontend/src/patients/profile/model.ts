@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language.ts'
 import { storedPhone } from '../phoneNumbers.ts'
 import type { NewPatient, Patient, RelativeInformation } from '../types.ts'
 import { validatePatientDetails, type PatientDetailsDraft, type PatientDetailsErrors } from '../validation.ts'
@@ -5,6 +6,7 @@ import { validatePatientDetails, type PatientDetailsDraft, type PatientDetailsEr
 // Arayüz içi güncelleme modeli, değişmez hasta kimliklerini alan listesine almaz.
 export type PatientProfileChanges = Omit<NewPatient, 'nationalId' | 'relativeInformation'> & {
   relativeInformation: RelativeInformation | null
+  version: number
 }
 
 export interface PatientProfileService {
@@ -24,12 +26,13 @@ const messages = {
   pending: 'Patient profiles are unavailable because the backend database is not configured.',
   identity: 'The national ID cannot be changed.',
   unavailable: 'Saving profile changes is currently unavailable.',
+  conflict: 'Another user updated this patient. Reload the profile before saving again.',
 }
 
 export class PatientProfileError extends Error {
   // Ham HTTP hatası hasta bilgisi içerebilir, bu yüzden yalnızca yerel mesajı kullanırız.
   constructor(code: keyof typeof messages, fieldErrors: PatientDetailsErrors = {}) {
-    super(messages[code])
+    super(t(messages[code]))
     this.name = 'PatientProfileError'
     this.code = code
     this.fieldErrors = fieldErrors
@@ -63,5 +66,9 @@ export function validateProfile(draft: PatientDetailsDraft, includeRelative: boo
   { payload: PatientProfileChanges } | { errors: PatientDetailsErrors } {
   const result = validatePatientDetails(draft, includeRelative, { phone: patient?.phone, relativePhone: patient?.relativeInformation?.phone })
   if ('errors' in result) return result
-  return { payload: { ...result.payload, relativeInformation: result.payload.relativeInformation ?? null } }
+  return { payload: {
+    ...result.payload,
+    relativeInformation: result.payload.relativeInformation ?? null,
+    version: patient?.version ?? 0,
+  } }
 }

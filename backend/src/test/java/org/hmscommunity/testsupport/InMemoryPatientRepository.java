@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.hmscommunity.patients.application.DuplicateNationalIdException;
 import org.hmscommunity.patients.application.PatientNotFoundException;
+import org.hmscommunity.patients.application.PatientVersionConflictException;
 import org.hmscommunity.patients.application.PatientRepository;
 import org.hmscommunity.patients.domain.Patient;
 import org.hmscommunity.security.AuthenticatedStaff;
@@ -60,13 +61,21 @@ public class InMemoryPatientRepository implements PatientRepository {
     }
 
     @Override
-    public Patient update(Patient patient, AuthenticatedStaff actor) {
+    public synchronized Patient update(Patient patient, AuthenticatedStaff actor) {
         Patient existing = byId.get(patient.id());
         if (existing == null) {
             throw new PatientNotFoundException();
         }
-        // Gerçek adaptörde olduğu gibi ulusal kimlik numarası sütunu güncellemeye dahil edilmez.
-        Patient stored = existing.withDetails(patient.details());
+        if (existing.version() != patient.version()) {
+            throw new PatientVersionConflictException();
+        }
+        // Match PostgreSQL: preserve national ID and increment version atomically.
+        Patient stored = new Patient(
+            existing.id(),
+            patient.firstName(), patient.lastName(), existing.nationalId(),
+            patient.dateOfBirth(), patient.gender(), patient.phone(),
+            patient.address(), patient.conditionLevel(),
+            patient.relativeInformation(), existing.version() + 1);
         byId.put(stored.id(), stored);
         return stored;
     }

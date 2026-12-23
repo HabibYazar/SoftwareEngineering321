@@ -43,6 +43,8 @@ public class HttpSecurityConfiguration {
                 .requestMatchers("/api/v1/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").authenticated()
+                // US-05: oturumun kendi izinleri; menü bunlardan kurulur, ayrı bir izin gerekmez.
+                .requestMatchers(HttpMethod.GET, "/api/v1/auth/session").authenticated()
                 // US-02: izinler her istekte oturumla birlikte veritabanından okunur (bkz. Permission).
                 .requestMatchers(HttpMethod.POST, "/api/v1/patients").hasAuthority(Permission.PATIENT_CREATE.authority())
                 .requestMatchers(HttpMethod.GET, "/api/v1/patients").hasAuthority(Permission.PATIENT_VIEW.authority())
@@ -66,6 +68,8 @@ public class HttpSecurityConfiguration {
                 // US-14: kendi programı (hekim) veya US-12/US-13 için seçilen doktorun programı.
                 .requestMatchers(HttpMethod.GET, "/api/v1/appointments")
                     .hasAnyAuthority(Permission.APPOINTMENT_VIEW_OWN.authority(), Permission.APPOINTMENT_VIEW.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/appointments/history-clinicians")
+                    .hasAuthority(Permission.APPOINTMENT_VIEW.authority())
                 // US-12: iptal.
                 .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/cancel")
                     .hasAuthority(Permission.APPOINTMENT_CANCEL.authority())

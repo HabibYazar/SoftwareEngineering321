@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useResource } from '../components/useResource'
 import { IconButton } from '../components/ui'
@@ -44,9 +45,9 @@ export function FacilityMapView({ service, revision = 0, wardId = '', onWardChan
   const [floorId, setFloorId] = useState('')
   // Yenileme sırasında önceki kat listesi ekranda kalır.
   const list = floors.state.status === 'success' ? floors.state.data : floors.lastSuccess?.data
-  if (!list) return <Resource resource={floors} loading="Loading the hospital map…">{() => null}</Resource>
+  if (!list) return <Resource resource={floors} loading={t('Loading the hospital map…')}>{() => null}</Resource>
   const drawn = list.filter(floor => floor.elementCount > 0)
-  if (!drawn.length) return <p className="table-empty" role="status">No floor plan has been drawn yet.</p>
+  if (!drawn.length) return <p className="table-empty" role="status">{t('No floor plan has been drawn yet.')}</p>
   const floor = drawn.find(item => item.id === floorId) ?? drawn[0]
   return <FloorView key={floor.id} service={service} floor={floor} floors={drawn} revision={live} wardId={wardId}
     onFloorChange={setFloorId} onWardChange={onWardChange} behavior={behavior} />
@@ -70,16 +71,16 @@ function FloorView({ service, floor, floors, revision, wardId, onFloorChange, on
     {map.state.status === 'error' && <Resource resource={map}>{() => null}</Resource>}
     {data ? <FloorMap data={data} revision={revision} service={service} ward={wards.some(([id]) => id === ward) ? ward : ''} behavior={behavior}
       toolbar={<>
-        <SelectField label="Floor" value={floor.id} onChange={event => onFloorChange(event.target.value)}>
+        <SelectField label={t('Floor')} value={floor.id} onChange={event => onFloorChange(event.target.value)}>
           {buildings.map(([id, name]) => <optgroup key={id} label={name}>
             {floors.filter(item => item.buildingId === id).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </optgroup>)}
         </SelectField>
-        <SelectField label="Ward on this floor" value={wards.some(([id]) => id === ward) ? ward : ''} onChange={event => setWard(event.target.value)}>
-          <option value="">All wards</option>
+        <SelectField label={t('Ward on this floor')} value={wards.some(([id]) => id === ward) ? ward : ''} onChange={event => setWard(event.target.value)}>
+          <option value="">{t('All wards')}</option>
           {wards.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </SelectField>
-      </>} /> : map.state.status === 'loading' && <p className="resource-loading" role="status">Loading the floor plan…</p>}
+      </>} /> : map.state.status === 'loading' && <p className="resource-loading" role="status">{t('Loading the floor plan…')}</p>}
   </div>
 }
 
@@ -116,32 +117,32 @@ function FloorMap({ data, service, revision, ward, behavior, toolbar }: {
   const tooltip = (element: CanvasElement): TooltipContent | null => {
     const target = element as MapElement
     if (target.type === 'BED') return bedTooltip(target, { label: target.label, room: roomOf(target)?.label, ward: target.wardName })
-    if (target.type === 'ROOM') return { title: 'Room ' + (target.label ?? ''), rows: [
-      ...(target.wardName ? [['Ward', target.wardName] as [string, string]] : []),
-      ...(target.beds && target.beds.total ? [['Beds', `${target.beds.available} available of ${target.beds.total}`] as [string, string]] : []),
+    if (target.type === 'ROOM') return { title: t('Room {0}', target.label ?? ''), rows: [
+      ...(target.wardName ? [[t('Ward'), target.wardName] as [string, string]] : []),
+      ...(target.beds && target.beds.total ? [[t('Beds'), t('{0} available of {1}', target.beds.available, target.beds.total)] as [string, string]] : []),
     ] }
-    return { title: target.label ?? '', rows: [['Category', categoryLabel(target.type, target.category) ?? '–']] }
+    return { title: target.label ?? '', rows: [[t('Category'), categoryLabel(target.type, target.category) ?? '–']] }
   }
 
   return <>
     <div className="map-toolbar">{toolbar}
-      <div className="map-view-toggles" role="group" aria-label="Map layers">
-        <IconButton icon="layers" label={showZones ? 'Hide zones' : 'Show zones'} aria-pressed={showZones} onClick={() => setShowZones(value => !value)} />
-        <IconButton icon="tag" label={showLabels ? 'Hide labels' : 'Show labels'} aria-pressed={showLabels} onClick={() => setShowLabels(value => !value)} />
+      <div className="map-view-toggles" role="group" aria-label={t('Map layers')}>
+        <IconButton icon="layers" label={showZones ? t('Hide zones') : t('Show zones')} aria-pressed={showZones} onClick={() => setShowZones(value => !value)} />
+        <IconButton icon="tag" label={showLabels ? t('Hide labels') : t('Show labels')} aria-pressed={showLabels} onClick={() => setShowLabels(value => !value)} />
         <ZoomControls view={view} />
       </div>
     </div>
     <div className="map-layout">
       <div className="map-frame">
-        <FloorCanvas grid={grid} elements={elements} view={view} label={floorTitle(floor) + ' floor plan. Select a bed, room or zone for details.'}
+        <FloorCanvas grid={grid} elements={elements} view={view} label={t('{0} floor plan. Select a bed, room or zone for details.', floorTitle(floor))}
           labelOf={element => element.label} showZones={showZones} showLabels={showLabels} tooltip={tooltip}
           selectedId={selected?.id} isInteractive={element => element.type === 'BED' || element.type === 'ROOM' || element.type === 'ZONE' && showZones} onSelect={select}
           isBlocked={element => !!pick && element.type === 'BED' && !pick.canPick(element)}
           isDimmed={element => !!ward && element.type !== 'SPACE' && !!element.wardId && element.wardId !== ward
             || element.type === 'BED' && !!highlight && !(element.bed?.status && highlight.includes(element.bed.status))} />
       </div>
-      <aside className="map-details" aria-label="Selection details" aria-live="polite">
-        {!selected ? <p className="muted">Select a bed, room or zone on the map to see its details.</p>
+      <aside className="map-details" aria-label={t('Selection details')} aria-live="polite">
+        {!selected ? <p className="muted">{t('Select a bed, room or zone on the map to see its details.')}</p>
           : selected.type === 'ROOM' ? <RoomDetailsPanel room={selected} floor={floor} />
           : selected.type === 'ZONE' ? <ZoneDetailsPanel zone={selected} elements={elements} />
           : selected.type === 'BED' ? <BedDetailsPanel key={selected.id} element={selected} room={roomOf(selected)}

@@ -9,8 +9,8 @@ type UpdateBody = Omit<PatientProfileChanges, 'relativeInformation'> & {
 
 // PUT tam değişim yapar. Yalnızca izinli alanlar taşınır; kimlikler hiçbir zaman gövdeye kopyalanmaz.
 function updateBody(changes: PatientProfileChanges): UpdateBody {
-  const { firstName, lastName, dateOfBirth, gender, phone, address, conditionLevel, relativeInformation } = changes
-  const body: UpdateBody = { firstName, lastName, dateOfBirth, gender, phone, address, conditionLevel }
+  const { firstName, lastName, dateOfBirth, gender, phone, address, conditionLevel, relativeInformation, version } = changes
+  const body: UpdateBody = { firstName, lastName, dateOfBirth, gender, phone, address, conditionLevel, version }
   // Formun açık kaldırma seçimi null üretir. Java sözleşmesinde yakını kaldırmak için alan atlanır.
   if (relativeInformation) {
     const { fullName, relationship, phone: relativePhone } = relativeInformation
@@ -50,6 +50,7 @@ export function createHttpPatientProfileService(request: typeof fetch = fetch): 
       case 401: throw new PatientProfileError('unauthorized')
       case 403: throw new PatientProfileError('forbidden')
       case 404: throw new PatientProfileError('missing')
+      case 409: throw new PatientProfileError('conflict')
       case 503: throw new PatientProfileError(await isIntegrationPending(response, signal) ? 'pending' : 'server')
       case 200: break
       default: throw new PatientProfileError('server')

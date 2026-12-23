@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Pagination, SortHeader, useTable, type Sort } from '../components/DataTable'
 import { Icon } from '../components/ui'
@@ -11,11 +12,11 @@ export const bedRows = (wards: { id: string; name: string; beds: InventoryBed[] 
   wards.flatMap(ward => ward.beds.map(bed => ({ ...bed, wardId: ward.id, wardName: ward.name })))
 
 const read = (row: BedRow, column: Column) => column === 'label' ? row.label : column === 'ward' ? row.wardName
-  : column === 'room' ? row.room ?? null : bedStatusLabels[row.status]
+  : column === 'room' ? row.room ?? null : t(bedStatusLabels[row.status])
 const first: Sort<Column> = { column: 'ward', descending: false }
 
 // Haritanın tablo karşılığı: her yatak metin olarak da bulunur, aranır ve sıralanır.
-export function BedTable({ beds, title = 'Beds', toolbar, actions }: {
+export function BedTable({ beds, title = t('Beds'), toolbar, actions }: {
   beds: BedRow[]; title?: string; toolbar?: ReactNode; actions?: (bed: BedRow) => ReactNode
 }) {
   const [text, setText] = useState('')
@@ -29,26 +30,26 @@ export function BedTable({ beds, title = 'Beds', toolbar, actions }: {
   return <section className="table-card" aria-labelledby="bed-table">
     <div className="table-toolbar">
       <h2 id="bed-table">{title}</h2>
-      <label className="search-field"><span className="sr-only">Search beds</span><Icon name="search" />
-        <input className="text-field" type="search" placeholder="Bed, room or ward" value={text} onChange={event => setText(event.target.value)} /></label>
-      <SelectField label="Status" value={status} onChange={event => setStatus(event.target.value as BedStatus | '')}>
-        <option value="">All statuses</option>
-        {(Object.keys(bedStatusLabels) as BedStatus[]).map(key => <option key={key} value={key}>{bedStatusLabels[key]}</option>)}
+      <label className="search-field"><span className="sr-only">{t('Search beds')}</span><Icon name="search" />
+        <input className="text-field" type="search" placeholder={t('Bed, room or ward')} value={text} onChange={event => setText(event.target.value)} /></label>
+      <SelectField label={t('Status')} value={status} onChange={event => setStatus(event.target.value as BedStatus | '')}>
+        <option value="">{t('All statuses')}</option>
+        {(Object.keys(bedStatusLabels) as BedStatus[]).map(key => <option key={key} value={key}>{t(bedStatusLabels[key])}</option>)}
       </SelectField>
       {toolbar}
     </div>
     <div className="table-scroll" role="region" aria-labelledby="bed-table" tabIndex={0}>
       <table className="data-table"><thead><tr>
-        <SortHeader column="label" sort={table.sort} onSort={table.setSort}>Bed</SortHeader>
-        <SortHeader column="room" sort={table.sort} onSort={table.setSort}>Room</SortHeader>
-        <SortHeader column="ward" sort={table.sort} onSort={table.setSort}>Ward</SortHeader>
-        <SortHeader column="status" sort={table.sort} onSort={table.setSort}>Status</SortHeader>
-        <th scope="col">Reason</th>{actions && <th scope="col">Actions</th>}
+        <SortHeader column="label" sort={table.sort} onSort={table.setSort}>{t('Bed')}</SortHeader>
+        <SortHeader column="room" sort={table.sort} onSort={table.setSort}>{t('Room')}</SortHeader>
+        <SortHeader column="ward" sort={table.sort} onSort={table.setSort}>{t('Ward')}</SortHeader>
+        <SortHeader column="status" sort={table.sort} onSort={table.setSort}>{t('Status')}</SortHeader>
+        <th scope="col">{t('Reason')}</th>{actions && <th scope="col">{t('Actions')}</th>}
       </tr></thead><tbody>{table.rows.map(bed => <tr key={bed.id}>
         <th scope="row">{bed.label}</th><td>{bed.room ?? '–'}</td><td>{bed.wardName}</td>
         <td><BedStatusLabel status={bed.status} /></td><td>{bed.reason ?? '–'}</td>{actions && <td>{actions(bed)}</td>}
       </tr>)}</tbody></table>
-      {!rows.length && <p className="table-empty" role="status">No beds match.</p>}
+      {!rows.length && <p className="table-empty" role="status">{t('No beds match.')}</p>}
     </div>
     {rows.length > 10 && <Pagination {...table.pagination} />}
   </section>

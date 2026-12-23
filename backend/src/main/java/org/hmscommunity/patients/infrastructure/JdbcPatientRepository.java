@@ -13,6 +13,7 @@ import org.hmscommunity.common.persistence.DatabaseActorContext;
 import org.hmscommunity.common.persistence.PostgresErrors;
 import org.hmscommunity.patients.application.DuplicateNationalIdException;
 import org.hmscommunity.patients.application.PatientNotFoundException;
+import org.hmscommunity.patients.application.PatientVersionConflictException;
 import org.hmscommunity.patients.application.PatientRepository;
 import org.hmscommunity.patients.domain.ConditionLevel;
 import org.hmscommunity.patients.domain.Patient;
@@ -41,7 +42,7 @@ class JdbcPatientRepository implements PatientRepository {
 
     private static final String SELECT_PATIENT = """
         SELECT p.id, p.national_id, p.first_name, p.last_name, p.date_of_birth, p.gender, p.phone, p.address,
-               p.condition_level, r.full_name AS relative_full_name, r.relationship AS relative_relationship,
+               p.condition_level, p.version, r.full_name AS relative_full_name, r.relationship AS relative_relationship,
                r.phone AS relative_phone
         FROM patients p
         LEFT JOIN patient_relatives r ON r.patient_id = p.id
@@ -122,13 +123,17 @@ class JdbcPatientRepository implements PatientRepository {
                 UPDATE patients
                 SET first_name = :firstName, last_name = :lastName, date_of_birth = :dateOfBirth, gender = :gender,
                     phone = :phone, address = :address, condition_level = :conditionLevel, version = version + 1
-                WHERE id = :id
+                WHERE id = :id AND version = :expectedVersion
                 """)
             .param("id", patient.id())
+            .param("expectedVersion", patient.version())
             .params(profileParameters(patient))
             .update();
         if (updated == 0) {
-            throw new PatientNotFoundException();
+            if (findById(patient.id()).isEmpty()) {
+                throw new PatientNotFoundException();
+            }
+            throw new PatientVersionConflictException();
         }
         RelativeInformation relative = patient.relativeInformation();
         if (relative == null) {
@@ -206,6 +211,6 @@ class JdbcPatientRepository implements PatientRepository {
             row.getString("phone"),
             row.getString("address"),
             ConditionLevel.valueOf(row.getString("condition_level")),
-            relative);
+            relative, row.getLong("version"));
     }
 }

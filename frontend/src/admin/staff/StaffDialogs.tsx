@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language'
 import { useState, type FormEvent } from 'react'
 import { isPhysicianRole, type Role } from '../../auth/types'
 import { normalizeUsername, usernameHint, validUsername } from '../../auth/username'
@@ -9,13 +10,13 @@ import type { ApiStaffAccount, ApiStaffService } from '../httpAdminService'
 
 const passwordHint = 'At least 12 characters. The staff member should change it after signing in.'
 
-export function StaffAccountDialog({ service, account, accounts, roles, labelRole, roleLocked, signedIn, onClose, onSaved }: {
+export function StaffAccountDialog({ service, account, accounts, roles, labelRole, usernameLocked, roleLocked, signedIn, onClose, onSaved }: {
   service: ApiStaffService; account?: ApiStaffAccount; accounts: ApiStaffAccount[]; roles: Role[]; labelRole: (role: Role) => string
-  roleLocked: boolean; signedIn: boolean; onClose: () => void; onSaved: (saved: ApiStaffAccount) => void
+  usernameLocked: boolean; roleLocked: boolean; signedIn: boolean; onClose: () => void; onSaved: (saved: ApiStaffAccount) => void
 }) {
   const action = useAction()
   const [draft, setDraft] = useState({ username: account?.username ?? '', firstName: account?.firstName ?? '', lastName: account?.lastName ?? '',
-    title: account?.title ?? '', specialty: account?.specialty ?? '', role: account?.role ?? 'Receptionist' as Role, password: '' })
+    title: account?.title ?? '', specialty: account?.specialty ?? '', role: account?.role ?? 'Receptionist', password: '' })
   const [usernameError, setUsernameError] = useState('')
   const set = (values: Partial<typeof draft>) => setDraft(previous => ({ ...previous, ...values }))
 
@@ -38,31 +39,31 @@ export function StaffAccountDialog({ service, account, accounts, roles, labelRol
       ? service.update(account.id, { ...input, version: account.version, ...(username === account.username ? {} : { username }) }, signal)
       : service.create({ ...input, username, password }, signal), saved => {
       onSaved(saved)
-      return account ? 'Staff account updated.' : 'Staff account created.'
+      return account ? t('Staff account updated.') : t('Staff account created.')
     })
   }
 
-  return <Dialog className="app-drawer" title={account ? 'Edit Staff Account' : 'Add Staff'} description={account?.displayName} onClose={onClose}>
-    {action.error && <Alert tone="error">{action.error.message}</Alert>}
+  return <Dialog className="app-drawer" title={account ? t('Edit Staff Account') : t('Add Staff')} description={account?.displayName} onClose={onClose}>
+    {action.error && <Alert tone="error">{t(action.error.message)}</Alert>}
     <form className="staff-form" onSubmit={save} autoComplete="off">
-      <TextField label="First name" required maxLength={100} disabled={action.busy} error={action.fieldError('firstName')} value={draft.firstName}
+      <TextField label={t('First name')} required maxLength={100} disabled={action.busy} error={action.fieldError('firstName')} value={draft.firstName}
         onChange={event => set({ firstName: event.target.value })} />
-      <TextField label="Last name" required maxLength={100} disabled={action.busy} error={action.fieldError('lastName')} value={draft.lastName}
+      <TextField label={t('Last name')} required maxLength={100} disabled={action.busy} error={action.fieldError('lastName')} value={draft.lastName}
         onChange={event => set({ lastName: event.target.value })} />
-      <TextField label="Username" required maxLength={50} disabled={action.busy} autoCapitalize="none" spellCheck={false}
-        error={usernameError || action.fieldError('username')} hint={usernameHint} value={draft.username}
+      <TextField label={t('Username')} required maxLength={50} disabled={action.busy || usernameLocked} autoCapitalize="none" spellCheck={false}
+        error={t(usernameError) || action.fieldError('username')} hint={usernameLocked ? t('Only an Administrator can change a username.') : t(usernameHint)} value={draft.username}
         onChange={event => { setUsernameError(''); set({ username: event.target.value }) }} />
-      <TextField label="Title" maxLength={50} disabled={action.busy} error={action.fieldError('title')} value={draft.title}
+      <TextField label={t('Title')} maxLength={50} disabled={action.busy} error={action.fieldError('title')} value={draft.title}
         onChange={event => set({ title: event.target.value })} />
-      <div><SelectField label="Role" value={draft.role} disabled={action.busy || roleLocked} onChange={event => set({ role: event.target.value as Role })}>
+      <div><SelectField label={t('Role')} value={draft.role} disabled={action.busy || roleLocked} onChange={event => set({ role: event.target.value as Role })}>
         {roles.map(role => <option key={role} value={role}>{labelRole(role)}</option>)}</SelectField>
-        {roleLocked && <p className="field-hint">{signedIn ? 'You cannot change your own role.' : 'Sign in again to enable role changes.'}</p>}</div>
-      {isPhysicianRole(draft.role) && <TextField label="Specialty" maxLength={100} disabled={action.busy} error={action.fieldError('specialty')} value={draft.specialty}
+        {roleLocked && <p className="field-hint">{signedIn ? t('You cannot change your own role.') : t('Sign in again to enable role changes.')}</p>}</div>
+      {isPhysicianRole(draft.role) && <TextField label={t('Specialty')} maxLength={100} disabled={action.busy} error={action.fieldError('specialty')} value={draft.specialty}
         onChange={event => set({ specialty: event.target.value })} />}
-      {!account && <TextField label="Temporary password" type="password" autoComplete="new-password" required minLength={12} maxLength={72} disabled={action.busy}
-        hint={passwordHint} error={action.fieldError('password')} value={draft.password} onChange={event => set({ password: event.target.value })} />}
-      <div className="dialog-actions"><Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={action.busy} loading={action.busy}>{account ? 'Save changes' : 'Create account'}</Button></div>
+      {!account && <TextField label={t('Temporary password')} type="password" autoComplete="new-password" required minLength={12} maxLength={72} disabled={action.busy}
+        hint={t(passwordHint)} error={action.fieldError('password')} value={draft.password} onChange={event => set({ password: event.target.value })} />}
+      <div className="dialog-actions"><Button variant="secondary" onClick={onClose}>{t('Cancel')}</Button>
+        <Button type="submit" disabled={action.busy} loading={action.busy}>{account ? t('Save changes') : t('Create account')}</Button></div>
     </form>
   </Dialog>
 }
@@ -73,21 +74,21 @@ export function ResetPasswordDialog({ service, account, onClose, onSaved }: {
   const action = useAction()
   const { confirm } = useFeedback()
   const [password, setPassword] = useState('')
-  return <Dialog title="Reset Password" description={account.displayName + ' · ' + account.username} onClose={onClose}>
-    {action.error && <Alert tone="error">{action.error.message}</Alert>}
+  return <Dialog title={t('Reset Password')} description={account.displayName + ' · ' + account.username} onClose={onClose}>
+    {action.error && <Alert tone="error">{t(action.error.message)}</Alert>}
     <form className="staff-form" onSubmit={event => {
       event.preventDefault()
       if (action.pending()) return
-      confirm({ title: 'Replace this account password?', description: 'Existing sessions of ' + account.displayName + ' will end.',
-        action: 'Replace password', danger: true }, () => {
+      confirm({ title: t('Replace this account password?'), description: t('Existing sessions of {0} will end.', account.displayName),
+        action: t('Replace password'), danger: true }, () => {
         setPassword('')
-        void action.run(signal => service.resetPassword(account.id, password, signal), () => { onSaved(); return 'Password updated.' })
+        void action.run(signal => service.resetPassword(account.id, password, signal), () => { onSaved(); return t('Password updated.') })
       })
     }}>
-      <TextField label="New temporary password" type="password" autoComplete="new-password" required minLength={12} maxLength={72} disabled={action.busy}
-        hint={passwordHint} error={action.fieldError('password')} value={password} onChange={event => setPassword(event.target.value)} />
-      <div className="dialog-actions"><Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={action.busy} loading={action.busy}>Reset password</Button></div>
+      <TextField label={t('New temporary password')} type="password" autoComplete="new-password" required minLength={12} maxLength={72} disabled={action.busy}
+        hint={t(passwordHint)} error={action.fieldError('password')} value={password} onChange={event => setPassword(event.target.value)} />
+      <div className="dialog-actions"><Button variant="secondary" onClick={onClose}>{t('Cancel')}</Button>
+        <Button type="submit" disabled={action.busy} loading={action.busy}>{t('Reset password')}</Button></div>
     </form>
   </Dialog>
 }

@@ -40,6 +40,14 @@ public abstract class PostgresIntegrationTest {
     /** Bu testin başlangıç anı (veritabanı saatiyle); yalnızca bu testte üretilen denetim kayıtlarını seçmek için. */
     protected OffsetDateTime testStartedAt;
 
+    /**
+     * The largest audit_log id before this test. audit_log.id comes from a sequence and tests run one after another,
+     * so it separates this test's events from earlier ones even when the database server clock steps backwards
+     * (observed with Docker Desktop/WSL2: clock_timestamp() jumped back about 0.6 s mid-run and let the previous
+     * test's events fall inside a time-based window).
+     */
+    protected long lastAuditIdBeforeTest;
+
     @DynamicPropertySource
     static void postgres(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", () -> database().jdbcUrl());
@@ -56,7 +64,13 @@ public abstract class PostgresIntegrationTest {
 
     @BeforeEach
     void rememberStart() {
+        markAuditStart();
+    }
+
+    /** Starts a new audit window: later calls to {@link #auditEventsSinceTestStart()} see only events written after it. */
+    protected void markAuditStart() {
         testStartedAt = database().admin().sql("SELECT clock_timestamp()").query(OffsetDateTime.class).single();
+        lastAuditIdBeforeTest = database().admin().sql("SELECT coalesce(max(id), 0) FROM audit_log").query(Long.class).single();
     }
 
     /** Gerçek giriş uç noktasıyla token alır. */
@@ -86,10 +100,10 @@ public abstract class PostgresIntegrationTest {
                 JOIN audit_actions a ON a.id = l.action_id
                 LEFT JOIN audit_entity_types e ON e.id = l.entity_type_id
                 LEFT JOIN roles r ON r.id = l.actor_role_id
-                WHERE l.occurred_at >= ?
+                WHERE l.id > ?
                 ORDER BY l.id
                 """)
-            .param(testStartedAt)
+            .param(lastAuditIdBeforeTest)
             .query((row, rowNumber) -> new AuditRow(row.getString("action"), row.getString("entity_type"),
                 row.getObject("entity_id", UUID.class), row.getObject("actor_user_id", UUID.class),
                 row.getObject("session_id", UUID.class), row.getString("actor_role"), row.getInt("result"),

@@ -12,7 +12,7 @@
 -- Yineleme güvenliği: Flyway bu dosyayı içerik değiştiğinde yeniden çalıştırır. Her
 -- ekleme mevcut kaydı (aynı kimlik veya aynı departman adı) atladığı için tekrar
 -- çalıştırma yinelenen satır üretmez ve mevcut kayıtları değiştirmez veya silmez.
--- "Acil Tıp" bilerek doktorsuz bırakılmıştır (boş sonuç senaryosu, FR-09.3).
+-- "Acil Tıp" doktorlarını R__us09_team_emergency_doctors.sql ekler.
 -- =============================================================================
 
 -- Demo verisi bir kullanıcı işlemi değil sistem kurulumudur; izin korumaları bu işlem

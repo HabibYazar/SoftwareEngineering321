@@ -1,3 +1,4 @@
+import { live, t } from '../i18n/language'
 import { useId, useState, type ClipboardEvent, type FocusEvent, type KeyboardEvent } from 'react'
 import { CalendarButton } from './CalendarButton'
 import { localDateValue, type DateBounds } from './dateOnly'
@@ -15,8 +16,8 @@ export function BirthDateField({ id, name, label, value, min, max, today = local
   // Değer dışarıdan değiştiyse (takvim, form sıfırlama) parçalar değerden okunur; yarım giriş korunur.
   const parts = joinDate(draft) === value ? draft : value ? splitDate(value) : emptyParts
   const last = lastDayIfInvalid(parts)
-  const month = monthNames[Number(parts.month) - 1]
-  const message = last ? `${month}${parts.year.length === 4 ? ' ' + parts.year : ''} has ${last} days.` : error
+  const month = t(monthNames[Number(parts.month) - 1])
+  const message = last ? t('{0} has {1} days.', t(month) + (parts.year.length === 4 ? ' ' + parts.year : ''), last) : error
   const invalid = message ? true : undefined
   const describedBy = fieldId + '-hint' + (message ? ' ' + fieldId + '-error' : '')
   const maxYear = Number((max ?? '9999').slice(0, 4))
@@ -54,19 +55,19 @@ export function BirthDateField({ id, name, label, value, min, max, today = local
     <legend>{label}</legend>
     <input type="hidden" name={name} value={value} disabled={disabled} />
     <div className="birth-date-control">
-      <input {...shared} id={fieldId} className="text-field" type="text" inputMode="numeric" maxLength={2} placeholder="Day" aria-label="Day" autoComplete="off"
+      <input {...shared} id={fieldId} className="text-field" type="text" inputMode="numeric" maxLength={2} placeholder={t('Day|calendar')} aria-label={t('Day|calendar')} autoComplete="off"
         value={parts.day} onPaste={paste} onKeyDown={event => step(event, 'day')} onChange={event => change({ day: event.target.value.replace(/\D/g, '').slice(0, 2) })} />
-      <select {...shared} className="text-field" aria-label="Month" value={parts.month} onChange={event => change({ month: event.target.value })}>
-        <option value="">Month</option>
+      <select {...shared} className="text-field" aria-label={t('Month')} value={parts.month} onChange={event => change({ month: event.target.value })}>
+        <option value="">{t('Month')}</option>
         {monthNames.map((label, index) => <option key={label} value={index + 1}
-          disabled={!!max && Number(parts.year) === maxYear && index + 1 > Number(max.slice(5, 7))}>{label}</option>)}
+          disabled={!!max && Number(parts.year) === maxYear && index + 1 > Number(max.slice(5, 7))}>{t(label)}</option>)}
       </select>
-      <input {...shared} className="text-field" type="text" inputMode="numeric" maxLength={4} placeholder="Year" aria-label="Year" autoComplete="off"
+      <input {...shared} className="text-field" type="text" inputMode="numeric" maxLength={4} placeholder={t('Year')} aria-label={t('Year')} autoComplete="off"
         value={parts.year} onPaste={paste} onKeyDown={event => step(event, 'year')} onChange={event => change({ year: event.target.value.replace(/\D/g, '').slice(0, 4) })} />
       <CalendarButton label={label} value={value} today={today} min={min} max={max} disabled={disabled} clearable={!!value}
         onCommit={next => { setDraft(splitDate(next)); onValueChange(next); onBlur?.() }} />
     </div>
-    <span id={fieldId + '-hint'} className="field-hint">Type the date, paste it, or use the calendar.</span>
-    {message && <span id={fieldId + '-error'} className="field-error">{message}</span>}
+    <span id={fieldId + '-hint'} className="field-hint">{t('Type the date, paste it, or use the calendar.')}</span>
+    {message && <span id={fieldId + '-error'} className="field-error">{live(message)}</span>}
   </fieldset>
 }

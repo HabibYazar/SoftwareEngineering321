@@ -1,3 +1,4 @@
+import { t } from '../i18n/language'
 import { useState } from 'react'
 import { Button } from '../components/ui'
 import { MedicalHistoryPanel } from './MedicalHistoryPanel'
@@ -6,8 +7,8 @@ import { ReportPanel } from './ReportPanel'
 import type { ClinicalRecordsService } from './model'
 import type { ClinicalPanel, PanelDraft } from './usePanelDraft'
 
-export function ClinicalPanels({ service, patientId, demo, demoPdf, reportDraft }: {
-  service: ClinicalRecordsService; patientId: string; demo: boolean; demoPdf?: () => File
+export function ClinicalPanels({ service, patientId, canEdit, demo, demoPdf, reportDraft }: {
+  service: ClinicalRecordsService; patientId: string; canEdit: boolean; demo: boolean; demoPdf?: () => File
   reportDraft: Record<ClinicalPanel, PanelDraft>
 }) {
   const [medications, setMedications] = useState(false)
@@ -15,18 +16,18 @@ export function ClinicalPanels({ service, patientId, demo, demoPdf, reportDraft 
   const [medicationsOpened, setMedicationsOpened] = useState(false)
   const [reportsOpened, setReportsOpened] = useState(false)
   return <>
-    <MedicalHistoryPanel service={service} patientId={patientId} demo={demo} onDraft={reportDraft.history} />
+    <MedicalHistoryPanel service={service} patientId={patientId} canEdit={canEdit} demo={demo} onDraft={reportDraft.history} />
     <div className="admin-actions">
       <Button variant="secondary" aria-expanded={medications} onClick={() => {
         setMedicationsOpened(true); setMedications(open => !open)
-      }}>{medications ? 'Hide medications' : 'Show medications'}</Button>
+      }}>{medications ? t('Hide medications') : t('Show medications')}</Button>
       <Button variant="secondary" aria-expanded={reports} onClick={() => {
         setReportsOpened(true); setReports(open => !open)
-      }}>{reports ? 'Hide medical reports' : 'Show medical reports'}</Button>
+      }}>{reports ? t('Hide medical reports') : t('Show medical reports')}</Button>
     </div>
-    {medicationsOpened && <div hidden={!medications}><MedicationPanel service={service} patientId={patientId} demo={demo}
+    {medicationsOpened && <div hidden={!medications}><MedicationPanel service={service} patientId={patientId} canEdit={canEdit} demo={demo}
       onDraft={reportDraft.medications} /></div>}
-    {reportsOpened && <div hidden={!reports}><ReportPanel service={service} patientId={patientId} demo={demo} demoPdf={demoPdf}
+    {reportsOpened && <div hidden={!reports}><ReportPanel service={service} patientId={patientId} canEdit={canEdit} demo={demo} demoPdf={demoPdf}
       onDraft={reportDraft.reports} /></div>}
   </>
 }

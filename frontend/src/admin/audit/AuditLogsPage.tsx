@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language'
 import { useCallback, useState, type FormEvent } from 'react'
 import { auditLogsPath, roleLabels } from '../../auth/routing'
 import { PageHeading } from '../../components/PageHeading'
@@ -34,7 +35,7 @@ export function AuditLogsPage({ service, refreshVersion, reportRefresh }: {
     const reversed = draft.from && draft.to && draft.from > draft.to
     if (invalid || reversed) {
       const field = invalid ?? 'to'
-      setDateError({ field, message: invalid ? 'Enter a valid date.' : 'The end date must be on or after the start date.' })
+      setDateError({ field, message: invalid ? t('Enter a valid date.') : t('The end date must be on or after the start date.') })
       document.getElementById('audit-' + field)?.focus()
       return
     }
@@ -45,65 +46,65 @@ export function AuditLogsPage({ service, refreshVersion, reportRefresh }: {
   return <section className="intro admin-page" aria-labelledby="page-title">
     <PageHeading path={auditLogsPath} />
     {service ? <>
-      <Alert tone="warning">DEMO MODE — SYNTHETIC AUDIT EVENTS</Alert>
+      <Alert tone="warning">{t('DEMO MODE — SYNTHETIC AUDIT EVENTS')}</Alert>
       <Card>
         <form className="admin-filters" onSubmit={apply} noValidate>
-          <TextField label="User" type="search" value={draft.actor}
+          <TextField label={t('User')} type="search" value={draft.actor}
             onChange={event => setDraft({ ...draft, actor: event.target.value })} />
           <div className="field">
-            <label htmlFor="audit-action">Action type</label>
-            <select className="text-field" id="audit-action" value={draft.action}
+            <label htmlFor="audit-action">{t('Action type')}</label>
+            <select className="text-field" id="audit-action" value={t(draft.action)}
               onChange={event => setDraft({ ...draft, action: event.target.value as AuditFilter['action'] })}>
-              <option value="">All actions</option>
-              {auditActions.map(action => <option key={action}>{action}</option>)}
+              <option value="">{t('All actions')}</option>
+              {auditActions.map(action => <option key={action} value={action}>{t(action)}</option>)}
             </select>
           </div>
-          <DateField id="audit-from" label="From date (UTC)" today={today} value={draft.from}
-            max={isDateOnly(draft.to) ? draft.to : undefined} error={dateError?.field === 'from' ? dateError.message : undefined}
+          <DateField id="audit-from" label={t('From date (UTC)')} today={today} value={draft.from}
+            max={isDateOnly(draft.to) ? draft.to : undefined} error={dateError?.field === 'from' ? t(dateError.message) : undefined}
             onValueChange={value => { setDateError(undefined); setDraft({ ...draft, from: value }) }} />
-          <DateField id="audit-to" label="To date (UTC)" today={today} value={draft.to}
-            min={isDateOnly(draft.from) ? draft.from : undefined} error={dateError?.field === 'to' ? dateError.message : undefined}
+          <DateField id="audit-to" label={t('To date (UTC)')} today={today} value={draft.to}
+            min={isDateOnly(draft.from) ? draft.from : undefined} error={dateError?.field === 'to' ? t(dateError.message) : undefined}
             onValueChange={value => { setDateError(undefined); setDraft({ ...draft, to: value }) }} />
           <div className="admin-actions">
-            <Button type="submit">Search</Button>
+            <Button type="submit">{t('Search')}</Button>
             <Button variant="secondary" onClick={() => {
               setDraft(emptyAuditFilter)
               setFilter(emptyAuditFilter)
               setDateError(undefined)
-            }}>Clear filters</Button>
+            }}>{t('Clear filters')}</Button>
           </div>
         </form>
       </Card>
       <Card>
         <div className="admin-heading-row">
-          <h2 id="audit-table-heading">Activity</h2>
+          <h2 id="audit-table-heading">{t('Activity')}</h2>
           <Button variant="secondary" onClick={() => setNewestFirst(value => !value)}>
-            {newestFirst ? 'Show oldest first' : 'Show newest first'}
+            {newestFirst ? t('Show oldest first') : t('Show newest first')}
           </Button>
         </div>
-        {state.status === 'loading' && <p className="resource-loading" role="status">Loading audit events…</p>}
+        {state.status === 'loading' && <p className="resource-loading" role="status">{t('Loading audit events…')}</p>}
         {state.status === 'error' && <div className="admin-feedback">
-          <Alert tone="error">Unable to load synthetic audit events.</Alert>
-          <Button onClick={retry}>Try again</Button>
+          <Alert tone="error">{t('Unable to load synthetic audit events.')}</Alert>
+          <Button onClick={retry}>{t('Try again')}</Button>
         </div>}
         {lastSuccess && (events.length ? <>
-          <p className="muted" role="status">{events.length} {events.length === 1 ? 'event' : 'events'}</p>
+          <p className="muted" role="status">{events.length === 1 ? t('{0} event', events.length) : t('{0} events', events.length)}</p>
           <div className="table-scroll" role="region" aria-labelledby="audit-table-heading" tabIndex={0}>
             <table className="data-table audit-table">
               <thead><tr>
-                <th scope="col" aria-sort={newestFirst ? 'descending' : 'ascending'}>Timestamp (UTC)</th>
-                <th scope="col">Actor</th><th scope="col">Role</th><th scope="col">Action</th>
-                <th scope="col">Target</th><th scope="col">Status</th>
+                <th scope="col" aria-sort={newestFirst ? 'descending' : 'ascending'}>{t('Timestamp (UTC)')}</th>
+                <th scope="col">{t('Actor')}</th><th scope="col">{t('Role')}</th><th scope="col">{t('Action')}</th>
+                <th scope="col">{t('Target')}</th><th scope="col">{t('Status')}</th>
               </tr></thead>
               <tbody>{events.map(event => <tr key={event.id}>
                 <td><time dateTime={event.timestamp}>{timestamp.format(new Date(event.timestamp))}</time></td>
-                <td>{event.actor}</td><td>{roleLabels[event.role]}</td><td>{event.action}</td><td>{event.target}</td>
+                <td>{event.actor}</td><td>{t(roleLabels[event.role])}</td><td>{event.action}</td><td>{event.target}</td>
                 <td><span className="status-chip" data-status={event.status}>{event.status}</span></td>
               </tr>)}</tbody>
             </table>
           </div>
-        </> : <p className="muted" role="status">No audit events match these filters.</p>)}
+        </> : <p className="muted" role="status">{t('No audit events match these filters.')}</p>)}
       </Card>
-    </> : <Alert>Audit logs are unavailable. This release has no approved audit listing API.</Alert>}
+    </> : <Alert>{t('Audit logs are unavailable. This release has no approved audit listing API.')}</Alert>}
   </section>
 }

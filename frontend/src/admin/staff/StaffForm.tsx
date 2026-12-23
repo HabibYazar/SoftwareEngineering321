@@ -1,3 +1,4 @@
+import { t } from '../../i18n/language'
 import { useState, type FormEvent } from 'react'
 import { roleLabels } from '../../auth/routing'
 import { roles, type Role } from '../../auth/types'
@@ -21,31 +22,31 @@ export function StaffForm({ record, busy, roleLocked, save, cancel }: {
     if (!validUsername.test(input.username)) { setUsernameError(usernameHint); return }
     if (record && draft.role !== record.role) {
       if (roleLocked) return
-      confirm({ title: 'Change demo staff role?', description: 'The new role applies to this synthetic staff record.',
-        action: 'Change role' }, () => save(input))
+      confirm({ title: t('Change demo staff role?'), description: t('The new role applies to this synthetic staff record.'),
+        action: t('Change role') }, () => save(input))
     } else save(input)
   }
 
   return <Card className="admin-edit-card">
-    <h2>{record ? 'Edit demo staff account' : 'Add demo staff account'}</h2>
+    <h2>{record ? t('Edit demo staff account') : t('Add demo staff account')}</h2>
     <form className="admin-filters" aria-busy={busy} onSubmit={submit} autoComplete="off">
-      <TextField label="Display name" value={draft.displayName} required maxLength={100} disabled={busy}
+      <TextField label={t('Display name')} value={draft.displayName} required maxLength={100} disabled={busy}
         onChange={event => setDraft({ ...draft, displayName: event.target.value })} />
-      <TextField label="Username" value={draft.username} required maxLength={50} disabled={busy}
-        autoCapitalize="none" spellCheck={false} error={usernameError} hint={usernameHint}
+      <TextField label={t('Username')} value={draft.username} required maxLength={50} disabled={busy}
+        autoCapitalize="none" spellCheck={false} error={usernameError} hint={t(usernameHint)}
         onChange={event => { setUsernameError(''); setDraft({ ...draft, username: event.target.value }) }} />
       <div className="field">
-        <label htmlFor="demo-staff-role">Role</label>
+        <label htmlFor="demo-staff-role">{t('Role')}</label>
         <select className="text-field" id="demo-staff-role" value={draft.role} disabled={busy || roleLocked}
           aria-describedby={roleLocked ? 'demo-staff-role-hint' : undefined}
           onChange={event => setDraft({ ...draft, role: event.target.value as Role })}>
-          {roles.map(role => <option key={role} value={role}>{roleLabels[role]}</option>)}
+          {roles.map(role => <option key={role} value={role}>{t(roleLabels[role])}</option>)}
         </select>
-        {roleLocked && <p className="field-hint" id="demo-staff-role-hint">Your Administrator role is locked while signed in.</p>}
+        {roleLocked && <p className="field-hint" id="demo-staff-role-hint">{t('Your Administrator role is locked while signed in.')}</p>}
       </div>
       <div className="admin-actions">
-        <Button type="submit" disabled={busy} loading={busy}>{busy ? 'Saving demo account…' : 'Save demo account'}</Button>
-        <Button variant="secondary" disabled={busy} onClick={cancel}>Cancel</Button>
+        <Button type="submit" disabled={busy} loading={busy}>{busy ? t('Saving demo account…') : t('Save demo account')}</Button>
+        <Button variant="secondary" disabled={busy} onClick={cancel}>{t('Cancel')}</Button>
       </div>
     </form>
   </Card>

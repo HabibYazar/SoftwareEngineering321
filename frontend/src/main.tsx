@@ -1,3 +1,4 @@
+import { t } from './i18n/language'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
@@ -45,5 +46,5 @@ initializeAuth(tabStorage).then(async ({ authService, session }) => {
     </StrictMode>,
   )
 }).catch(() => {
-  document.getElementById('root')!.textContent = 'Unable to start the application. Please reload the page.'
+  document.getElementById('root')!.textContent = t('Unable to start the application. Please reload the page.')
 })

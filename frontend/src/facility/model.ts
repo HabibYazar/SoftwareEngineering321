@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.ts'
 import type { BedCounts } from '../analytics/model.ts'
 import type { BedStatus } from '../wards/inventory.ts'
 
@@ -26,7 +27,7 @@ export const spaceCategoryLabels: Record<SpaceCategory, string> = {
   OFFICE: 'Office / desk', RESTROOM: 'Restroom', OTHER: 'Other',
 }
 export const categoryLabel = (type: ElementType, category?: string) => !category ? undefined
-  : type === 'ZONE' ? zoneCategoryLabels[category as ZoneCategory] : type === 'SPACE' ? spaceCategoryLabels[category as SpaceCategory] : undefined
+  : type === 'ZONE' ? t(zoneCategoryLabels[category as ZoneCategory]) : type === 'SPACE' ? t(spaceCategoryLabels[category as SpaceCategory]) : undefined
 
 export interface Point { x: number; y: number }
 export interface Building { id: string; name: string; sortOrder: number; floorCount: number; version: number }

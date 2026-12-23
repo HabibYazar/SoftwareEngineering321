@@ -1,3 +1,4 @@
+import { language, t } from '../i18n/language.ts'
 import { phoneCountries, type PhoneCountry } from './phoneNumbers.ts'
 
 export interface PhoneCountryOption {
@@ -27,18 +28,30 @@ export const phoneCountryOptions: PhoneCountryOption[] = [
   })),
 ]
 
+/** Ekrandaki ülke adı; kayıtlı değer ülke kodudur. */
+export const countryName = ({ code, label }: Pick<PhoneCountryOption, 'code' | 'label'>) =>
+  code && language() === 'tr' ? turkishNames.of(code) ?? label : t(label)
+
 export function phoneCountryOption(code: PhoneCountry) {
   return phoneCountryOptions.find(option => option.code === code) ?? internationalPhoneOption
+}
+
+// Türkçe ekranda ülkeler Türkçe adlarına göre sıralanır; Türkiye ve uluslararası seçenek başta kalır.
+let turkishOrder: PhoneCountryOption[] | undefined
+export function countryList() {
+  if (language() !== 'tr') return phoneCountryOptions
+  const name = (option: PhoneCountryOption) => turkishNames.of(option.code) ?? option.label
+  return turkishOrder ??= [...phoneCountryOptions.slice(0, 2), ...phoneCountryOptions.slice(2).sort((a, b) => name(a).localeCompare(name(b), 'tr'))]
 }
 
 // "+90" veya "90" arama kodunun başıyla, diğer girdiler İngilizce/Türkçe ülke adı ya da ISO koduyla eşleşir.
 export function filterPhoneCountries(query: string) {
   const trimmed = query.trim()
-  if (!trimmed) return phoneCountryOptions
+  if (!trimmed) return countryList()
   if (/^\+?[\d\s]+$/.test(trimmed)) {
     const digits = trimmed.replace(/\D/g, '')
-    return phoneCountryOptions.filter(option => option.callingCode && option.callingCode.startsWith(digits))
+    return countryList().filter(option => option.callingCode && option.callingCode.startsWith(digits))
   }
   const folded = foldSearchText(trimmed)
-  return phoneCountryOptions.filter(option => option.search.includes(folded))
+  return countryList().filter(option => option.search.includes(folded))
 }
