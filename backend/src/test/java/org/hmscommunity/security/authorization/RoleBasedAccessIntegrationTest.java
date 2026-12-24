@@ -66,6 +66,10 @@ class RoleBasedAccessIntegrationTest {
         RESCHEDULE_APPOINTMENT(Permission.APPOINTMENT_RESCHEDULE,
             () -> post("/api/v1/appointments/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/reschedule")
                 .contentType(MediaType.APPLICATION_JSON).content("{}")),
+        CHECK_IN_APPOINTMENT(Permission.APPOINTMENT_CHECK_IN,
+            () -> post("/api/v1/appointments/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/check-in")),
+        MARK_NO_SHOW(Permission.APPOINTMENT_CHECK_IN,
+            () -> post("/api/v1/appointments/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/no-show")),
         START_ENCOUNTER(Permission.ENCOUNTER_MANAGE,
             () -> post("/api/v1/encounters").contentType(MediaType.APPLICATION_JSON).content("{}")),
         COMPLETE_ENCOUNTER(Permission.ENCOUNTER_MANAGE,

@@ -2139,4 +2139,11 @@ export const tr: Record<string, string> = {
   'Request path': 'İstek yolu',
   'Not the assigned physician': 'Atanmış hekim değil',
   'Password change required': 'Parola değişikliği gerekli',
+  // US-16 (#361): No-Show and arrival
+  'No-Show': 'Gelmedi',
+  'Mark as No-Show?': 'Gelmedi olarak işaretlensin mi?',
+  'Record that {0} did not come to the appointment at {1}. The patient can still be checked in later today.': '{0} adlı hastanın {1} randevusuna gelmediği kaydedilecek. Hasta bugün daha sonra gelirse yine kabul edilebilir.',
+  'Mark No-Show': 'Gelmedi olarak işaretle',
+  '{0}{1} marked as No-Show.': '{0}{1} gelmedi olarak işaretlendi.',
+  '{0}{1} checked in and marked Waiting.': '{0}{1} kabul edildi ve Bekliyor durumuna alındı.',
 }

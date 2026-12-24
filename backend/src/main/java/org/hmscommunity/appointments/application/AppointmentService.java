@@ -109,6 +109,35 @@ public class AppointmentService {
     }
 
     /**
+     * US-16 (#112, #361): records that the patient has arrived; the appointment becomes WAITING. Allowed for a
+     * SCHEDULED appointment, and for a NO_SHOW one when the patient comes late or was marked by mistake; in both
+     * cases only on the day of the appointment in the hospital time zone (FR-16.6, FR-16.11). Otherwise 409.
+     */
+    public Appointment checkIn(UUID appointmentId, AuthenticatedStaff actor) {
+        Appointment appointment = appointments.findForUpdate(appointmentId).orElseThrow(AppointmentNotFoundException::new);
+        if (appointment.status() != AppointmentStatus.SCHEDULED && appointment.status() != AppointmentStatus.NO_SHOW) {
+            throw new AppointmentStateException(appointment.status());
+        }
+        ZoneId zone = appointments.hospitalZone();
+        if (!appointment.startsAt().atZone(zone).toLocalDate().equals(clock.instant().atZone(zone).toLocalDate())) {
+            throw new AppointmentStateException("Arrival can only be recorded on the day of the appointment.");
+        }
+        return appointments.changeStatus(appointmentId, AppointmentStatus.WAITING, actor);
+    }
+
+    /**
+     * US-16 (#361): records that the patient did not come (SCHEDULED -> NO_SHOW). 409 for any other status and
+     * before the start time. Past appointments are never marked automatically (FR-15.10).
+     */
+    public Appointment markNoShow(UUID appointmentId, AuthenticatedStaff actor) {
+        Appointment appointment = requireScheduled(appointmentId);
+        if (appointment.startsAt().isAfter(clock.instant())) {
+            throw new AppointmentStateException("The appointment time has not passed yet.");
+        }
+        return appointments.changeStatus(appointmentId, AppointmentStatus.NO_SHOW, actor);
+    }
+
+    /**
      * US-13 (#98): randevuyu aynı doktorun başka bir boş slotuna taşır. US-11 ile aynı uygunluk kuralları geçerlidir
      * ve yalnızca SCHEDULED randevu taşınabilir. Hata durumunda özgün randevu değişmeden kalır.
      */

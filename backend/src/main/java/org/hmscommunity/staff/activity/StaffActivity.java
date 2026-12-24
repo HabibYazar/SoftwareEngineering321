@@ -43,6 +43,6 @@ public record StaffActivity(LocalDate from, LocalDate to, Instant generatedAt, L
         }
     }
 
-    public record AppointmentTotals(int total, int scheduled, int inExamination, int completed, int cancelled) {
+    public record AppointmentTotals(int total, int scheduled, int waiting, int inExamination, int completed, int cancelled, int noShow) {
     }
 }

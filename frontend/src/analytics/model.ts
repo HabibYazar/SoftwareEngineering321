@@ -4,7 +4,8 @@ import type { DateRange } from '../components/dateRange.ts'
 export interface BedCounts {
   total: number; available: number; occupied: number; cleaning: number; outOfService: number; occupancyRate: number | null
 }
-export interface StatusTotals { total: number; scheduled: number; inExamination: number; completed: number; cancelled: number }
+/** US-16 (#361): Waiting and No-Show are counted on their own and are part of the total. */
+export interface StatusTotals { total: number; scheduled: number; waiting: number; inExamination: number; completed: number; cancelled: number; noShow: number }
 export type AlertSeverity = 'CRITICAL' | 'WARNING' | 'INFO'
 export type Coverage = number[]
 
@@ -73,7 +74,9 @@ export const availabilityKeys = Object.keys(availabilityLabels) as Availability[
 export const appointmentStatuses = [
   { key: 'completed', label: 'Completed', color: 'var(--status-completed)' },
   { key: 'inExamination', label: 'In Examination', color: 'var(--status-active)' },
+  { key: 'waiting', label: 'Waiting', color: 'var(--status-cleaning)' },
   { key: 'scheduled', label: 'Scheduled', color: 'var(--status-scheduled)' },
+  { key: 'noShow', label: 'No-show', color: 'var(--status-occupied)' },
   { key: 'cancelled', label: 'Cancelled', color: 'var(--status-cancelled)' },
 ] as const satisfies readonly { key: keyof StatusTotals; label: string; color: string }[]
 
