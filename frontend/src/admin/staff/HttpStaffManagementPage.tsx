@@ -1,9 +1,9 @@
-import { language, t } from '../../i18n/language'
+import { language, t, words } from '../../i18n/language'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { availabilityColors, availabilityKeys, availabilityLabels, type AnalyticsService, type Availability, type DoctorActivity } from '../../analytics/model'
 import '../../analytics/analytics.css'
 import { staffManagementPath, workingHoursPath } from '../../auth/routing'
-import type { Permission } from '../../auth/permissions'
+import { permissionNames, type Permission } from '../../auth/permissions'
 import { isPhysicianRole, roles, type Role } from '../../auth/types'
 import { ChartCard, Kpi } from '../../components/charts/ChartCard'
 import { BarList, ChartEmpty, DonutChart } from '../../components/charts/Charts'
@@ -111,9 +111,8 @@ export function HttpStaffManagementPage({ service, analytics, username, can, can
 
   function toggle(account: ApiStaffAccount) {
     const active = account.status !== 'ACTIVE'
-    const label = active ? t('Activate') : t('Deactivate')
-    confirm({ title: t('{0} staff account?', label), description: active ? t('{0} will be able to sign in again.', account.displayName)
-      : t('{0} will be signed out and cannot sign in until the account is activated again.', account.displayName), action: t(label), danger: !active },
+    confirm({ title: active ? t('Activate the staff account?') : t('Deactivate the staff account?'), description: active ? t('{0} will be able to sign in again.', account.displayName)
+      : t('{0} will be signed out and cannot sign in until the account is activated again.', account.displayName), action: active ? t('Activate') : t('Deactivate'), danger: !active },
     () => void operate(signal => service.setActive(account.id, active, signal), t('Account status updated.')))
   }
 
@@ -136,8 +135,8 @@ export function HttpStaffManagementPage({ service, analytics, username, can, can
       : <ResourceState resource={departmentResource} label={t('departments')} />)}
     {view === 'permissions' && (matrix ? <RolePermissionEditor matrix={matrix} busy={action.busy || matrixResource.state.status !== 'success'}
       onChange={(role, code, enabled) => {
-        const label = enabled ? t('Grant') : t('Revoke')
-        confirm({ title: t('{0} role permission?', label), description: enabled ? t('Grant {0} for {1}.', code, labelRole(role)) : t('Revoke {0} for {1}.', code, labelRole(role)), action: enabled ? t('Grant permission') : t('Revoke permission'), danger: !enabled },
+        const name = t(matrix.permissions.find(item => item.code === code)?.description ?? permissionNames[code] ?? words(code))
+        confirm({ title: enabled ? t('Grant the role permission?') : t('Revoke the role permission?'), description: enabled ? t('Grant “{0}” for {1}.', name, labelRole(role)) : t('Revoke “{0}” for {1}.', name, labelRole(role)), action: enabled ? t('Grant permission') : t('Revoke permission'), danger: !enabled },
           () => void operate(signal => service.setRolePermission(role, code, enabled, signal), t('Role permissions updated.'))
             .then(saved => { if (saved) onPermissionsChange?.() }))
       }} /> : <ResourceState resource={matrixResource} label={t('role permissions')} />)}

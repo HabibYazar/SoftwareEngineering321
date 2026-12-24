@@ -81,7 +81,7 @@ export const appointmentStatuses = [
 export const bedStates = [
   { key: 'occupied', status: 'OCCUPIED', label: 'Occupied', color: 'var(--status-occupied)' },
   { key: 'cleaning', status: 'CLEANING', label: 'Cleaning', color: 'var(--status-cleaning)' },
-  { key: 'available', status: 'AVAILABLE', label: 'Available', color: 'var(--status-available)' },
+  { key: 'available', status: 'AVAILABLE', label: 'Available|bed', color: 'var(--status-available)' },
   { key: 'outOfService', status: 'OUT_OF_SERVICE', label: 'Maintenance', color: 'var(--status-maintenance)' },
 ] as const satisfies readonly { key: keyof BedCounts; status: string; label: string; color: string }[]
 

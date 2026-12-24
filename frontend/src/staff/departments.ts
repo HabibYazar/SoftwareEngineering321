@@ -8,11 +8,11 @@ export interface Department { id: string; name: string }
 export interface DepartmentService { list(signal?: AbortSignal): Promise<Department[]> }
 
 const messages = {
-  response: 'The departments endpoint returned an unexpected response.',
-  access: 'You do not have access to the departments endpoint.',
-  unavailable: 'The departments endpoint is unavailable in this backend.',
-  network: 'Unable to reach the departments endpoint.',
-  server: 'The departments endpoint is temporarily unavailable.',
+  response: 'The department list could not be read. Try again.',
+  access: 'You do not have permission to view departments.',
+  unavailable: 'Departments are not available in this release.',
+  network: 'Unable to load departments. Check your connection.',
+  server: 'Departments are temporarily unavailable.',
 }
 
 export class DepartmentError extends Error {

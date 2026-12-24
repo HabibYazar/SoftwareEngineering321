@@ -98,7 +98,7 @@ export function PatientProfilePage({ patientId, sprint, registerHeader, onClinic
     {record.status === 'success' && !error && <Card className="patient-identity">
       <span className="feature-icon"><Icon name="staff" /></span>
       <div><h2>{record.data.firstName} {record.data.lastName}</h2>
-        <p>{t('T.C. Kimlik No')} <bdi>{record.data.nationalId}</bdi></p>
+        <p>{t('National ID (T.C. Kimlik No)')} <bdi>{record.data.nationalId}</bdi></p>
       </div>
       <span className="status-chip">{t(record.data.conditionLevel)}</span>
     </Card>}
@@ -141,7 +141,7 @@ export function ReadOnlyPatientDetails({ patient, historyAction }: { patient: Pa
       <dl className="registration-fields">
         <ReadOnlyField label={t('First name')}>{patient.firstName}</ReadOnlyField>
         <ReadOnlyField label={t('Last name')}>{patient.lastName}</ReadOnlyField>
-        <ReadOnlyField label={t('T.C. Kimlik No')}>{patient.nationalId}</ReadOnlyField>
+        <ReadOnlyField label={t('National ID (T.C. Kimlik No)')}>{patient.nationalId}</ReadOnlyField>
         <ReadOnlyField label={t('Date of birth')}><time dateTime={patient.dateOfBirth}>{formatDateOnly(patient.dateOfBirth)}</time></ReadOnlyField>
         <ReadOnlyField label={t('Gender')}>{isSupportedGender(patient.gender) ? t(genderOptions.find(option => option.value === patient.gender)!.label) : patient.gender}</ReadOnlyField>
         <ReadOnlyField label={t('Phone number')}><PhoneText value={patient.phone} /></ReadOnlyField>
@@ -248,7 +248,7 @@ function ProfileForm({ initial, service, onDirtyChange, onSavingChange, onSaved,
     </div>}
     <form ref={form} className="registration-form" autoComplete="off" noValidate onSubmit={submit} aria-busy={saving}>
       <PatientDetailFields {...fields} identity={<dl className="profile-identity">
-        <dt>{t('T.C. Kimlik No (read only)')}</dt>
+        <dt>{t('National ID (T.C. Kimlik No), read only')}</dt>
         <dd>{patient.nationalId}</dd>
       </dl>} />
       {/* Mevcut yakın yalnızca açıkça kaldırma seçilirse güncellemeden çıkarılır. */}

@@ -6,7 +6,7 @@ import { Alert, Button } from '../../components/ui'
 import { useResource } from '../../components/useResource'
 import { workflowMessage } from '../../sprintWorkflows/http'
 import type { ApiAuditChange, ApiAuditDetails, ApiAuditService } from '../httpAdminService'
-import { words } from './auditModel'
+import { fieldName, fieldValue, words } from './auditModel'
 import { AuditResultLabel } from './HttpAuditLogsPage'
 
 export function AuditDetailsDialog({ service, id, roleName, onClose }: {
@@ -23,7 +23,7 @@ export function AuditDetailsDialog({ service, id, roleName, onClose }: {
 }
 
 const hidden = () => <span className="audit-hidden">{t('Hidden')}</span>
-const value = (change: ApiAuditChange, text?: string | null) => change.masked ? hidden() : text === null || text === undefined || text === '' ? <span className="muted">{t('Empty')}</span> : text
+const value = (change: ApiAuditChange, text?: string | null) => change.masked ? hidden() : text === null || text === undefined || text === '' ? <span className="muted">{t('Empty')}</span> : fieldValue(change.field, text)
 
 function Details({ event, roleName }: { event: ApiAuditDetails; roleName: (role: string) => string }) {
   const masked = event.changes.some(item => item.masked) || event.information.some(item => item.masked)
@@ -33,7 +33,7 @@ function Details({ event, roleName }: { event: ApiAuditDetails; roleName: (role:
       <dt>{t('Timestamp')}</dt><dd><time dateTime={event.occurredAt}>{formatTimestamp(event.occurredAt)}</time></dd>
       <dt>{t('User')}</dt><dd>{event.actor ?? t('System')}</dd>
       <dt>{t('User role')}</dt><dd>{event.actorRole ? roleName(event.actorRole) : '–'}</dd>
-      <dt>{t('Action')}</dt><dd>{t(event.description ?? words(event.action))}<br /><code>{event.action}</code></dd>
+      <dt>{t('Action')}</dt><dd>{t(event.description ?? words(event.action))}</dd>
       <dt>{t('Module')}</dt><dd>{words(event.category)}</dd>
       <dt>{t('Entity')}</dt><dd>{event.entityType ? words(event.entityType) : '–'}</dd>
       <dt>{t('Entity ID')}</dt><dd>{event.entityId ? <code>{event.entityId}</code> : '–'}</dd>
@@ -43,13 +43,13 @@ function Details({ event, roleName }: { event: ApiAuditDetails; roleName: (role:
     {event.changes.length > 0 && <><h3>{t('Changes')}</h3>
       <div className="table-scroll" role="region" aria-label={t('Changed values')} tabIndex={0}><table className="data-table audit-diff">
         <thead><tr><th scope="col">{t('Changed Field')}</th><th scope="col">{t('Previous Value')}</th><th scope="col">{t('Updated Value')}</th></tr></thead>
-        <tbody>{event.changes.map(change => <tr key={change.field}><th scope="row">{words(change.field)}</th>
+        <tbody>{event.changes.map(change => <tr key={change.field}><th scope="row">{fieldName(change.field, event.entityType)}</th>
           <td data-side="before">{value(change, change.before)}</td><td data-side="after">{value(change, change.after)}</td></tr>)}</tbody></table></div></>}
     {event.fields.length > 0 && <><h3>{t('Recorded Fields')}</h3>
-      <ul className="department-names">{event.fields.map(field => <li key={field}><span className="status-chip">{words(field)}</span></li>)}</ul></>}
+      <ul className="department-names">{event.fields.map(field => <li key={field}><span className="status-chip">{fieldName(field, event.entityType)}</span></li>)}</ul></>}
     {event.information.length > 0 && <><h3>{event.result === 'SUCCESS' ? t('Additional Information') : t('Error Details')}</h3>
-      <dl className="detail-list">{event.information.map(item => <div key={item.name} className="detail-row"><dt>{words(item.name)}</dt><dd>{item.masked ? hidden() : item.value ?? '–'}</dd></div>)}</dl></>}
+      <dl className="detail-list">{event.information.map(item => <div key={item.name} className="detail-row"><dt>{fieldName(item.name, event.entityType)}</dt><dd>{item.masked ? hidden() : item.value ? fieldValue(item.name, item.value) : '–'}</dd></div>)}</dl></>}
     {!event.changes.length && !event.fields.length && !event.information.length && <p className="muted">{t('No field changes were recorded for this event.')}</p>}
-    <p className="field-hint">{masked && t('Patient, contact and security values are hidden.') + ' '}{t('HTTP method, endpoint and correlation ID are not part of the audit log.')}</p>
+    {masked && <p className="field-hint">{t('Patient, contact and security values are hidden.')}</p>}
   </>
 }

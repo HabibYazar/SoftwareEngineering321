@@ -24,7 +24,7 @@ export function PatientResultList({ patients, role, granted }: { patients: Searc
             <p className="muted">{t('Condition level: {0}', lower(t(words(patient.conditionLevel))))}</p>
           </div>
         </div>
-        {patient.nationalId && <p className="muted">{t('T.C. Kimlik No')} <span>{patient.nationalId}</span></p>}
+        {patient.nationalId && <p className="muted">{t('National ID (T.C. Kimlik No)')} <span>{patient.nationalId}</span></p>}
         {canView && <div className="admin-actions">
           <a className="button button--tertiary" href={'#' + profilePath(patient.id)}
             aria-label={profileLabel + ': ' + patient.firstName + ' ' + patient.lastName}>{profileLabel} <Icon name="arrow" /></a>

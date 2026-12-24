@@ -22,7 +22,7 @@ export class AuthError extends Error {
       invalid: t('Invalid username or password.'),
       request: t('Unable to sign in. Please check your details and try again.'),
       forbidden: t('You do not have permission to sign in.'),
-      pending: t('Staff sign-in is unavailable because the backend database is not configured.'),
+      pending: t('Staff sign-in is unavailable because the database is not configured.'),
       network: t('Unable to reach the server. Check your connection and try again.'),
       server: t('The sign-in service is unavailable. Please try again later.'),
       response: t('The server returned an unexpected response. Please try again later.'),

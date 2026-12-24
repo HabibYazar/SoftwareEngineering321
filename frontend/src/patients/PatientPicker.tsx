@@ -44,8 +44,8 @@ export function PatientPicker({ service, disabled, selected, onSelect }: {
     <form className="patient-picker-search" role="search" aria-label={t('Find a patient')} onSubmit={submit} noValidate>
       <SelectField label={t('Search by')} value={mode} disabled={disabled} onChange={event => {
         setMode(event.target.value as SearchMode); setText(''); clearSelection()
-      }}><option value="name">{t('Patient name')}</option><option value="nationalId">{t('National ID')}</option></SelectField>
-      <TextField label={mode === 'name' ? t('Patient name') : t('National ID')} type="search" error={error} value={text} disabled={disabled}
+      }}><option value="name">{t('Patient name')}</option><option value="nationalId">{t('National ID (T.C. Kimlik No)')}</option></SelectField>
+      <TextField label={mode === 'name' ? t('Patient name') : t('National ID (T.C. Kimlik No)')} type="search" error={error} value={text} disabled={disabled}
         inputMode={mode === 'nationalId' ? 'numeric' : undefined} onChange={event => { setText(event.target.value); clearSelection() }} />
       <Button type="submit" variant="secondary" disabled={disabled} loading={state.status === 'loading'}><Icon name="search" /> {t('Search')}</Button>
     </form>

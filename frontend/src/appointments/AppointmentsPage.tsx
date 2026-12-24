@@ -127,10 +127,10 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
               setClinician('')
               resetSelection()
             }}>
-            {historyMode ? t('Back to active doctors') : t('Find appointments of historical doctors')}
+            {historyMode ? t('Back to active doctors') : t('Search the appointments of all doctors')}
           </Button>}
           {historyMode && <p className="muted">
-            {t('Historical lookup only. Appointments can be viewed and cancelled; new bookings and rescheduling are unavailable in this mode.')}
+            {t('This view is for searching only. Appointments can be viewed and cancelled; new bookings and rescheduling are unavailable in this view.')}
           </p>}
           <div className="booking-fields">
             {!historyMode && <Resource resource={departments} loading={t('Loading departments…')}>{rows => rows.length ?
@@ -138,7 +138,7 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
                 setDepartment(event.target.value); setClinician(''); resetSelection()
               }}><option value="">{t('Select a department')}</option>{rows.map(row => <option key={row.id}>{row.name}</option>)}</SelectField>
               : <p role="status">{t('No active departments are available.')}</p>}</Resource>}
-            {historyMode && <Resource resource={historicalDoctors} loading={t('Loading historical doctors…')}>
+            {historyMode && <Resource resource={historicalDoctors} loading={t('Loading all doctors…')}>
               {rows => <SelectField label={t('Doctor with appointment history')}
                 value={clinician} disabled={action.busy}
                 onChange={event => { setClinician(event.target.value); resetSelection() }}>

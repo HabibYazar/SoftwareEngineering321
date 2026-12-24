@@ -109,7 +109,7 @@ test('the sidebar shows a newly granted page and drops a revoked one', async () 
   assert.deepEqual(menu(without('Nurse', 'WARD_OCCUPANCY_VIEW')).slice(2), ['/wards/admissions', '/wards/management'])
   assert.deepEqual(menu([]).slice(2), [])
   const notice = renderToStaticMarkup(createElement(MissingPermission, { permissions: ['viewDoctors'], subject: 'Managing departments' }))
-  assert.match(notice, /Managing departments also needs DOCTOR_DIRECTORY_VIEW\. Ask an administrator/)
+  assert.match(notice, /Managing departments also needs “List departments and doctors by department”\. Ask an administrator/)
 })
 
 test('changing permissions keeps the same session object and an in-flight 401 still ends that sign-in', async () => {
@@ -244,8 +244,8 @@ test('appointment, admission and ward pages show only the actions the role curre
   const page = access => renderToStaticMarkup(createElement(AppointmentsPage, { service, examinations: null, demo: false, access }))
   const cancelOnly = page({ view: false, book: false, cancel: true, reschedule: false, checkIn: false, findPatients: true })
   assert.doesNotMatch(cancelOnly, /Book an Appointment|Book appointment|Select a doctor and date to view appointments/)
-  assert.match(cancelOnly, /Selecting an existing appointment also needs APPOINTMENT_VIEW/)
-  assert.match(page({ ...all, findPatients: false }), /Booking an appointment also needs PATIENT_VIEW/)
+  assert.match(cancelOnly, /Selecting an existing appointment also needs “View any physician(?:'|&#x27;)s daily appointments”/)
+  assert.match(page({ ...all, findPatients: false }), /Booking an appointment also needs “View patient information”/)
   assert.match(page(all), /Book an Appointment/)
   // Backend'de geliş kaydı yoksa sayfa bu işlemi vaat etmez.
   assert.doesNotMatch(page(all), /check in/i)
@@ -257,7 +257,7 @@ test('appointment, admission and ward pages show only the actions the role curre
   const admissions = { list: async () => [], availableBeds: async () => [], patients: async () => [], admit: async () => assert.fail(),
     discharge: async () => assert.fail() }
   const admit = renderToStaticMarkup(createElement(AdmissionsPage, { service: admissions, demo: false, canManage: true, canViewBeds: false }))
-  assert.match(admit, /Admitting a patient also needs WARD_OCCUPANCY_VIEW/)
+  assert.match(admit, /Admitting a patient also needs “View wards and bed occupancy”/)
   assert.doesNotMatch(admit, /Admit a Patient/)
   assert.match(renderToStaticMarkup(createElement(AdmissionsPage, { service: admissions, demo: false, canManage: true })), /Admit a Patient/)
   assert.doesNotMatch(renderToStaticMarkup(createElement(WardInventoryPage, { demo: false, canManage: true, canChangeStatus: false })),
@@ -274,7 +274,7 @@ test('staff management loads and shows only the sections whose permission the ro
   const matrixOnly = render('manageRolePermissions')
   assert.match(matrixOnly, /Loading role permissions/)
   assert.doesNotMatch(matrixOnly, /Loading staff accounts|Loading departments|Add staff|aria-label="View"/)
-  assert.match(render('manageDepartments'), /Managing departments also needs DOCTOR_DIRECTORY_VIEW/)
+  assert.match(render('manageDepartments'), /Managing departments also needs “List departments and doctors by department”/)
   const everything = render('manageDemoStaff', 'manageDepartments', 'manageRolePermissions', 'viewDoctors')
   assert.match(everything, /Loading staff accounts/)
   assert.match(everything, /Add staff/)
