@@ -3,7 +3,7 @@ import { isDateOnly } from '../components/dateOnly.ts'
 import { isPatientId } from '../patients/validation.ts'
 import { assertResponse, httpJson, jsonBody, listOf, object, pathId, WorkflowError } from '../sprintWorkflows/http.ts'
 import type { WardService } from '../sprintWorkflows/model.ts'
-import type { Admission, AdmissionsService } from './model.ts'
+import type { Admission, AdmissionDetails, AdmissionsService } from './model.ts'
 
 type AdmissionDto = Admission & { patientId: string; bedId: string; wardId: string }
 const timestamp = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value))
@@ -13,7 +13,14 @@ function isAdmission(row: unknown): row is AdmissionDto {
     && isPatientId(row.bedId) && typeof row.patientName === 'string' && typeof row.wardName === 'string'
     && typeof row.bedLabel === 'string' && timestamp(row.admittedAt)
     && (row.dischargedAt === undefined || timestamp(row.dischargedAt) && Date.parse(row.dischargedAt) >= Date.parse(row.admittedAt))
+    && (row.responsiblePhysicianId === undefined || isPatientId(row.responsiblePhysicianId) && typeof row.responsiblePhysicianName === 'string')
+    && (row.reason === undefined || typeof row.reason === 'string')
+    && (row.dischargeSummary === undefined || typeof row.dischargeSummary === 'string' && row.dischargedAt !== undefined)
 }
+
+// #361: the server trims the texts; the request carries them as typed.
+const detailsBody = ({ reason, responsiblePhysicianId }: AdmissionDetails) =>
+  ({ reason, responsiblePhysicianId: pathId(responsiblePhysicianId) })
 
 export function createHttpAdmissionsService(read: typeof fetch, manage: typeof fetch, wards: WardService): AdmissionsService {
   return {
@@ -39,16 +46,30 @@ export function createHttpAdmissionsService(read: typeof fetch, manage: typeof f
           id: bed.id, name: bed.label, wardId: ward.id, wardName: ward.name,
         })))
     },
-    async admit(patientId, bedId, signal) {
+    async admit(patientId, bedId, signal, details) {
       const row = await httpJson(manage, '/admissions', {
-        method: 'POST', signal, ...jsonBody({ patientId: pathId(patientId), bedId: pathId(bedId) }),
+        method: 'POST', signal, ...jsonBody({ patientId: pathId(patientId), bedId: pathId(bedId), ...(details ? detailsBody(details) : {}) }),
       })
       assertResponse(isAdmission(row) && row.patientId === patientId && row.bedId === bedId && row.dischargedAt === undefined)
       return row
     },
-    async discharge(id, signal) {
-      const row = await httpJson(manage, '/admissions/' + pathId(id) + '/discharge', { method: 'POST', signal })
+    async discharge(id, signal, dischargeSummary) {
+      const row = await httpJson(manage, '/admissions/' + pathId(id) + '/discharge', {
+        method: 'POST', signal, ...(dischargeSummary === undefined ? {} : jsonBody({ dischargeSummary })),
+      })
       assertResponse(isAdmission(row) && row.id === id && row.dischargedAt)
+      return row
+    },
+    async physicians(signal) {
+      return listOf(await httpJson(manage, '/admissions/physicians', { signal }),
+        (row): row is { id: string; displayName: string; role: string } =>
+          object(row) && isPatientId(row.id) && typeof row.displayName === 'string' && Boolean(row.displayName.trim()) && typeof row.role === 'string')
+        .map(({ id, displayName, role }) => ({ id, name: displayName, role }))
+    },
+    async updateDetails(id, details, signal) {
+      const row = await httpJson(manage, '/admissions/' + pathId(id), { method: 'PUT', signal, ...jsonBody(detailsBody(details)) })
+      assertResponse(isAdmission(row) && row.id === id && row.dischargedAt === undefined
+        && row.responsiblePhysicianId === details.responsiblePhysicianId)
       return row
     },
   }
