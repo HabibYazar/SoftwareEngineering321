@@ -185,13 +185,13 @@ class PostgresFacilityMapTest extends PostgresAppointmentSupport {
     void admissionDischargeAndCleaningAppearOnTheMapAtOnce() throws Exception {
         saveMap(0, List.of(room(null, "Z-01"), bed()));
 
-        String admission = body(call(post("/api/v1/admissions"), nurse, Map.of("patientId", patientId.toString(), "bedId", bedId.toString()))
+        String admission = body(call(post("/api/v1/admissions"), nurse, admission(bedId))
             .andExpect(status().isCreated())).get("id").asText();
         assertThat(ofType(map(nurse), "BED").get("bed").get("status").asText()).isEqualTo("OCCUPIED");
         JsonNode occupied = body(call(get("/api/v1/beds/" + bedId), nurse, null).andExpect(status().isOk()));
         assertThat(occupied.get("admission").get("patientId").asText()).isEqualTo(patientId.toString());
 
-        call(post("/api/v1/admissions/" + admission + "/discharge"), nurse, null).andExpect(status().isOk());
+        call(post("/api/v1/admissions/" + admission + "/discharge"), nurse, Map.of("dischargeSummary", "Sentetik taburcu özeti")).andExpect(status().isOk());
         assertThat(ofType(map(nurse), "BED").get("bed").get("status").asText()).isEqualTo("CLEANING");
         String cleaner = login(StaffRole.CLEANING_STAFF);
         assertThat(ofType(map(cleaner), "BED").get("bed").get("status").asText()).isEqualTo("CLEANING");
@@ -305,7 +305,7 @@ class PostgresFacilityMapTest extends PostgresAppointmentSupport {
         call(put(departmentPath), admin, Map.of("departmentId", department.toString())).andExpect(status().isNoContent());
         call(put(departmentPath), admin, Map.of("departmentId", UUID.randomUUID().toString())).andExpect(status().is4xxClientError());
         UUID second = created(post("/api/v1/wards/" + wardId + "/beds"), Map.of("label", "H-2"));
-        call(post("/api/v1/admissions"), nurse, Map.of("patientId", patientId.toString(), "bedId", second.toString()))
+        call(post("/api/v1/admissions"), nurse, admission(second))
             .andExpect(status().isCreated());
 
         JsonNode capacity = body(call(get("/api/v1/bed-capacity"), nurse, null).andExpect(status().isOk()));
@@ -415,7 +415,7 @@ class PostgresFacilityMapTest extends PostgresAppointmentSupport {
     @Test
     void removingABedFromTheMapKeepsTheBedRecordAndItsAdmission() throws Exception {
         saveMap(0, List.of(room(null, "Z-01"), bed()));
-        call(post("/api/v1/admissions"), nurse, Map.of("patientId", patientId.toString(), "bedId", bedId.toString()))
+        call(post("/api/v1/admissions"), nurse, admission(bedId))
             .andExpect(status().isCreated());
 
         saveMap(1, List.of(room(null, "Z-01")));
@@ -479,5 +479,11 @@ class PostgresFacilityMapTest extends PostgresAppointmentSupport {
         call(get("/api/v1/facility/floors"), login(StaffRole.LAB_TECHNICIAN), null).andExpect(status().isForbidden());
         call(post("/api/v1/facility/floors"), admin, Map.of("building", " ", "name", "Y", "level", 0)).andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("building"));
+    }
+
+    /** #361 (FR-23.10): yeni yatışta neden ve sorumlu hekim zorunludur. */
+    private Map<String, String> admission(UUID bed) {
+        return Map.of("patientId", patientId.toString(), "bedId", bed.toString(), "reason", "Sentetik yatış nedeni",
+            "responsiblePhysicianId", physician.staffMemberId().toString());
     }
 }

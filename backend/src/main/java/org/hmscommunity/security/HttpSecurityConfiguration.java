@@ -190,9 +190,12 @@ public class HttpSecurityConfiguration {
                 // US-23 (#299): yatış ve taburcu; hasta araması yatış formu içindir.
                 .requestMatchers(HttpMethod.GET, "/api/v1/admissions")
                     .hasAuthority(Permission.ADMISSION_VIEW.authority())
-                .requestMatchers(HttpMethod.GET, "/api/v1/admissions/patient-lookup")
+                .requestMatchers(HttpMethod.GET, "/api/v1/admissions/patient-lookup", "/api/v1/admissions/physicians")
                     .hasAuthority(Permission.ADMISSION_MANAGE.authority())
                 .requestMatchers(HttpMethod.POST, "/api/v1/admissions", "/api/v1/admissions/*/discharge")
+                    .hasAuthority(Permission.ADMISSION_MANAGE.authority())
+                // #361: yatış nedeni ve sorumlu hekim yatış sürerken değiştirilir.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/admissions/*")
                     .hasAuthority(Permission.ADMISSION_MANAGE.authority())
                 // Açıkça tanımlanmamış her yol reddedilir (varsayılan olarak kapalı):
                 // anonim istek 401, kimliği doğrulanmış istek 403 alır.

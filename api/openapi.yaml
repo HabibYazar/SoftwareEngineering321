@@ -1434,6 +1434,8 @@ paths:
         Requires ADMISSION_VIEW (Physician, Doctor, Nurse, Receptionist, Administrator). Open
         admissions with the patient's name (Nurses hold no PATIENT_VIEW), ward, bed and admission
         time, ordered by ward and bed. Every listed patient is audited (RECORD_VIEW, ADMISSIONS).
+        The responsible physician is returned to every reader; `reason` only to accounts that also
+        hold ADMISSION_MANAGE (#361, FR-23.11: not to the Receptionist).
       responses:
         '200':
           description: Open admissions
@@ -1454,6 +1456,10 @@ paths:
         AVAILABLE in a ward in use (409 BED_NOT_AVAILABLE) and the patient must not have an open
         admission (409 ADMISSION_STATE_CONFLICT). The database records the time and the staff
         member and puts the bed in OCCUPIED. Unknown patient or bed: 404. Audited.
+
+        #361 (FR-23.10): `reason` (1-1000 characters) and `responsiblePhysicianId` are required.
+        The physician must be a Physician or Doctor with an active account (400 NotAllowed).
+        Admissions created before V31 may have neither. The audit record keeps only field names.
       requestBody:
         required: true
         content:
@@ -1480,18 +1486,75 @@ paths:
         Requires ADMISSION_MANAGE. Records the discharge time and staff member and puts the bed in
         CLEANING; it takes the next patient only after it is marked AVAILABLE (US-24). A second
         discharge returns 409 ADMISSION_STATE_CONFLICT. Audited.
+
+        #361 (FR-23.10): `dischargeSummary` (1-4000 characters) is required and is written only
+        together with the discharge; afterwards no detail of the admission changes.
       parameters:
         - $ref: '#/components/parameters/admissionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Discharge' }
       responses:
         '200':
           description: Closed admission
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Admission' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admissions/{admissionId}:
+    put:
+      tags: [Inpatient]
+      operationId: updateAdmissionDetails
+      summary: Correct the reason or hand the patient over to another physician (US-23, #361)
+      description: |
+        Requires ADMISSION_MANAGE. Replaces `reason` and `responsiblePhysicianId` of an open
+        admission (FR-23.8); a discharged admission returns 409 ADMISSION_STATE_CONFLICT. A new
+        physician must be a Physician or Doctor with an active account; the recorded one may be kept
+        after the account was closed. Audited with field names only.
+      parameters:
+        - $ref: '#/components/parameters/admissionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdmissionDetails' }
+      responses:
+        '200':
+          description: Open admission with the new details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Admission' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admissions/physicians:
+    get:
+      tags: [Inpatient]
+      operationId: listAdmissionPhysicians
+      summary: Physicians who can be responsible for an admission (US-23, #361)
+      description: |
+        Requires ADMISSION_MANAGE. Physicians and Doctors with an active account, ordered by name:
+        id, display name and role only.
+      responses:
+        '200':
+          description: Selectable physicians
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AdmissionPhysician' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /admissions/patient-lookup:
     get:
@@ -2481,10 +2544,30 @@ components:
         waitingSince: { type: string, format: date-time }
     NewAdmission:
       type: object
-      required: [patientId, bedId]
+      required: [patientId, bedId, reason, responsiblePhysicianId]
       properties:
         patientId: { type: string, format: uuid }
         bedId: { type: string, format: uuid }
+        reason: { type: string, minLength: 1, maxLength: 1000, description: Leading and trailing spaces are removed }
+        responsiblePhysicianId: { type: string, format: uuid, description: Staff member id of an active Physician or Doctor }
+    AdmissionDetails:
+      type: object
+      required: [reason, responsiblePhysicianId]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+        responsiblePhysicianId: { type: string, format: uuid }
+    Discharge:
+      type: object
+      required: [dischargeSummary]
+      properties:
+        dischargeSummary: { type: string, minLength: 1, maxLength: 4000 }
+    AdmissionPhysician:
+      type: object
+      required: [id, displayName, role]
+      properties:
+        id: { type: string, format: uuid, description: Staff member id }
+        displayName: { type: string }
+        role: { type: string }
     Admission:
       type: object
       required: [id, patientId, patientName, wardId, wardName, bedId, bedLabel, admittedAt, admittedBy]
@@ -2500,6 +2583,10 @@ components:
         admittedBy: { type: string, description: Display name of the staff member }
         dischargedAt: { type: string, format: date-time, description: Absent while the admission is open }
         dischargedBy: { type: string }
+        responsiblePhysicianId: { type: string, format: uuid, description: Absent on admissions created before V31 }
+        responsiblePhysicianName: { type: string }
+        reason: { type: string, description: Only for accounts with ADMISSION_MANAGE (#361) }
+        dischargeSummary: { type: string, description: After the discharge; only for accounts with ADMISSION_MANAGE (#361) }
     ShiftType:
       type: string
       enum: [ON_CALL, DAY, NIGHT]
