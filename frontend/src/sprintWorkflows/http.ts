@@ -28,7 +28,7 @@ const messages: Record<string, string> = {
   ENCOUNTER_STATE_CONFLICT: 'This examination has changed and is no longer eligible for that action.',
   CONCURRENT_UPDATE: 'This record has changed. Reload before saving again.',
   RECORD_LOCKED: 'This examination has been completed. Its note is read-only.',
-  INTEGRATION_PENDING: 'This operation needs backend persistence that is currently unavailable.',
+  INTEGRATION_PENDING: 'This operation is currently unavailable.',
   CLINICAL_NOTE_NOT_FOUND: 'No examination note has been saved.',
 }
 const statusMessages: Record<number, string> = {
@@ -117,9 +117,12 @@ export async function httpResponse(request: typeof fetch, path: string, init: Re
       && problem?.errors?.some(item => object(item) && item.field === 'statusReason' && item.code === 'NotBlank')
     const shiftEndError = response.status === 400 && code === 'VALIDATION_FAILED'
       && problem?.errors?.some(item => object(item) && item.field === 'endsAt' && item.code === 'END_BEFORE_START')
+    // Aynı kod taburcuda da gelir; orada hastanın yatışı değişmiştir. Yalnızca yeni yatışta "zaten yatıyor" demektir.
+    const alreadyAdmitted = path === '/admissions' && init.method === 'POST' && response.status === 409 && code === 'ADMISSION_STATE_CONFLICT'
     // Ham problem metni hasta verisi içerebilir. Yalnızca bilinen kod ve alan adlarını kullanıyoruz.
     throw new WorkflowError((statusReasonError ? t('Enter a reason for an out-of-service bed.')
       : shiftEndError ? t('The shift end must be after the start.')
+      : alreadyAdmitted ? t('This patient already has an active admission.')
       : code && Object.hasOwn(messages, code) ? t(messages[code]) : t(statusMessages[response.status]))
       ?? t('The service is temporarily unavailable. Try again later.'), code ?? String(response.status), fields,
     invalidPdf ? { file: t('The file must be a complete PDF document.') }

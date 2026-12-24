@@ -27,7 +27,7 @@ export function WorkingHoursPage({ service, analytics, ...props }: HoursPageProp
   if (analytics && service) return <HoursWorkspace service={service} analytics={analytics} {...props} />
   return <WorkflowPage path={workingHoursPath} demo={props.demo}>
     {service ? <WeeklyScheduleEditor service={service} {...props} />
-      : <Alert>{t('Working-hours administration is unavailable in this release. Booking uses the backend’s seeded schedules.')}</Alert>}
+      : <Alert>{t('Working-hours administration is unavailable in this release. Booking uses the saved schedules.')}</Alert>}
   </WorkflowPage>
 }
 

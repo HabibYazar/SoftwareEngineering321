@@ -187,7 +187,7 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
       {preview ? <ul className="weekly-hours">{preview.map(item => <li key={item.date}><strong>{t(item.day)}</strong>
         <time dateTime={item.date}>{formatDateOnly(item.date)}</time>
         {item.ranges.length ? item.ranges.map((range, index) => <span key={index}>{range.start}–{range.end}</span>) : <span className="muted">{t('No hours')}</span>}
-      </li>)}</ul> : <Alert>{t('Choose an ordered date range of 42 days or fewer.')}</Alert>}
+      </li>)}</ul> : <Alert>{t('Choose a range of up to 42 days. The end date must not be before the start date.')}</Alert>}
     </details>
     {reviewing && <Dialog title={t('Save calendar changes too?')} description={t('The whole week is saved together, and it includes changes made in the interactive calendar.')}
       onClose={() => setReviewing(false)}>

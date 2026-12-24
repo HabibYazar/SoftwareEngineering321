@@ -17,6 +17,14 @@ const fixedHolidays: Array<[monthDay: string, name: string, halfDay?: boolean, s
   ['10-29', 'Cumhuriyet Bayramı'],
 ]
 
+/** Tatilin sözlükteki İngilizce adı; ekranda t() ile gösterilir. */
+export const holidayNames: Record<string, string> = {
+  'Yılbaşı': 'New Year’s Day', 'Ulusal Egemenlik ve Çocuk Bayramı': 'National Sovereignty and Children’s Day',
+  'Emek ve Dayanışma Günü': 'Labour and Solidarity Day', 'Atatürk’ü Anma, Gençlik ve Spor Bayramı': 'Commemoration of Atatürk, Youth and Sports Day',
+  'Demokrasi ve Millî Birlik Günü': 'Democracy and National Unity Day', 'Zafer Bayramı': 'Victory Day', 'Cumhuriyet Bayramı': 'Republic Day',
+  'Ramazan Bayramı': 'Ramadan Feast', 'Kurban Bayramı': 'Feast of the Sacrifice',
+}
+
 const pad = (value: number) => String(value).padStart(2, '0')
 const isoDay = (date: Date) => date.getUTCFullYear() + '-' + pad(date.getUTCMonth() + 1) + '-' + pad(date.getUTCDate())
 const dayMs = 86_400_000

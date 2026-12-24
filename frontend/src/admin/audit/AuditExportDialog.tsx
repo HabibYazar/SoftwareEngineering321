@@ -48,8 +48,9 @@ export function AuditExportDialog({ service, total, filtered, query, selected, o
         <label key={key}><input type="radio" name="audit-scope" checked={scope === key} disabled={disabled} onChange={() => change(() => setScope(key))} />
           <span><strong>{label}</strong><small>{detail}</small></span></label>)}</fieldset>
       <fieldset className="option-list" disabled={action.busy}><legend>{t('Format')}</legend>
-        <label><input type="radio" name="audit-format" checked={format === 'xlsx'} onChange={() => change(() => setFormat('xlsx'))} /><span><strong>{t('Excel')}</strong><small>{t('Workbook (.xlsx) with typed dates')}</small></span></label>
-        <label><input type="radio" name="audit-format" checked={format === 'json'} onChange={() => change(() => setFormat('json'))} /><span><strong>{t('JSON')}</strong><small>{t('Structured file for other systems')}</small></span></label></fieldset>
+        <label><input type="radio" name="audit-format" checked={format === 'xlsx'} onChange={() => change(() => setFormat('xlsx'))} /><span><strong>{t('Excel')}</strong><small>{t('Excel workbook (.xlsx)')}</small></span></label>
+        <label><input type="radio" name="audit-format" checked={format === 'json'} onChange={() => change(() => setFormat('json'))} /><span><strong>{t('JSON')}</strong><small>{t('Structured file for other systems')}</small></span></label>
+        <p className="field-hint">{t('The file content is always in English, whichever language you use here.')}</p></fieldset>
       {tooMany && <Alert tone="warning">{t('One file holds up to {0} events. Narrow the date range or the filters first.', exportLimit.toLocaleString(locale()))}</Alert>}
       {action.error && <Alert tone="error">{action.error.code === 'VALIDATION_FAILED' ? t('One file holds up to {0} events. Narrow the date range or the filters first.', exportLimit.toLocaleString(locale())) : t(action.error.message)}</Alert>}
       {preview && <div className="audit-json"><pre tabIndex={0} aria-label={t('JSON preview')}>{preview.text}</pre>

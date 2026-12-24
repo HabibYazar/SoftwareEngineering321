@@ -124,7 +124,7 @@ function WardTable({ wards, facility, blocked, onEdit, onToggle }: {
   return <section className="table-card" aria-labelledby="ward-table"><div className="table-toolbar"><h2 id="ward-table">{t('Wards')}</h2></div>
     <div className="table-scroll" role="region" aria-labelledby="ward-table" tabIndex={0}>
       <table className="data-table"><thead><tr><th scope="col">{t('Ward')}</th>{facility && <th scope="col">{t('Department')}</th>}<th scope="col" data-align="end">{t('Beds')}</th>
-        <th scope="col" data-align="end">{t('Occupied')}</th><th scope="col" data-align="end">{t('Available')}</th><th scope="col">{t('Status')}</th><th scope="col">{t('Actions')}</th></tr></thead>
+        <th scope="col" data-align="end">{t('Occupied')}</th><th scope="col" data-align="end">{t('Available|bed')}</th><th scope="col">{t('Status')}</th><th scope="col">{t('Actions')}</th></tr></thead>
         <tbody>{wards.map(ward => <tr key={ward.id}><th scope="row">{ward.name}</th>{facility && <td>{ward.department ?? t('Not assigned')}</td>}
           <td data-align="end">{ward.beds.length}</td><td data-align="end">{count(ward, 'OCCUPIED')}</td><td data-align="end">{count(ward, 'AVAILABLE')}</td>
           <td><span className="status-chip" data-status={ward.active ? 'Success' : undefined}>{ward.active ? t('Active') : t('Closed')}</span></td>

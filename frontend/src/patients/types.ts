@@ -37,7 +37,7 @@ const messages = {
   invalid: 'The server rejected the registration. Check the details and try again.',
   unauthorized: 'Your session is missing or expired. Sign in again before submitting.',
   forbidden: 'You do not have permission to register a patient.',
-  pending: 'Patient registration is unavailable because the backend database is not configured.',
+  pending: 'Patient registration is unavailable because the database is not configured.',
   server: 'Registration could not be confirmed. Check with your administrator before submitting again.',
   network: 'Registration could not be confirmed. Check your connection before submitting again.',
   response: 'The server returned an unexpected response. Registration could not be confirmed.',

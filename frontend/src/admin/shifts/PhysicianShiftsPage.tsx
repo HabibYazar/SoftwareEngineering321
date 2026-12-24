@@ -95,7 +95,7 @@ function ShiftPlanner({ service, demo, registerHeader }: { service: ShiftService
         event.preventDefault()
         const { from, to } = period
         if (!isDateOnly(from) || !isDateOnly(to) || to < from || to > (adjacentCalendarDate(from, 365) ?? '9999-12-31')) {
-          setPeriodError(t('Choose an ordered date range of up to 366 days.')); return
+          setPeriodError(t('Choose a range of up to 366 days. The end date must not be before the start date.')); return
         }
         setPeriodError(''); setWindow({ from, to }); setFilters(noFilters)
       }}>

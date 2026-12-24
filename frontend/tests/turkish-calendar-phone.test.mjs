@@ -65,7 +65,7 @@ test('the country picker keeps every library country, starts with international 
   assert.equal(filterPhoneCountries('  ').length, phoneCountryOptions.length)
 })
 
-test('the calendar uses English labels, Monday-first weeks and accessible Turkish holidays', async () => {
+test('the calendar uses English labels, Monday-first weeks and accessible holiday names', async () => {
   const { DateCalendar } = await vite.ssrLoadModule('/src/components/DateCalendar.tsx')
   const markup = renderToStaticMarkup(createElement(DateCalendar, {
     value: '2026-10-29', today: '2026-10-01',
@@ -77,12 +77,12 @@ test('the calendar uses English labels, Monday-first weeks and accessible Turkis
   assert.ok(markup.indexOf('aria-label="Monday"') < markup.indexOf('aria-label="Sunday"'))
   assert.match(markup, /Thursday, 29 October 2026/)
   assert.match(markup, /data-day="2026-10-29"/)
-  assert.match(markup, /Cumhuriyet Bayramı/)
+  assert.match(markup, /Republic Day/)
   assert.match(markup, /class="[^"]*hms-day--holiday[^"]*"[^>]*data-day="2026-10-29"/)
   assert.match(markup, /class="[^"]*hms-day--half-holiday[^"]*"[^>]*data-day="2026-10-28"/)
   assert.match(markup, /class="[^"]*hms-day--weekend[^"]*"[^>]*data-day="2026-10-31"/)
   assert.match(markup, /<ul class="hms-calendar-holidays" aria-label="Public holidays this month">/)
-  assert.match(markup, /29 Oct/); assert.match(markup, /Cumhuriyet Bayramı/)
+  assert.match(markup, /29 Oct/); assert.match(markup, /Republic Day/)
   assert.match(markup, /<button type="button" class="hms-calendar-today">Today<\/button>/)
 
   const bounded = renderToStaticMarkup(createElement(DateCalendar, {

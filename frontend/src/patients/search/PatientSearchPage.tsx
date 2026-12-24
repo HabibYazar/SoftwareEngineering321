@@ -25,7 +25,7 @@ interface PatientSearchPageProps {
 }
 
 const searchModes: { value: SearchMode; label: string }[] = [
-  { value: 'nationalId', label: 'T.C. Kimlik No' }, { value: 'name', label: 'Name' },
+  { value: 'nationalId', label: 'National ID (T.C. Kimlik No)' }, { value: 'name', label: 'Name' },
 ]
 
 // Profil düzenlenirken arama bellekte kalır. İş akışından ayrılınca ölçütler ve sonuçlar kaldırılır.
@@ -102,7 +102,7 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
 
   const headingId = active ? 'page-title' : 'patient-search-title'
   const demoPatients = service.listDemoPatients?.()
-  const queryLabel = mode === 'nationalId' ? t('T.C. Kimlik No') : t('Patient name')
+  const queryLabel = mode === 'nationalId' ? t('National ID (T.C. Kimlik No)') : t('Patient name')
   const statusText = state.status === 'idle' ? t('Search to see matching patients.')
     : state.status === 'loading' ? t('Searching patients…')
     : state.status === 'success'
@@ -151,7 +151,7 @@ export function PatientSearchPage({ service, refreshVersion, onRefreshReady, rep
         {mode === 'name' && <SearchIllustration />}
         {mode === 'name' && !patientSearchMockEnabled && <label className="patient-prefix-option">
           <input type="checkbox" checked={prefixOnly} onChange={event => { setPrefixOnly(event.target.checked); clearResults() }} />
-          {t('Match beginnings of name words')}
+          {t('Show only names that start with this text')}
         </label>}
       </form>
     </Card>
