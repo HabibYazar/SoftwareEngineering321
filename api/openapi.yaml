@@ -1654,6 +1654,49 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /appointments/{appointmentId}/check-in:
+    post:
+      tags: [Appointments]
+      operationId: checkInAppointment
+      summary: Record that the patient has arrived (US-16, #112, #361, implemented)
+      description: |
+        Requires APPOINTMENT_CHECK_IN. A SCHEDULED appointment, or a NO_SHOW one when the patient comes late
+        or was marked by mistake, becomes WAITING. Only on the day of the appointment (hospital time,
+        Europe/Istanbul); any other status or day returns 409 APPOINTMENT_STATE_CONFLICT. The change is
+        audited by the database with the old and new status.
+      parameters:
+        - $ref: '#/components/parameters/appointmentId'
+      responses:
+        '200':
+          description: The appointment, now WAITING
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /appointments/{appointmentId}/no-show:
+    post:
+      tags: [Appointments]
+      operationId: markAppointmentNoShow
+      summary: Record that the patient did not come (US-16, #361, implemented)
+      description: |
+        Requires APPOINTMENT_CHECK_IN. SCHEDULED becomes NO_SHOW, only after the start time; before it, and for
+        any other status, 409 APPOINTMENT_STATE_CONFLICT. Past appointments are never marked automatically.
+        A NO_SHOW appointment can't be moved, cancelled or examined; record the arrival first.
+      parameters:
+        - $ref: '#/components/parameters/appointmentId'
+      responses:
+        '200':
+          description: The appointment, now NO_SHOW
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /appointments/{appointmentId}/reschedule:
     post:
       tags: [Appointments]
@@ -1692,8 +1735,8 @@ paths:
       summary: Start outpatient encounter (US-15, implemented)
       description: |
         Requires ENCOUNTER_MANAGE and the physician assigned to the appointment (403 otherwise).
-        Transitions the appointment from SCHEDULED to IN_EXAMINATION and creates the encounter
-        record in the same transaction. Cancelled, completed, or already-started appointments
+        Transitions the appointment from SCHEDULED or WAITING (checked in) to IN_EXAMINATION and creates the encounter
+        record in the same transaction. Cancelled, completed, No-Show or already-started appointments
         return 409 ENCOUNTER_STATE_CONFLICT. An appointment on a later day (hospital time,
         Europe/Istanbul) returns 409 FUTURE_APPOINTMENT and nothing changes; today's
         appointments (also before their time) and past appointments can be started (#304).
@@ -2607,7 +2650,7 @@ components:
           required: [id, status]
           properties:
             id: { type: string, format: uuid }
-            status: { type: string, enum: [SCHEDULED, IN_EXAMINATION, CANCELLED, COMPLETED] }
+            status: { type: string, enum: [SCHEDULED, WAITING, IN_EXAMINATION, CANCELLED, COMPLETED, NO_SHOW], description: 'WAITING: checked in; NO_SHOW: the patient did not come (#361)' }
     AppointmentScheduleItem:
       allOf:
         - $ref: '#/components/schemas/Appointment'
@@ -3191,13 +3234,16 @@ components:
         status: { type: string, enum: [AVAILABLE, BOOKED, UNAVAILABLE] }
     AppointmentTotals:
       type: object
-      required: [total, scheduled, inExamination, completed, cancelled]
+      description: Appointments by status; total includes every status. Waiting and No-Show are counted on their own (#361).
+      required: [total, scheduled, waiting, inExamination, completed, cancelled, noShow]
       properties:
         total: { type: integer, minimum: 0 }
         scheduled: { type: integer, minimum: 0 }
+        waiting: { type: integer, minimum: 0, description: Checked in, waiting for the examination }
         inExamination: { type: integer, minimum: 0 }
         completed: { type: integer, minimum: 0 }
         cancelled: { type: integer, minimum: 0 }
+        noShow: { type: integer, minimum: 0, description: The patient did not come }
     StaffActivity:
       type: object
       required: [from, to, generatedAt, dates, doctors]

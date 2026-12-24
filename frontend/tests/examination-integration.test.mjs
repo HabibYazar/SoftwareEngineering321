@@ -72,7 +72,8 @@ test('rejects demo IDs, identity aliases and invalid lifecycle actions before a 
   for (const id of ['demo-encounter', undefined, appointmentId, patientId, physicianId]) {
     await assert.rejects(service.complete({ ...row, status: 'IN_EXAMINATION', encounterId: id }, signal), /valid/)
   }
-  for (const status of ['CANCELLED', 'WAITING', 'IN_EXAMINATION', 'COMPLETED']) {
+  // #361: a checked-in (WAITING) appointment can be started since the backend accepts WAITING -> IN_EXAMINATION (V27).
+  for (const status of ['CANCELLED', 'NO_SHOW', 'IN_EXAMINATION', 'COMPLETED']) {
     await assert.rejects(service.start({ ...row, status }, signal), { code: 'ENCOUNTER_STATE_CONFLICT' })
   }
   for (const status of ['SCHEDULED', 'CANCELLED', 'COMPLETED']) {
@@ -274,7 +275,9 @@ test('completed appointments have no cancel or reschedule control and pending no
   assert.match(scheduled, />Cancel<.*>Reschedule</)
   assert.doesNotMatch(scheduled, /Check in/)
   assert.match(renderToStaticMarkup(createElement(AppointmentRowActions, { ...props, status: 'SCHEDULED', onCheckIn: fail })), /Check in/)
-  assert.equal(renderToStaticMarkup(createElement(ExaminationActionButton, { status: 'WAITING', demo: false, onClick: fail })), '')
+  // #361: in HTTP mode too, a checked-in (WAITING) patient can be examined; a No-Show must check in first.
+  assert.match(renderToStaticMarkup(createElement(ExaminationActionButton, { status: 'WAITING', demo: false, onClick: fail })), /Start examination/)
+  assert.equal(renderToStaticMarkup(createElement(ExaminationActionButton, { status: 'NO_SHOW', demo: false, onClick: fail })), '')
   assert.match(renderToStaticMarkup(createElement(ExaminationActionButton, {
     status: 'IN_EXAMINATION', disabled: true, demo: false, onClick: fail,
   })), /<button[^>]*disabled[^>]*>Complete examination/)

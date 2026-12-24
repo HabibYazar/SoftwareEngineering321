@@ -108,4 +108,16 @@ public class AppointmentController {
             @AuthenticationPrincipal AuthenticatedStaff actor) {
         return AppointmentResponse.from(appointments.cancel(appointmentId, actor), appointments.hospitalZone());
     }
+
+    /** US-16 (#112, #361): the patient has arrived (SCHEDULED or NO_SHOW of today -> WAITING), otherwise 409. */
+    @PostMapping("/{appointmentId}/check-in")
+    public AppointmentResponse checkIn(@PathVariable UUID appointmentId, @AuthenticationPrincipal AuthenticatedStaff actor) {
+        return AppointmentResponse.from(appointments.checkIn(appointmentId, actor), appointments.hospitalZone());
+    }
+
+    /** US-16 (#361): the patient did not come (SCHEDULED -> NO_SHOW after the start time), otherwise 409. */
+    @PostMapping("/{appointmentId}/no-show")
+    public AppointmentResponse noShow(@PathVariable UUID appointmentId, @AuthenticationPrincipal AuthenticatedStaff actor) {
+        return AppointmentResponse.from(appointments.markNoShow(appointmentId, actor), appointments.hospitalZone());
+    }
 }

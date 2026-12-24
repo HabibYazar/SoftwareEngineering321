@@ -110,6 +110,12 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
     }
 
     @Override
+    public Appointment changeStatus(UUID id, AppointmentStatus status, AuthenticatedStaff actor) {
+        setStatus(id, status);
+        return appointments.get(id);
+    }
+
+    @Override
     public synchronized Appointment move(UUID id, TimeSlot slot, AuthenticatedStaff actor) {
         Appointment current = appointments.get(id);
         Appointment moved = new Appointment(id, current.patientId(), current.clinicianId(), slot.startsAt(), slot.endsAt(),

@@ -27,14 +27,16 @@ public record Dashboard(LocalDate from, LocalDate to, LocalDate today, Instant g
             List<DepartmentWorkload> departments) {
     }
 
-    public record StatusTotals(int total, int scheduled, int inExamination, int completed, int cancelled) {
+    /** US-16 (#361): waiting (checked in) and No-Show are counted on their own and are part of the total. */
+    public record StatusTotals(int total, int scheduled, int waiting, int inExamination, int completed, int cancelled, int noShow) {
     }
 
-    public record AppointmentDay(LocalDate date, int total, int scheduled, int inExamination, int completed, int cancelled) {
+    public record AppointmentDay(LocalDate date, int total, int scheduled, int waiting, int inExamination, int completed, int cancelled,
+            int noShow) {
     }
 
-    public record DepartmentWorkload(UUID departmentId, String department, int total, int scheduled, int inExamination, int completed,
-            int cancelled) {
+    public record DepartmentWorkload(UUID departmentId, String department, int total, int scheduled, int waiting, int inExamination,
+            int completed, int cancelled, int noShow) {
     }
 
     /** @param current şu an yatan hasta sayısı */
