@@ -4,6 +4,7 @@ import jakarta.servlet.DispatcherType;
 import java.util.Map;
 import org.hmscommunity.security.authentication.AccessTokenService;
 import org.hmscommunity.security.authentication.BearerTokenAuthenticationFilter;
+import org.hmscommunity.security.authentication.PasswordChangeRequiredFilter;
 import org.hmscommunity.security.authorization.Permission;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,6 +38,8 @@ public class HttpSecurityConfiguration {
                 .accessDeniedHandler(problemHandler))
             .addFilterBefore(new BearerTokenAuthenticationFilter(accessTokenService),
                 UsernamePasswordAuthenticationFilter.class)
+            // US-01 (#341): geçici parolayla yalnızca parola değişikliği, oturum bilgisi ve çıkış kullanılabilir.
+            .addFilterAfter(new PasswordChangeRequiredFilter(problemHandler), BearerTokenAuthenticationFilter.class)
             .authorizeHttpRequests(authorize -> authorize
                 // Hata yönlendirmesinin (ERROR dispatch) gerçek durum kodunu koruması için izin verilir.
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
@@ -45,6 +48,8 @@ public class HttpSecurityConfiguration {
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").authenticated()
                 // US-05: oturumun kendi izinleri; menü bunlardan kurulur, ayrı bir izin gerekmez.
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/session").authenticated()
+                // US-01 (#341): her rol kendi parolasını değiştirebilir.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/auth/password").authenticated()
                 // US-02: izinler her istekte oturumla birlikte veritabanından okunur (bkz. Permission).
                 .requestMatchers(HttpMethod.POST, "/api/v1/patients").hasAuthority(Permission.PATIENT_CREATE.authority())
                 .requestMatchers(HttpMethod.GET, "/api/v1/patients").hasAuthority(Permission.PATIENT_VIEW.authority())

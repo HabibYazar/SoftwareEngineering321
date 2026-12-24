@@ -1,13 +1,14 @@
 import { hasSessionExpired, type AuthSession } from './session.ts'
 import { roles, type Role } from './types.ts'
 
-interface CurrentSession { role: Role; permissions: string[] }
+interface CurrentSession { role: Role; permissions: string[]; passwordChangeRequired?: boolean }
 
 function isCurrentSession(value: unknown): value is CurrentSession {
   if (!value || typeof value !== 'object') return false
   const data = value as Record<string, unknown>
   return roles.some(role => role === data.role) && Array.isArray(data.permissions)
     && data.permissions.every(code => typeof code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(code))
+    && (data.passwordChangeRequired === undefined || typeof data.passwordChangeRequired === 'boolean')
 }
 
 // GET /auth/session: belirtecin sahibi ve rolünün matristeki o anki izinleri. Geçersiz yanıtta data null olur.
@@ -36,7 +37,11 @@ export async function refreshPermissions(session: AuthSession, request: typeof f
     if (canceled?.aborted) return false
     // Rol değişikliği oturumu sunucuda da sonlandırır.
     if (status === 401 || (data && data.role !== active.role)) session.expire(snapshot)
-    else if (data) { session.setPermissions(active, data.permissions); return true }
+    else if (data) {
+      session.setPermissions(active, data.permissions)
+      if (data.passwordChangeRequired !== undefined) session.setPasswordChangeRequired(active, data.passwordChangeRequired)
+      return true
+    }
   } catch { /* Bağlantı hatasında son bilinen liste kalır; sunucu her isteği ayrıca denetler. */ }
   return false
 }

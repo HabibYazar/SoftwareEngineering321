@@ -23,6 +23,8 @@ export const admissionsPath = '/wards/admissions'
 export const wardManagementPath = '/wards/management'
 export const bedCleaningPath = '/wards/cleaning'
 export const physicianShiftsPath = '/admin/physician-shifts'
+/** US-01 (#341): every signed-in role may change its own password. */
+export const accountPasswordPath = '/account/password'
 const patientEditBase = '/patients/edit'
 const patientViewBase = '/patients/view'
 
@@ -159,7 +161,7 @@ export function homePath(role: Role): string {
 // Bilinmeyen adresler ve başka bir rolün çalışma alanı varsayılan olarak kapalıdır.
 export function canAccessRoute(path: string, role: Role | null, granted?: GrantedCodes): boolean {
   if (role === null || !roles.includes(role)) return path === '/login'
-  if (path === homePath(role)) return true
+  if (path === homePath(role) || path === accountPasswordPath) return true
   const profile = readPatientProfilePath(path)
   if (profile) return hasPermission(role, 'viewPatientProfiles', granted)
     && (profile.mode === 'view' || hasPermission(role, 'editPatients', granted))

@@ -27,6 +27,11 @@ public class TestDoublesConfiguration {
     }
 
     @Bean
+    InMemoryOwnPasswordStore inMemoryOwnPasswordStore(InMemoryStaffAccountDirectory accounts, InMemoryStaffSessionStore sessions) {
+        return new InMemoryOwnPasswordStore(accounts, sessions);
+    }
+
+    @Bean
     RecordingAuditEventStore recordingAuditEventStore() {
         return new RecordingAuditEventStore();
     }

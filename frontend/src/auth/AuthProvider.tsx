@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { refreshPermissions } from './currentSession'
 import { hasPermission, type GrantedCodes, type Permission } from './permissions'
 import { hasSessionExpired, type AuthSession } from './session'
-import type { AuthService, LoginRequest, Role } from './types'
+import { PasswordChangeError, type AuthService, type LoginRequest, type PasswordChange, type Role } from './types'
 import { normalizeUsername } from './username'
 
 type AuthContextValue = {
@@ -20,6 +20,10 @@ type AuthContextValue = {
   getAccessToken(): string | null
   isSessionCurrent(): boolean
   renameSignedInUser(previous: string, next: string): void
+  /** The password is temporary (#341): only the change screen is shown. */
+  passwordChangeRequired: boolean
+  /** Own password change (#341); undefined where the sign-in service offers none (demo). */
+  changePassword?: (change: PasswordChange) => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -28,7 +32,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ service, session, children }: {
   service: AuthService; session: AuthSession; children: ReactNode
 }) {
-  const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot)
+  const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot)
   const { session: active, notice, permissions: granted } = snapshot
   const role = active?.role ?? null
   const can = useCallback((permission: Permission) => hasPermission(role, permission, granted), [role, granted])
@@ -78,6 +82,22 @@ export function AuthProvider({ service, session, children }: {
     }
   }, [active, session, checkPermissions])
 
+  const changePassword = useMemo(() => {
+    const change = service.changePassword
+    if (!change) return undefined
+    return async (passwords: PasswordChange) => {
+      const expected = session.getSnapshot().session
+      if (!expected || hasSessionExpired(expected)) throw new PasswordChangeError('session')
+      try {
+        await change.call(service, expected.accessToken, passwords)
+      } catch (error) {
+        if (error instanceof PasswordChangeError && error.code === 'session') session.expire(session.getSnapshot())
+        throw error
+      }
+      // This session stays valid; the server ended the account's other sessions.
+      session.setPasswordChangeRequired(expected, false)
+    }
+  }, [service, session])
   const recheckAccess = useMemo(() => session.synthetic ? undefined : () => refreshPermissions(session), [session])
 
   async function login(credentials: LoginRequest) {
@@ -110,6 +130,7 @@ export function AuthProvider({ service, session, children }: {
     role, granted, can, checkPermissions, recheckAccess, username: active?.username ?? null,
     sessionMarker, busy, notice, login, logout, getAccessToken: session.getAccessToken, isSessionCurrent,
     renameSignedInUser: (previous, next) => { session.renameUsername(active, previous, next) },
+    passwordChangeRequired: active?.passwordChangeRequired === true, changePassword,
   }}>{children}</AuthContext.Provider>
 }
 
