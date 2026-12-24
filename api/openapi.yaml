@@ -2047,11 +2047,57 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /lab-tests:
+    get:
+      tags: [Laboratory]
+      operationId: listLabTests
+      summary: Approved laboratory test catalog with reference ranges (US-19, US-20, #153)
+      description: >-
+        Read-only catalog seeded by migration V16. Requires LAB_REQUEST_CREATE, LAB_WORKLIST_VIEW or LAB_RESULT_VIEW.
+        Reference ranges are closed: a value equal to a limit is NORMAL.
+      responses:
+        '200':
+          description: Catalog tests in display order
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LabTest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /lab-orders:
+    get:
+      tags: [Laboratory]
+      operationId: listLabOrdersOfEncounter
+      summary: Laboratory requests and results of one examination (US-19, US-21, #153)
+      description: Requires LAB_RESULT_VIEW. Each call is recorded in the audit log as a medical record view.
+      parameters:
+        - name: encounterId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Requests of the examination, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LabOrder' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
     post:
       tags: [Laboratory]
       operationId: createLabOrder
       summary: Physician requests a lab test (US-19, Week 10 final)
+      description: >-
+        Requires LAB_REQUEST_CREATE. Only the physician of the examination may request, and only while the
+        examination is in progress (409 ENCOUNTER_STATE_CONFLICT otherwise). The same test cannot be pending twice
+        in one examination (409 CONFLICT).
       requestBody:
         required: true
         content:
@@ -2067,11 +2113,37 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /lab-orders/pending:
+    get:
+      tags: [Laboratory]
+      operationId: listPendingLabOrders
+      summary: Laboratory worklist of pending requests with patient and test (US-20, #153)
+      description: >-
+        Requires LAB_WORKLIST_VIEW. Oldest request first. Each patient shown is recorded in the audit log
+        (accessChannel LAB_WORKLIST).
+      responses:
+        '200':
+          description: Pending (REQUESTED) laboratory requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LabOrder' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /lab-orders/{orderId}/results:
     post:
       tags: [Laboratory]
       operationId: recordLabResult
       summary: Enter synthetic laboratory result (US-20, Week 10 final)
+      description: >-
+        Requires LAB_RESULT_ENTER. Stores the value in PostgreSQL and moves the request to COMPLETED in the same
+        update. Unit and reference range are copied from the catalog and the value is classified as LOW, NORMAL or
+        HIGH by the database; a flag sent by the client is never stored. A result cannot be changed once entered
+        (409 LAB_REQUEST_STATE_CONFLICT), also when two entries race.
       parameters:
         - $ref: '#/components/parameters/orderId'
       requestBody:
@@ -2090,10 +2162,12 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
     get:
       tags: [Laboratory]
       operationId: getLabResults
       summary: Physician reviews test result (US-21, Week 10 final)
+      description: Requires LAB_RESULT_VIEW. 404 LAB_RESULT_NOT_FOUND while the request is still pending.
       parameters:
         - $ref: '#/components/parameters/orderId'
       responses:
@@ -2105,6 +2179,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
 components:
   securitySchemes:
     bearerAuth:
@@ -2661,7 +2736,17 @@ components:
       required: [encounterId, testCode]
       properties:
         encounterId: { type: string, format: uuid }
-        testCode: { type: string, maxLength: 50 }
+        testCode: { type: string, maxLength: 50, description: Code of a catalog test (GET /lab-tests) }
+    LabTest:
+      type: object
+      required: [code, name, nameTr, unit, referenceLow, referenceHigh]
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, maxLength: 100, description: English name }
+        nameTr: { type: string, maxLength: 100, description: Turkish name }
+        unit: { type: string, maxLength: 20 }
+        referenceLow: { type: number, minimum: 0 }
+        referenceHigh: { type: number }
     LabOrder:
       allOf:
         - $ref: '#/components/schemas/NewLabOrder'
@@ -2669,13 +2754,29 @@ components:
           required: [id, status]
           properties:
             id: { type: string, format: uuid }
-            status: { type: string, enum: [REQUESTED, PROCESSING, COMPLETED, CANCELLED] }
+            status:
+              type: string
+              enum: [REQUESTED, PROCESSING, COMPLETED, CANCELLED]
+              description: The current backend uses REQUESTED and COMPLETED only.
+            patientId: { type: string, format: uuid }
+            patientName: { type: string }
+            test: { $ref: '#/components/schemas/LabTest' }
+            requestedAt: { type: string, format: date-time }
+            requestedBy: { type: string, description: Display name of the physician of the examination }
+            result: { $ref: '#/components/schemas/LabResult' }
     NewLabResult:
       type: object
-      required: [resultValue, unit]
+      required: [resultValue]
       properties:
-        resultValue: { type: string, maxLength: 128 }
-        unit: { type: string, maxLength: 32 }
+        resultValue:
+          type: string
+          maxLength: 128
+          description: >-
+            Non-negative decimal below 1000000 with at most four decimals. A JSON number is also accepted.
+        unit:
+          type: string
+          maxLength: 32
+          description: Optional; when sent it must equal the catalog unit of the requested test.
         note: { type: string, maxLength: 500 }
     LabResult:
       allOf:
@@ -2683,8 +2784,11 @@ components:
         - type: object
           required: [id, recordedAt]
           properties:
-            id: { type: string, format: uuid }
+            id: { type: string, format: uuid, description: Id of the laboratory request; a request has at most one result }
             recordedAt: { type: string, format: date-time }
+            flag: { type: string, enum: [LOW, NORMAL, HIGH], description: Classification against the closed reference range }
+            referenceLow: { type: number }
+            referenceHigh: { type: number }
             referenceRange: { type: string, description: Human-readable reference range for the chosen test }
             outOfRange: { type: boolean, description: Flag values outside the test reference range }
     StaffRole:

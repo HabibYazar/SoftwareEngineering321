@@ -212,8 +212,9 @@ test('Administrator HTTP reads succeed, assigned-physician denials are surfaced 
   signIn('Administrator')
   const admin = factory()
   assert.equal(admin.mode, 'http')
-  for (const property of ['examinations', 'laboratory']) assert.equal(admin[property], null)
-  for (const property of ['admissions', 'wardInventory', 'shifts']) assert.ok(admin[property])
+  assert.equal(admin.examinations, null)
+  // #153: the laboratory workflows now have a real backend.
+  for (const property of ['admissions', 'wardInventory', 'shifts', 'laboratory']) assert.ok(admin[property])
   assert.ok(admin.wards)
   assert.ok(admin.hours)
   assert.equal((await admin.encounters.previous(patientId, signal))[0].id, encounterId)

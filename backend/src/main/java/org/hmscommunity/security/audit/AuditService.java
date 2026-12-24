@@ -25,7 +25,9 @@ public class AuditService {
         /** US-14: doktorun günlük programında hasta adının görünmesi. */
         SCHEDULE,
         /** US-23 (#299): açık yatış listesinde hasta adının görünmesi. */
-        ADMISSIONS
+        ADMISSIONS,
+        /** US-20 (#153): bekleyen laboratuvar isteklerinde hasta adının görünmesi. */
+        LAB_WORKLIST
     }
 
     /** EMR'nin hangi bölümünün görüntülendiği. */
@@ -36,7 +38,9 @@ public class AuditService {
         MEDICATIONS,
         REPORTS,
         REPORT,
-        REPORT_FILE
+        REPORT_FILE,
+        /** US-19/US-21 (#153): bir muayenenin laboratuvar istek ve sonuçları. */
+        LAB_RESULTS
     }
 
     private final AuditEventStore store;

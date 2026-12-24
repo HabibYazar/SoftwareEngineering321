@@ -143,6 +143,17 @@ class RoleBasedAccessIntegrationTest {
             () -> put("/api/v1/facility/floors/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/map").contentType(MediaType.APPLICATION_JSON).content("{}")),
         DELETE_FLOOR(Permission.WARD_MANAGE,
             () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/facility/floors/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")),
+        LAB_CATALOG(EnumSet.of(Permission.LAB_REQUEST_CREATE, Permission.LAB_WORKLIST_VIEW, Permission.LAB_RESULT_VIEW),
+            () -> get("/api/v1/lab-tests")),
+        LAB_WORKLIST(Permission.LAB_WORKLIST_VIEW, () -> get("/api/v1/lab-orders/pending")),
+        LAB_ORDERS_OF_ENCOUNTER(Permission.LAB_RESULT_VIEW,
+            () -> get("/api/v1/lab-orders").param("encounterId", "6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")),
+        REQUEST_LAB_TEST(Permission.LAB_REQUEST_CREATE,
+            () -> post("/api/v1/lab-orders").contentType(MediaType.APPLICATION_JSON).content("{}")),
+        ENTER_LAB_RESULT(Permission.LAB_RESULT_ENTER,
+            () -> post("/api/v1/lab-orders/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/results")
+                .contentType(MediaType.APPLICATION_JSON).content("{}")),
+        VIEW_LAB_RESULT(Permission.LAB_RESULT_VIEW, () -> get("/api/v1/lab-orders/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/results")),
         VIEW_AUDIT_EVENT(Permission.AUDIT_LOG_VIEW, () -> get("/api/v1/audit-events/1")),
         EXPORT_AUDIT_EVENTS(Permission.AUDIT_LOG_VIEW, () -> get("/api/v1/audit-events/export").param("username", "no.such.user")),
         LIST_AUDIT_ENTITY_TYPES(Permission.AUDIT_LOG_VIEW, () -> get("/api/v1/audit-entity-types"));
@@ -219,7 +230,8 @@ class RoleBasedAccessIntegrationTest {
     void undeclaredRoutesAreForbiddenForEveryAuthenticatedRole(StaffRole role) throws Exception {
         String token = loginAs(mvc, role);
 
-        mvc.perform(get("/api/v1/lab-orders/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/results")
+        // #153 lab uçlarını tanımladı; burada hâlâ tanımsız olan bir uç denenir.
+        mvc.perform(get("/api/v1/lab-orders/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")
                 .header(HttpHeaders.AUTHORIZATION, bearer(token)))
             .andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/not-a-route").header(HttpHeaders.AUTHORIZATION, bearer(token)))
