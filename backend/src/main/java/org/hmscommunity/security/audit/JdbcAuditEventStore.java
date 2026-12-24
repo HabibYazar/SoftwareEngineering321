@@ -6,6 +6,7 @@ import org.hmscommunity.common.persistence.ConditionalOnDatabase;
 import org.hmscommunity.common.persistence.DatabaseActorContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -34,11 +35,17 @@ class JdbcAuditEventStore implements AuditEventStore {
     @Transactional
     public void append(AuditEvent event) {
         actorContext.bind(event.actor().accountId(), event.actor().sessionId());
-        jdbc.sql("SELECT audit_record(?, ?, ?, CAST(? AS jsonb))")
-            .params(event.action().databaseCode(), event.resourceType().name(), event.resourceId(),
-                event.details().isEmpty() ? null : toJson(event))
+        jdbc.sql("SELECT audit_record(?, ?, ?, CAST(? AS jsonb), ?)")
+            .params(event.action().databaseCode(), event.resourceType() == null ? null : event.resourceType().name(),
+                event.resourceId(), event.details().isEmpty() ? null : toJson(event), event.result().name())
             .query((row, rowNumber) -> row.getLong(1))
             .single();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void appendIndependently(AuditEvent event) {
+        append(event);
     }
 
     private String toJson(AuditEvent event) {

@@ -66,6 +66,27 @@ public class AuditService {
             "accessChannel", AccessChannel.RECORD.name(), "section", section.name()));
     }
 
+    /**
+     * US-03 (#334): an HTTP 403 answered to a signed-in user. Details are fixed codes only: method, path without
+     * query string, and the missing permission or reason when known; never a body, password, token or patient data.
+     * Written in its own transaction so it stays when the denied work is rolled back.
+     */
+    public void permissionDenied(AuthenticatedStaff actor, String method, String path, String missingPermission,
+            String reason) {
+        Objects.requireNonNull(actor, "Audited operations require an authenticated actor");
+        Map<String, String> details = new java.util.LinkedHashMap<>();
+        details.put("method", method);
+        details.put("path", path);
+        if (missingPermission != null) {
+            details.put("missingPermission", missingPermission);
+        }
+        if (reason != null) {
+            details.put("reason", reason);
+        }
+        store.appendIndependently(new AuditEvent(UUID.randomUUID(), clock.instant(), AuditAction.PERMISSION_DENIED, actor,
+            null, null, details, AuditEvent.Result.DENIED));
+    }
+
     private void append(AuthenticatedStaff actor, AuditResourceType type, UUID resourceId,
             Map<String, String> details) {
         Objects.requireNonNull(actor, "Audited operations require an authenticated actor");

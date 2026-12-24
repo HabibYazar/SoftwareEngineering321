@@ -11,6 +11,7 @@ import org.postgresql.util.ServerErrorMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -39,8 +40,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    private AccessDeniedReporter accessDenied;
+
+    /** US-03 (#334): every 403 answered here is reported once (recorded in the audit log by the security module). */
+    @Autowired(required = false)
+    void setAccessDeniedReporter(AccessDeniedReporter accessDenied) {
+        this.accessDenied = accessDenied;
+    }
+
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ProblemDetail> handleApiException(ApiException ex) {
+        if (ex.status() == HttpStatus.FORBIDDEN && accessDenied != null) {
+            accessDenied.denied(ex instanceof PermissionDeniedException denied ? denied.missingPermission() : null,
+                ex instanceof PermissionDeniedException denied ? denied.reason() : null);
+        }
         ProblemDetail problem = ex instanceof RequestValidationException validation
             ? ApiProblems.validation(validation.violations())
             : ApiProblems.of(ex.status(), ex.code(), ex.title(), ex.getMessage());

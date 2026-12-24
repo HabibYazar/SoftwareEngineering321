@@ -13,6 +13,7 @@ export const auditResultLabel = (value: string) => Object.hasOwn(auditResults, v
 // Kendiliğinden okunur olmayan kod ve alan adları.
 const names: Record<string, string> = {
   AUTH: 'Sign-in', UI: 'Interface', id: 'Record ID', ip: 'IP address', sha256: 'File checksum (SHA-256)', file_sha256: 'File checksum (SHA-256)',
+  missingPermission: 'Missing permission', method: 'HTTP method', path: 'Request path',
   actorUserId: 'User account ID', accountId: 'User account ID', fileBytes: 'File size (bytes)', contentBytes: 'Content size (bytes)',
 }
 
@@ -31,13 +32,14 @@ const statuses = { SCHEDULED: 'Scheduled', WAITING: 'Waiting', IN_EXAMINATION: '
   REQUESTED: 'Requested', ACTIVE: 'Active', DEACTIVATED: 'Deactivated', AVAILABLE: 'Available|bed', OCCUPIED: 'Occupied', CLEANING: 'Cleaning', OUT_OF_SERVICE: 'Maintenance' }
 const codes: Record<string, Record<string, string>> = {
   status: statuses,
-  reason: { BAD_CREDENTIALS: 'Wrong password', UNKNOWN_ACCOUNT: 'Unknown account', ACCOUNT_DEACTIVATED: 'The account is deactivated' },
+  reason: { BAD_CREDENTIALS: 'Wrong password', UNKNOWN_ACCOUNT: 'Unknown account', ACCOUNT_DEACTIVATED: 'The account is deactivated',
+    NOT_ASSIGNED_PHYSICIAN: 'Not the assigned physician', PASSWORD_CHANGE_REQUIRED: 'Password change required' },
   revoke_reason: { LOGOUT: 'Signed out', ADMIN_REVOKED: 'Ended by an administrator' },
   purpose: { LIST: 'Event list', DETAIL: 'Event details', EXPORT: 'Export' },
   shift_type: { DAY: 'Day', NIGHT: 'Night', ON_CALL: 'On-call' },
   result_flag: { LOW: 'Low', NORMAL: 'Normal', HIGH: 'High' },
   condition_level: { MILD: 'Mild', MODERATE: 'Moderate', ADVANCED: 'Advanced' },
-  role: roleLabels, actorRole: roleLabels, permission: permissionNames,
+  role: roleLabels, actorRole: roleLabels, permission: permissionNames, missingPermission: permissionNames,
 }
 const codeFields = new Set(['action', 'category', 'entityType'])
 

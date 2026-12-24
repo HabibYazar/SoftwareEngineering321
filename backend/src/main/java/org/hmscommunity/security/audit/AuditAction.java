@@ -11,7 +11,9 @@ package org.hmscommunity.security.audit;
  */
 public enum AuditAction {
     /** Hasta kaydı veya elektronik tıbbi kayıt (EMR) görüntüleme; veritabanında {@code RECORD_VIEW}. */
-    VIEW("RECORD_VIEW");
+    VIEW("RECORD_VIEW"),
+    /** US-03 (#334): an HTTP 403 for a signed-in user; written with result DENIED in its own transaction. */
+    PERMISSION_DENIED("PERMISSION_DENIED");
 
     private final String databaseCode;
 
