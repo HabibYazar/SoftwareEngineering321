@@ -111,6 +111,8 @@ class RoleBasedAccessIntegrationTest {
             () -> put("/api/v1/beds/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d").contentType(MediaType.APPLICATION_JSON).content("{}")),
         DELETE_BED(Permission.WARD_MANAGE,
             () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/beds/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d")),
+        MAINTENANCE_WORKLIST(Permission.BED_STATUS_MANAGE, () -> get("/api/v1/beds/maintenance")),
+        MAINTENANCE_STAFF(Permission.BED_STATUS_MANAGE, () -> get("/api/v1/beds/maintenance/staff")),
         CHANGE_BED_STATUS(EnumSet.of(Permission.BED_STATUS_MANAGE, Permission.BED_CLEANING_COMPLETE),
             () -> put("/api/v1/beds/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/status").contentType(MediaType.APPLICATION_JSON).content("{}")),
         CLEANING_WORKLIST(Permission.BED_CLEANING_COMPLETE, () -> get("/api/v1/beds/cleaning")),

@@ -1201,6 +1201,46 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /beds/maintenance:
+    get:
+      tags: [Inpatient]
+      operationId: listBedsInMaintenance
+      summary: Maintenance worklist (US-24, #361, implemented)
+      description: |
+        Requires BED_STATUS_MANAGE (Nurse, Administrator). Beds with status OUT_OF_SERVICE in wards in use, with the
+        reason, since when, the responsible staff member and the expected end date. Beds with a date come first, the
+        earliest date first; overdue is true when the date has passed (hospital time). No patient data.
+        To finish the work, change the bed status to AVAILABLE or CLEANING; the plan is removed with it.
+      responses:
+        '200':
+          description: Out-of-service beds
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MaintenanceItem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /beds/maintenance/staff:
+    get:
+      tags: [Inpatient]
+      operationId: listMaintenanceStaff
+      summary: Staff members who can be responsible for a repair (US-24, #361, implemented)
+      description: |
+        Requires BED_STATUS_MANAGE. Name and role of every registered staff member without a deactivated account,
+        by last name. No contact details.
+      responses:
+        '200':
+          description: Selectable staff members
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MaintenanceStaff' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /beds/{bedId}:
     get:
       tags: [Inpatient]
@@ -1273,6 +1313,8 @@ paths:
         Staff) the one allowed change is CLEANING -> AVAILABLE (403 otherwise). OUT_OF_SERVICE needs
         a statusReason (400). No one sets OCCUPIED by hand and a bed with a patient keeps its status
         until discharge (409 BED_STATUS_CONFLICT). Audited with status and reason before and after.
+        #361: OUT_OF_SERVICE may carry maintenanceResponsibleId and maintenanceDueOn (other statuses: 400
+        NotAllowed); they replace the bed's plan, and leaving OUT_OF_SERVICE removes it.
       parameters:
         - $ref: '#/components/parameters/bedId'
       requestBody:
@@ -2385,6 +2427,18 @@ components:
       properties:
         status: { $ref: '#/components/schemas/BedStatus' }
         statusReason: { type: string, maxLength: 500, description: Required for OUT_OF_SERVICE }
+        maintenanceResponsibleId:
+          type: [string, 'null']
+          format: uuid
+          description: >-
+            Only with OUT_OF_SERVICE (#361): the staff member responsible for the repair, from GET /beds/maintenance/staff.
+            Omitted or null means nobody is assigned. Must have an active account (400 NotAllowed).
+        maintenanceDueOn:
+          type: [string, 'null']
+          format: date
+          description: >-
+            Only with OUT_OF_SERVICE (#361): expected end date. A new or changed date can't be in the past (400 InPast);
+            an unchanged overdue date is kept. Omitted or null means no date.
     Bed:
       allOf:
         - $ref: '#/components/schemas/WardBed'
@@ -2392,6 +2446,30 @@ components:
           required: [wardId]
           properties:
             wardId: { type: string, format: uuid }
+            maintenanceResponsibleId: { type: [string, 'null'], format: uuid, description: 'Only while OUT_OF_SERVICE (#361)' }
+            maintenanceDueOn: { type: [string, 'null'], format: date, description: 'Only while OUT_OF_SERVICE (#361)' }
+    MaintenanceItem:
+      type: object
+      required: [bedId, label, wardId, wardName, since, overdue]
+      properties:
+        bedId: { type: string, format: uuid }
+        label: { type: string }
+        wardId: { type: string, format: uuid }
+        wardName: { type: string }
+        statusReason: { type: [string, 'null'] }
+        since: { type: string, format: date-time, description: When the bed went out of service }
+        responsibleId: { type: [string, 'null'], format: uuid }
+        responsibleName: { type: [string, 'null'] }
+        responsibleRole: { oneOf: [{ $ref: '#/components/schemas/StaffRole' }, { type: 'null' }] }
+        dueOn: { type: [string, 'null'], format: date }
+        overdue: { type: boolean, description: The expected end date has passed (hospital time) }
+    MaintenanceStaff:
+      type: object
+      required: [id, displayName, role]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        role: { $ref: '#/components/schemas/StaffRole' }
     CleaningItem:
       type: object
       required: [bedId, label, wardId, wardName, waitingSince]
