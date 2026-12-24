@@ -98,7 +98,7 @@ public class InMemoryStaffSessionStore implements StaffSessionStore {
         return Optional.of(new StaffSession(
             new AuthenticatedStaff(account.id(), account.username(), account.role(), stored.sessionId()),
             stored.expiresAt(),
-            INITIAL_DATABASE_MATRIX.getOrDefault(account.role(), Set.of())));
+            INITIAL_DATABASE_MATRIX.getOrDefault(account.role(), Set.of()), account.mustChangePassword()));
     }
 
     @Override
@@ -113,6 +113,14 @@ public class InMemoryStaffSessionStore implements StaffSessionStore {
     @Override
     public boolean close(UUID sessionId) {
         return sessionsByTokenHash.values().removeIf(session -> session.sessionId().equals(sessionId));
+    }
+
+    /** Like the database after an own password change (#341): keeps one session, ends the others, clears the mark. */
+    public void passwordChanged(StaffAccount changed, UUID keptSession) {
+        sessionsByTokenHash.entrySet().removeIf(entry -> entry.getValue().account().id().equals(changed.id())
+            && !entry.getValue().sessionId().equals(keptSession));
+        sessionsByTokenHash.replaceAll((hash, session) -> session.account().id().equals(changed.id())
+            ? new StoredSession(session.sessionId(), changed, session.expiresAt()) : session);
     }
 
     /** Hesabı devre dışı bırakır; veritabanında olduğu gibi açık oturumları da sonlanır. */

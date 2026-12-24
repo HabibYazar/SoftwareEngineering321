@@ -63,7 +63,8 @@ public class AccessTokenService {
         Instant expiresAt = clock.instant().plus(timeToLive);
         return sessions.open(account, tokenHash(rawToken), expiresAt)
             .map(sessionId -> new IssuedAccessToken(rawToken, expiresAt,
-                new AuthenticatedStaff(account.id(), account.username(), account.role(), sessionId)));
+                new AuthenticatedStaff(account.id(), account.username(), account.role(), sessionId),
+                account.mustChangePassword()));
     }
 
     /** Ham tokena karşılık gelen, süresi dolmamış ve iptal edilmemiş oturumu döndürür. */

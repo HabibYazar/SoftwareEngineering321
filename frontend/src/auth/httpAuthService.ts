@@ -1,7 +1,7 @@
 import { isIntegrationPending } from '../apiProblem.ts'
 import { readCurrentSession } from './currentSession.ts'
 import { hasSessionExpired, type AuthSession } from './session.ts'
-import { AuthError, isLoginResponse, type AuthService } from './types.ts'
+import { AuthError, isLoginResponse, PasswordChangeError, type AuthService } from './types.ts'
 
 export async function verifyRestoredHttpSession(session: AuthSession, request: typeof fetch = fetch) {
   const snapshot = session.getSnapshot()
@@ -15,6 +15,8 @@ export async function verifyRestoredHttpSession(session: AuthSession, request: t
     const { data } = await readCurrentSession(active.accessToken, request, signal)
     if (data?.role === active.role && !signal.aborted && !hasSessionExpired(active)) {
       session.setPermissions(active, data.permissions)
+      // #341: a reload while the password is temporary shows the change screen again.
+      if (data.passwordChangeRequired !== undefined) session.setPasswordChangeRequired(active, data.passwordChangeRequired)
       return
     }
   } catch { /* Do not expose protected pages if verification is unavailable. */ }
@@ -52,6 +54,24 @@ export function createHttpAuthService(request: typeof fetch = fetch): AuthServic
       // İzinler okunamadıysa menü kurulamaz; açılan oturum sunucuda bırakılmaz.
       await post('logout', { headers: { Authorization: `Bearer ${accessToken}` } }).catch(() => {})
       throw new AuthError(failure)
+    },
+    // PUT /api/v1/auth/password (#341): own password change. The passwords go only into the request body.
+    async changePassword(accessToken, change) {
+      let response: Response
+      try {
+        response = await request('/api/v1/auth/password', {
+          method: 'PUT', cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(15000),
+          headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json',
+            Accept: 'application/json, application/problem+json' },
+          body: JSON.stringify(change),
+        })
+      } catch { throw new PasswordChangeError('network') }
+      if (response.status === 204) return
+      let code: unknown
+      try { code = (await response.json() as { code?: unknown }).code } catch { /* No problem body. */ }
+      if (response.status === 400) throw new PasswordChangeError(code === 'CURRENT_PASSWORD_INVALID' ? 'current' : 'rules')
+      if (response.status === 401) throw new PasswordChangeError('session')
+      throw new PasswordChangeError('server')
     },
     // POST /api/v1/auth/logout geçerli tokenı iptal eder. 401, tokenın artık geçerli olmadığını belirtir.
     async logout(accessToken) {

@@ -73,6 +73,9 @@ paths:
         lower case). Wrong passwords, unknown usernames and deactivated accounts return
         the same 401 response (code INVALID_CREDENTIALS) and never issue a token.
         Responds 503 (INTEGRATION_PENDING) if the backend runs without a database.
+        passwordChangeRequired is true when an administrator created or reset the account (#341): until the
+        password is changed with PUT /auth/password, every operation except that change, GET /auth/session and
+        POST /auth/logout returns 403 PASSWORD_CHANGE_REQUIRED.
       security: []
       requestBody:
         required: true
@@ -97,6 +100,28 @@ paths:
       responses:
         '204': { description: Signed out }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/password:
+    put:
+      tags: [Authentication]
+      operationId: changeOwnPassword
+      summary: Change the signed-in staff member's own password (US-01, #341)
+      description: |
+        Any signed-in staff member, no permission needed; also allowed while the password is temporary.
+        The current password must be correct (400 CURRENT_PASSWORD_INVALID otherwise, nothing changes).
+        The new password must have at least 12 characters, at most 72 UTF-8 bytes and differ from the
+        current one (400 with field errors on newPassword). On success the temporary-password mark is
+        cleared, this session stays valid, every other session of the account ends, and the audit event
+        ACCOUNT_PASSWORD_CHANGED is written. Passwords never appear in responses, logs or audit details.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeOwnPasswordRequest' }
+      responses:
+        '204': { description: Password changed }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /auth/session:
     get:
       tags: [Authentication]
@@ -109,6 +134,7 @@ paths:
         list after sign-in and reads it again while the user works, so that a granted or revoked
         permission appears without a new sign-in. It does not extend the session and is not audited.
         The backend still checks the permission of every request itself.
+        Allowed while the password is temporary; passwordChangeRequired then is true (#341).
       responses:
         '200':
           description: The session of the bearer token
@@ -2408,8 +2434,11 @@ components:
         password: { type: string, format: password, minLength: 1, maxLength: 128 }
     LoginResponse:
       type: object
-      required: [accessToken, tokenType, role, expiresAt]
+      required: [accessToken, tokenType, role, expiresAt, passwordChangeRequired]
       properties:
+        passwordChangeRequired:
+          type: boolean
+          description: The password is temporary (set by an administrator); only the password change screen may be shown
         accessToken: { type: string, description: 'Opaque bearer token; send as "Authorization: Bearer <token>"' }
         tokenType: { type: string, enum: [Bearer] }
         expiresAt: { type: string, format: date-time, description: Absolute expiry of the token }
@@ -2418,15 +2447,26 @@ components:
           enum: [Administrator, Receptionist, Physician, Nurse, PatientCareAssistant, LabTechnician, CleaningStaff, Doctor]
     CurrentSession:
       type: object
-      required: [username, role, expiresAt, permissions]
+      required: [username, role, expiresAt, permissions, passwordChangeRequired]
       properties:
         username: { type: string }
+        passwordChangeRequired: { type: boolean, description: The password is temporary and must be changed first }
         role: { $ref: '#/components/schemas/StaffRole' }
         expiresAt: { type: string, format: date-time, description: Absolute expiry of the token }
         permissions:
           type: array
           description: Permission codes from the catalogue (PermissionInfo.code)
           items: { type: string }
+    ChangeOwnPasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, format: password, minLength: 1, maxLength: 128 }
+        newPassword:
+          type: string
+          format: password
+          minLength: 12
+          description: At least 12 characters, at most 72 UTF-8 bytes, different from the current password
     RelativeInformation:
       type: object
       required: [fullName, relationship, phone]
@@ -3304,7 +3344,9 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
-      description: User is not permitted to perform this action
+      description: >-
+        User is not permitted to perform this action (code ACCESS_DENIED), or the password is temporary and must be
+        changed first (code PASSWORD_CHANGE_REQUIRED, #341)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

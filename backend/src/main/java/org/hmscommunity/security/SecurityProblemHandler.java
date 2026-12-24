@@ -45,6 +45,11 @@ public class SecurityProblemHandler implements AuthenticationEntryPoint, AccessD
             "Access denied", "Your role is not permitted to perform this action."));
     }
 
+    /** A 403 decided outside the authorization rules, e.g. a temporary password (#341). */
+    public void forbidden(HttpServletRequest request, HttpServletResponse response, ProblemDetail problem) throws IOException {
+        write(request, response, problem);
+    }
+
     void write(HttpServletRequest request, HttpServletResponse response, ProblemDetail problem) throws IOException {
         try {
             problem.setInstance(URI.create(request.getRequestURI()));

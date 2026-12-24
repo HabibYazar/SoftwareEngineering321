@@ -77,6 +77,11 @@ public final class PostgresTestDatabase {
         String passwordHash = new BCryptPasswordEncoder(4).encode(SyntheticStaff.PASSWORD);
         accountIds.put(StaffRole.ADMINISTRATOR, admin.sql("SELECT security_bootstrap_admin('Sentetik', 'Yonetici', ?, ?)")
             .params(SyntheticStaff.username(StaffRole.ADMINISTRATOR), passwordHash).query(UUID.class).single());
+        // security_bootstrap_admin marks the first administrator's password as temporary (#341; checked by
+        // AdministratorBootstrapPostgresTest). The shared synthetic administrator stands for an established account
+        // whose owner already chose a password, so the mark is cleared here through the normal account rules.
+        asAdministrator("UPDATE user_accounts SET must_change_password = false WHERE id = ?",
+            accountIds.get(StaffRole.ADMINISTRATOR));
         for (StaffRole role : StaffRole.values()) {
             if (role != StaffRole.ADMINISTRATOR) {
                 accountIds.put(role, createAccount(role, SyntheticStaff.username(role), passwordHash));

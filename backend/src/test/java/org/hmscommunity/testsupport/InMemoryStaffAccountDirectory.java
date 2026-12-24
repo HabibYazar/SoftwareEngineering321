@@ -43,6 +43,21 @@ public class InMemoryStaffAccountDirectory implements StaffAccountDirectory {
         return account;
     }
 
+    /** An account created or reset by an administrator: its password is temporary (#341). */
+    public StaffAccount addWithTemporaryPassword(String username, String rawPassword, StaffRole role) {
+        StaffAccount account = new StaffAccount(stableId(username), username, ENCODER.encode(rawPassword), role, true);
+        accounts.put(key(username), account);
+        return account;
+    }
+
+    /** Like {@code auth_change_own_password}: stores the hash and clears the temporary-password mark. */
+    public StaffAccount replacePassword(UUID accountId, String passwordHash) {
+        StaffAccount current = accounts.values().stream().filter(a -> a.id().equals(accountId)).findFirst().orElseThrow();
+        StaffAccount changed = new StaffAccount(current.id(), current.username(), passwordHash, current.role(), false);
+        accounts.put(key(current.username()), changed);
+        return changed;
+    }
+
     public StaffAccount get(StaffRole role) {
         return accounts.get(key(SyntheticStaff.username(role)));
     }

@@ -73,6 +73,17 @@ public abstract class PostgresIntegrationTest {
         lastAuditIdBeforeTest = database().admin().sql("SELECT coalesce(max(id), 0) FROM audit_log").query(Long.class).single();
     }
 
+    /**
+     * Treats an account created by an administrator as one whose owner already replaced the temporary password
+     * (#341), for tests about other behaviour that need its session to reach business operations.
+     */
+    protected static void clearTemporaryPasswordMark(String username) {
+        database().admin().sql("DO $$ BEGIN PERFORM set_config('session_replication_role', 'replica', true); "
+            + "UPDATE user_accounts SET must_change_password = false WHERE username = '%s'; END $$"
+                .formatted(username.replace("'", "''")))
+            .update();
+    }
+
     /** Gerçek giriş uç noktasıyla token alır. */
     protected String login(String username, String password) throws Exception {
         String body = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
