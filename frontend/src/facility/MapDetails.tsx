@@ -17,7 +17,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => chi
 
 export function RoomDetailsPanel({ room, floor }: { room: MapElement; floor: Floor }) {
   const { beds } = room
-  const status = !beds?.total ? t('No beds') : beds.available ? t('Beds available') : beds.cleaning ? t('Waiting for cleaning') : beds.occupied ? t('Full') : t('Under maintenance')
+  const status = !beds?.total ? t('No beds') : beds.available ? t('Beds available') : beds.cleaning ? t('Waiting for cleaning') : beds.occupied ? t('Full') : t('Out of Service')
   return <>
     <h3>{t('Room')} {room.label}</h3>
     <dl className="detail-list">

@@ -68,6 +68,9 @@ export function createHttpLaboratoryService(requests: {
       pathId(encounterId)
       if (!text(testCode, 20)) throw new WorkflowError('Select a test from the catalog.')
       const created = await httpJson(requests.order, '/lab-orders', { method: 'POST', ...jsonBody({ encounterId, testCode }) })
+        // FR-19.4: sözleşmede bu uçtaki 409 CONFLICT, aynı testin bu muayenede zaten beklediğini bildirir.
+        .catch(error => { throw error instanceof WorkflowError && error.code === 'CONFLICT'
+          ? new WorkflowError('This test is already pending for this examination.', error.code) : error })
       assertResponse(isOrder(created) && created.encounterId === encounterId && created.patientId === patientId
         && created.test.code === testCode && created.status === 'REQUESTED')
     },

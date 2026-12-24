@@ -15,6 +15,7 @@ import { Alert, Button, Card, Icon, IconButton, TextField } from '../components/
 import { FacilityMapView } from '../facility/FacilityMapView'
 import { MapEditor } from '../facility/MapEditor'
 import type { FacilityService } from '../facility/model'
+import { WorkflowError } from '../sprintWorkflows/http'
 import { Resource, SelectField, useAction, WorkflowPage } from '../sprintWorkflows/ui'
 import { bedRows, BedTable } from './BedTable'
 import { bedStatusLabels, manualBedStatuses, type InventoryBed, type InventoryWard, type MaintenanceBed, type MaintenancePlan, type ManualBedStatus, type WardInventoryService } from './inventory'
@@ -68,9 +69,12 @@ function WardInventory({ service, facility, demo, canManage, canChangeStatus, ca
     const item = maintenanceBeds.find(bed => bed.id === bedId)
     return item && { responsibleId: item.responsibleId, dueOn: item.dueOn }
   }
-  function finishMaintenance(bed: MaintenanceBed) {
-    confirm({ title: t('Finish maintenance?'), description: t('{0} · {1} becomes available again.', bed.wardName, bed.label), action: t('Finish maintenance') },
-      () => void action.run(signal => service.setStatus(bed.id, 'AVAILABLE', '', signal), () => saved(t('Maintenance finished.'))))
+  // Plan okunmadan form açılırsa boş plan gönderilir ve kayıtlı plan silinir.
+  const planUnread = (status: InventoryBed['status']) => status === 'OUT_OF_SERVICE' && Boolean(service.maintenance) && maintenance.state.status !== 'success'
+  function finishMaintenance(bed: MaintenanceBed, next: MaintenanceEnd) {
+    confirm({ title: t('Finish maintenance?'), description: next === 'CLEANING' ? t('{0} · {1} will wait for cleaning.', bed.wardName, bed.label)
+      : t('{0} · {1} becomes available again.', bed.wardName, bed.label), action: t('Finish maintenance') },
+      () => void action.run(signal => service.setStatus(bed.id, next, '', signal), () => saved(t('Maintenance finished.'))))
   }
 
   function open(next: View) {
@@ -103,7 +107,7 @@ function WardInventory({ service, facility, demo, canManage, canChangeStatus, ca
     </div>
     <Resource resource={inventory.display} loading={t('Loading ward inventory…')}>{wards => <>
       {view === 'beds' && <BedTable beds={bedRows(wards)} actions={bed => <div className="admin-actions">
-        {canChangeStatus && <Button variant="secondary" className="button--compact" disabled={blocked || bed.status === 'OCCUPIED'}
+        {canChangeStatus && <Button variant="secondary" className="button--compact" disabled={blocked || bed.status === 'OCCUPIED' || planUnread(bed.status)}
           title={bed.status === 'OCCUPIED' ? t('Discharge the patient to free this bed.') : undefined} onClick={() => setStatusBed(bed)}>{t('Change status')}</Button>}
         {canManage && <>
           <IconButton icon="edit" label={t('Edit or move bed {0}', bed.label)} disabled={blocked} onClick={() => setDraft({ type: 'bed', bed, wardId: bed.wardId })} />
@@ -117,7 +121,7 @@ function WardInventory({ service, facility, demo, canManage, canChangeStatus, ca
           const status = element.bed?.status
           if (!canChangeStatus || !status || !element.bedId) return null
           return status === 'OCCUPIED' ? <p className="muted">{t('Discharge the patient to change this bed’s status.')}</p>
-            : <Button variant="secondary" disabled={blocked} onClick={() => setStatusBed({ id: element.bedId!, label: element.label ?? '', status, reason: element.bed?.statusReason })}>
+            : <Button variant="secondary" disabled={blocked || planUnread(status)} onClick={() => setStatusBed({ id: element.bedId!, label: element.label ?? '', status, reason: element.bed?.statusReason })}>
               {t('Change bed status')}</Button>
         } }} /></section>}
       {view === 'editor' && facility && <section className="card" aria-label={t('Map editor')}>
@@ -198,20 +202,26 @@ function InventoryDialog({ draft, wards, service, facility, canListDepartments, 
   </Dialog>
 }
 
+/** FR-24.7: biten bakımdan sonra yatak boş olur veya temizlik bekler. */
+type MaintenanceEnd = 'AVAILABLE' | 'CLEANING'
+
 function MaintenanceTable({ resource, blocked, onFinish }: {
-  resource: ReturnType<typeof useResource<MaintenanceBed[]>>; blocked: boolean; onFinish: (bed: MaintenanceBed) => void
+  resource: ReturnType<typeof useResource<MaintenanceBed[]>>; blocked: boolean; onFinish: (bed: MaintenanceBed, next: MaintenanceEnd) => void
 }) {
   return <section className="table-card" aria-labelledby="maintenance-worklist">
     <div className="table-toolbar"><h2 id="maintenance-worklist">{t('Beds under maintenance')}</h2></div>
     <Resource resource={resource} loading={t('Loading beds under maintenance…')}>{beds => beds.length
       ? <div className="table-scroll" role="region" aria-labelledby="maintenance-worklist" tabIndex={0}><table className="data-table"><thead><tr>
-        <th scope="col">{t('Bed')}</th><th scope="col">{t('Ward')}</th><th scope="col">{t('Reason')}</th><th scope="col">{t('Responsible person')}</th>
+        <th scope="col">{t('Bed')}</th><th scope="col">{t('Ward')}</th><th scope="col">{t('Reason')}</th><th scope="col">{t('Since')}</th><th scope="col">{t('Responsible person')}</th>
         <th scope="col">{t('Expected end date')}</th><th scope="col">{t('Action')}</th></tr></thead>
-        <tbody>{beds.map(bed => <tr key={bed.id}><th scope="row">{bed.label}</th><td>{bed.wardName}</td><td>{bed.reason ?? '–'}</td>
+        <tbody>{beds.map(bed => <tr key={bed.id}><th scope="row" style={{ whiteSpace: 'nowrap' }}>{bed.label}</th><td>{bed.wardName}</td><td>{bed.reason ?? '–'}</td>
+          <td>{bed.since ? <time dateTime={bed.since}>{formatDateTime(bed.since)}</time> : '–'}</td>
           <td>{bed.responsibleName ? <>{bed.responsibleName}{bed.responsibleRole && <span className="muted"> · {t(roleLabels[bed.responsibleRole as Role] ?? bed.responsibleRole)}</span>}</> : <span className="muted">{t('Not assigned')}</span>}</td>
           <td>{bed.dueOn ? <>{formatDateOnly(bed.dueOn)}{bed.overdue && <> <span className="status-chip">{t('Overdue')}</span></>}</> : <span className="muted">{t('No date')}</span>}</td>
-          <td><Button variant="secondary" className="button--compact" disabled={blocked} aria-label={t('Finish maintenance of bed {0}', bed.label)}
-            onClick={() => onFinish(bed)}>{t('Finish maintenance')}</Button></td></tr>)}</tbody></table></div>
+          <td><div className="admin-actions"><Button variant="secondary" className="button--compact" disabled={blocked} aria-label={t('Finish maintenance of bed {0}', bed.label)}
+            onClick={() => onFinish(bed, 'AVAILABLE')}>{t('Finish maintenance')}</Button>
+            <Button variant="secondary" className="button--compact" disabled={blocked} aria-label={t('Finish maintenance of bed {0} and send it to cleaning', bed.label)}
+              onClick={() => onFinish(bed, 'CLEANING')}>{t('Send to cleaning')}</Button></div></td></tr>)}</tbody></table></div>
       : <p className="table-empty" role="status">{t('No beds are under maintenance.')}</p>}</Resource>
   </section>
 }
@@ -247,7 +257,7 @@ function BedStatusDialog({ bed, plan, service, onClose, onSaved }: {
       <SelectField label={t('Bed status')} value={status} disabled={action.busy} onChange={event => setStatus(event.target.value as ManualBedStatus)}>
         {manualBedStatuses.map(item => <option key={item} value={item}>{t(bedStatusLabels[item])}</option>)}</SelectField>
       {status === 'OUT_OF_SERVICE' && <TextField label={t('Reason')} required maxLength={500} value={reason} disabled={action.busy}
-        error={checked && missing ? t('Enter the reason this bed is under maintenance.') : undefined} onChange={event => setReason(event.target.value)} />}
+        error={checked && missing ? t('Enter the reason this bed is out of service.') : undefined} onChange={event => setReason(event.target.value)} />}
       {planned && <>
         <SelectField label={t('Responsible person')} value={responsible} disabled={action.busy || staff.state.status !== 'success'}
           onChange={event => setResponsible(event.target.value)}>
@@ -286,7 +296,7 @@ function CleaningQueue({ service, facility, demo, registerHeader }: Props & { se
     { title: t('Mark bed available?'), description: bed.wardName + ' · ' + bed.label, action: t('Mark as available') },
     () => void action.run(signal => service.finishCleaning(bed.id, signal), () => {
       queue.retry(); return (demo ? t('Demo: Bed marked available.') : t('Bed marked available.'))
-    }))
+    }, failure => { if (failure instanceof WorkflowError && failure.code === 'BED_STATUS_CONFLICT') queue.retry() }))
   const finishButton = (bed: { id: string; label: string; wardName: string }): ReactNode =>
     <Button variant="secondary" disabled={blocked} aria-label={t('Mark bed {0} as available', bed.label)} onClick={() => finish(bed)}>{t('Mark as available')}</Button>
   return <>

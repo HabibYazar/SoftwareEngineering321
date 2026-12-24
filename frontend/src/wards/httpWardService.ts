@@ -1,3 +1,4 @@
+import { t } from '../i18n/language.ts'
 import { isPatientId } from '../patients/validation.ts'
 import { assertResponse, httpJson, httpResponse, jsonBody, listOf, object, pathId, WorkflowError } from '../sprintWorkflows/http.ts'
 import type { Ward, WardService } from '../sprintWorkflows/model.ts'
@@ -78,17 +79,26 @@ export function createHttpWardInventory({ read, manage, status, cleaning, includ
     })
     assertResponse(validBed(row) && row.id === id && row.status === status)
   }
+  async function cleaningList(signal: AbortSignal) {
+    return listOf(await httpJson(cleaning, '/beds/cleaning', { signal }),
+      (row): row is { bedId: string; label: string; wardName: string; waitingSince: string } =>
+        object(row) && isPatientId(row.bedId) && isPatientId(row.wardId) && text(row.label) && text(row.wardName)
+        && typeof row.waitingSince === 'string' && Number.isFinite(Date.parse(row.waitingSince)))
+      .map(({ bedId, label, wardName, waitingSince }) => ({ id: bedId, label, wardName, waitingSince }))
+  }
+  // Sunucu, durumu değişmiş yatakta da yetki eksikliğinde de 403 döner. Temizlik listesi aynı yetkiyi ister:
+  // liste okunabiliyor ve yatak artık içinde değilse durum değişmiştir. Her başka sonuçta ilk hata korunur.
+  async function leftCleaning(id: string, failure: unknown, signal: AbortSignal) {
+    if (!(failure instanceof WorkflowError)) return false
+    if (failure.code !== 'ACCESS_DENIED') return failure.code === 'BED_STATUS_CONFLICT'
+    try { return !(await cleaningList(signal)).some(bed => bed.id === id) }
+    catch { return false }
+  }
   return {
     async list(signal) {
       return (await loadWards(read, signal, includeClosed())).map(({ statusCounts: _, active, ...ward }) => ({ ...ward, active: active === true }))
     },
-    async cleaning(signal) {
-      return listOf(await httpJson(cleaning, '/beds/cleaning', { signal }),
-        (row): row is { bedId: string; label: string; wardName: string; waitingSince: string } =>
-          object(row) && isPatientId(row.bedId) && isPatientId(row.wardId) && text(row.label) && text(row.wardName)
-          && typeof row.waitingSince === 'string' && Number.isFinite(Date.parse(row.waitingSince)))
-        .map(({ bedId, label, wardName, waitingSince }) => ({ id: bedId, label, wardName, waitingSince }))
-    },
+    cleaning: cleaningList,
     saveWard({ id, name, active }, signal) {
       if (id && typeof active !== 'boolean') throw new WorkflowError('Refresh the ward inventory before editing this ward.')
       return saveWard(id ? '/wards/' + pathId(id) : '/wards', id ? 'PUT' : 'POST', id ? { name, active } : { name }, signal, id)
@@ -122,6 +132,12 @@ export function createHttpWardInventory({ read, manage, status, cleaning, includ
         object(row) && isPatientId(row.id) && text(row.displayName) && text(row.role))
         .map(({ id, displayName, role }) => ({ id, displayName, role }))
     },
-    finishCleaning(id, signal) { return changeStatus(cleaning, id, 'AVAILABLE', '', signal) },
+    async finishCleaning(id, signal) {
+      try { await changeStatus(cleaning, id, 'AVAILABLE', '', signal) }
+      catch (failure) {
+        if (!await leftCleaning(id, failure, signal)) throw failure
+        throw new WorkflowError(t('The bed status has changed. Refresh the cleaning list.'), 'BED_STATUS_CONFLICT')
+      }
+    },
   }
 }

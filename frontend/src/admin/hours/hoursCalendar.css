@@ -53,6 +53,8 @@
 /* Dokunmatik ekranda ilk dokunuş seçer; yalnızca seçili blok kaydırmayı durdurup sürüklenir. */
 .hours-block[aria-pressed="true"] { z-index: 1; background: color-mix(in srgb, var(--series-1) 40%, var(--surface)); box-shadow: 0 0 0 2px var(--accent); touch-action: none; }
 .hours-block:active { cursor: grabbing; }
+/* Sürüklerken kaymayı takvim kendisi giderir; tarayıcının ayrıca kaydırması saati bozar. */
+:root:has(.hours-grid[data-dragging]) { overflow-anchor: none; }
 .hours-block[data-overlap] { border-color: var(--error); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--error) 28%, var(--surface)) 0 6px, var(--error-bg) 6px 12px); }
 /* Çakışan ikinci blok kenara çekilir; altındaki blok görünür kalır. */
 .hours-block[data-later] { inset-inline-start: 18%; }
