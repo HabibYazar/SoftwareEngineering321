@@ -3346,7 +3346,9 @@ components:
     Forbidden:
       description: >-
         User is not permitted to perform this action (code ACCESS_DENIED), or the password is temporary and must be
-        changed first (code PASSWORD_CHANGE_REQUIRED, #341)
+        changed first (code PASSWORD_CHANGE_REQUIRED, #341). Every 403 to a signed-in user is recorded once in the
+        audit log as PERMISSION_DENIED with result DENIED (#334): HTTP method, path without query string, and the
+        missing permission or the reason when known; never a body, token, password or patient data. 401 is not recorded.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

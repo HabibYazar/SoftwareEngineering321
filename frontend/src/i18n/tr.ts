@@ -2133,4 +2133,10 @@ export const tr: Record<string, string> = {
   'New password': 'Yeni parola',
   'Confirm new password': 'Yeni parolayı doğrulayın',
   'At least 12 characters and at most 72 bytes; different from the current password.': 'En az 12 karakter ve en fazla 72 bayt; mevcut paroladan farklı olmalıdır.',
+  // US-03 (#334): HTTP 403 audit details
+  'Missing permission': 'Eksik yetki',
+  'HTTP method': 'HTTP yöntemi',
+  'Request path': 'İstek yolu',
+  'Not the assigned physician': 'Atanmış hekim değil',
+  'Password change required': 'Parola değişikliği gerekli',
 }

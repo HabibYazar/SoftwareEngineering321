@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.hmscommunity.common.web.ApiException;
 import org.hmscommunity.common.web.FieldViolation;
+import org.hmscommunity.common.web.PermissionDeniedException;
 import org.hmscommunity.common.web.RequestValidationException;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
@@ -162,10 +163,15 @@ public final class PostgresErrors {
                 "Administrators always hold every permission.");
             case WORKING_HOURS_OVERLAP -> new RequestValidationException(List.of(
                 new FieldViolation("ranges", "Overlap", "working hours on the same day must not overlap")));
-            case PERMISSION_DENIED, NOT_ASSIGNED_PHYSICIAN -> new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Access denied",
-                "Your role is not permitted to perform this action.");
+            // #334: the permission code (HA403 DETAIL) or the reason goes only to the audit log, never to the client.
+            case PERMISSION_DENIED -> new PermissionDeniedException(permissionCode(message.getDetail()), null);
+            case NOT_ASSIGNED_PHYSICIAN -> new PermissionDeniedException(null, "NOT_ASSIGNED_PHYSICIAN");
             default -> null;
         });
+    }
+
+    private static String permissionCode(String detail) {
+        return detail != null && detail.matches("^[A-Z][A-Z0-9_]{0,63}$") ? detail : null;
     }
 
     private static String text(Map<String, Object> values, String key) {
