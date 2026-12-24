@@ -14,6 +14,7 @@ interface AppLayoutProps {
   route: string
   busy: boolean
   onSignOut: () => void
+  onChangePassword?: () => void
   onNavigate: (path: string) => void
   navigation: Parameters<typeof NavigationControls>[0]
   children: ReactNode

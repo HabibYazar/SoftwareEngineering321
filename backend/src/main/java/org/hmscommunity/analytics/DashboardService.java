@@ -108,14 +108,15 @@ public class DashboardService {
         Map<LocalDate, List<AppointmentCount>> byDay = group(counts, AppointmentCount::date);
         List<AppointmentDay> daily = range.dates().stream().map(date -> {
             StatusTotals totals = totals(byDay.getOrDefault(date, List.of()));
-            return new AppointmentDay(date, totals.total(), totals.scheduled(), totals.inExamination(), totals.completed(), totals.cancelled());
+            return new AppointmentDay(date, totals.total(), totals.scheduled(), totals.waiting(), totals.inExamination(), totals.completed(),
+                totals.cancelled(), totals.noShow());
         }).toList();
         List<DepartmentWorkload> departments = physicianId != null ? List.of()
             : group(counts.stream().filter(count -> count.departmentId() != null).toList(), AppointmentCount::departmentId).values().stream()
                 .map(group -> {
                     StatusTotals totals = totals(group);
                     return new DepartmentWorkload(group.get(0).departmentId(), group.get(0).department(), totals.total(), totals.scheduled(),
-                        totals.inExamination(), totals.completed(), totals.cancelled());
+                        totals.waiting(), totals.inExamination(), totals.completed(), totals.cancelled(), totals.noShow());
                 })
                 .sorted(Comparator.comparingInt((DepartmentWorkload row) -> row.cancelled() - row.total())
                     .thenComparing(DepartmentWorkload::department))
@@ -166,10 +167,13 @@ public class DashboardService {
 
     private static StatusTotals totals(Collection<AppointmentCount> counts) {
         int scheduled = status(counts, "SCHEDULED");
+        int waiting = status(counts, "WAITING");
         int examining = status(counts, "IN_EXAMINATION");
         int completed = status(counts, "COMPLETED");
         int cancelled = status(counts, "CANCELLED");
-        return new StatusTotals(scheduled + examining + completed + cancelled, scheduled, examining, completed, cancelled);
+        int noShow = status(counts, "NO_SHOW");
+        return new StatusTotals(scheduled + waiting + examining + completed + cancelled + noShow, scheduled, waiting, examining, completed,
+            cancelled, noShow);
     }
 
     private static int status(Collection<AppointmentCount> counts, String status) {

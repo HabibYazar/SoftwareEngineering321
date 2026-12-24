@@ -158,6 +158,16 @@ class JdbcAppointmentRepository implements AppointmentRepository {
     }
 
     @Override
+    public Appointment changeStatus(UUID id, AppointmentStatus status, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        return database.jdbc().sql("UPDATE appointments SET status = ?, version = version + 1 WHERE id = ? RETURNING " + COLUMNS)
+            .params(status.name(), id)
+            .query(JdbcAppointmentRepository::map)
+            .optional()
+            .orElseThrow(AppointmentNotFoundException::new);
+    }
+
+    @Override
     public boolean patientHasActiveAppointment(UUID patientId, Instant startsAt, UUID exceptAppointmentId) {
         return database.jdbc().sql("""
                 SELECT EXISTS (SELECT 1 FROM appointments

@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.hmscommunity.common.web.ApiException;
 import org.hmscommunity.common.web.FieldViolation;
+import org.hmscommunity.common.web.PermissionDeniedException;
 import org.hmscommunity.common.web.RequestValidationException;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
@@ -47,6 +48,8 @@ public final class PostgresErrors {
     public static final String ADMINISTRATOR_PERMISSIONS_LOCKED = "HS005";
     /** V14: hekimin aynı gündeki çalışma saatleri çakışamaz. */
     public static final String WORKING_HOURS_OVERLAP = "HB006";
+    /** V16: laboratuvar isteğinin durumu işleme izin vermiyor (sonuç zaten girilmiş). */
+    public static final String LAB_REQUEST_STATE_CONFLICT = "HB007";
     /** V18/V19: yatak müsait değil veya servisi kullanımda değil. */
     public static final String BED_NOT_AVAILABLE = "HB008";
     /** V18: hasta zaten yatıyor ya da yatış taburcu ile kapanmış. */
@@ -129,6 +132,8 @@ public final class PostgresErrors {
                 "Appointment state conflict", "The appointment status does not allow this operation.");
             case ENCOUNTER_STATE_CONFLICT -> new ApiException(HttpStatus.CONFLICT, "ENCOUNTER_STATE_CONFLICT",
                 "Encounter state conflict", "The encounter or appointment status does not allow this operation.");
+            case LAB_REQUEST_STATE_CONFLICT -> new ApiException(HttpStatus.CONFLICT, "LAB_REQUEST_STATE_CONFLICT",
+                "Laboratory request state conflict", "The laboratory request status does not allow this operation.");
             case RECORD_LOCKED -> new ApiException(HttpStatus.CONFLICT, "RECORD_LOCKED", "Record locked",
                 "This medical record can no longer be changed.");
             case APPOINTMENT_IN_PAST -> new RequestValidationException(List.of(
@@ -158,10 +163,15 @@ public final class PostgresErrors {
                 "Administrators always hold every permission.");
             case WORKING_HOURS_OVERLAP -> new RequestValidationException(List.of(
                 new FieldViolation("ranges", "Overlap", "working hours on the same day must not overlap")));
-            case PERMISSION_DENIED, NOT_ASSIGNED_PHYSICIAN -> new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Access denied",
-                "Your role is not permitted to perform this action.");
+            // #334: the permission code (HA403 DETAIL) or the reason goes only to the audit log, never to the client.
+            case PERMISSION_DENIED -> new PermissionDeniedException(permissionCode(message.getDetail()), null);
+            case NOT_ASSIGNED_PHYSICIAN -> new PermissionDeniedException(null, "NOT_ASSIGNED_PHYSICIAN");
             default -> null;
         });
+    }
+
+    private static String permissionCode(String detail) {
+        return detail != null && detail.matches("^[A-Z][A-Z0-9_]{0,63}$") ? detail : null;
     }
 
     private static String text(Map<String, Object> values, String key) {

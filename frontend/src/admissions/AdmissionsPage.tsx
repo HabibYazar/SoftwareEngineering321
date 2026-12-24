@@ -4,6 +4,7 @@ import type { PatientChoice } from '../appointments/model'
 import '../appointments/appointments.css'
 import { admissionsPath, wardOccupancyPath } from '../auth/routing'
 import { Pagination, SortHeader, useTable, type Sort } from '../components/DataTable'
+import { Dialog } from '../components/Dialog'
 import { useFeedback } from '../components/FeedbackProvider'
 import type { RegisterHeaderRefresh } from '../components/refresh'
 import { MissingPermission } from '../components/MissingPermission'
@@ -15,10 +16,10 @@ import { FacilityMapView } from '../facility/FacilityMapView'
 import type { FacilityService } from '../facility/model'
 import { PatientPicker } from '../patients/PatientPicker'
 import { WorkflowError } from '../sprintWorkflows/http'
-import { Resource, SelectField, useAction, WorkflowPage } from '../sprintWorkflows/ui'
-import type { Admission, AdmissionsService } from './model'
+import { Resource, SelectField, TextArea, useAction, WorkflowPage } from '../sprintWorkflows/ui'
+import { maxAdmissionReason, maxDischargeSummary, type Admission, type AdmissionPhysician, type AdmissionsService } from './model'
 
-type Column = 'patientName' | 'wardName' | 'bedLabel' | 'admittedAt' | 'dischargedAt'
+type Column = 'patientName' | 'wardName' | 'bedLabel' | 'responsiblePhysicianName' | 'admittedAt' | 'dischargedAt'
 const readColumn = (row: Admission, column: Column) => column.endsWith('At') ? Date.parse(row[column] ?? '') || null : row[column] ?? null
 const newest: Sort<Column> = { column: 'admittedAt', descending: true }
 
@@ -52,6 +53,16 @@ function AdmissionsWorkflow({ service, facility, canManage, canViewBeds, demo, r
   const [wardId, setWardId] = useState('')
   const [bedId, setBedId] = useState('')
   const [revision, setRevision] = useState(0)
+  // #361 (US-23): reason and responsible physician with the admission, summary with the discharge.
+  const detailed = Boolean(service.physicians && service.updateDetails)
+  const [reason, setReason] = useState('')
+  const [physicianId, setPhysicianId] = useState('')
+  const [checked, setChecked] = useState(false)
+  const [discharging, setDischarging] = useState<Pick<Admission, 'id' | 'patientName' | 'bedLabel'> | null>(null)
+  const [editing, setEditing] = useState<Admission | null>(null)
+  const loadPhysicians = useCallback((signal: AbortSignal) => service.physicians!(signal), [service])
+  const physicians = useResource(canManage && detailed ? loadPhysicians : null)
+  const physicianChoices = physicians.state.status === 'success' ? physicians.state.data : []
   const action = useAction()
   const { confirm } = useFeedback()
   const loadAdmissions = useCallback((signal: AbortSignal) => service.list(signal), [service])
@@ -80,16 +91,23 @@ function AdmissionsWorkflow({ service, facility, canManage, canViewBeds, demo, r
     }
   }
 
+  const reasonMissing = detailed && !reason.trim()
+  const physicianMissing = detailed && !physicianChoices.some(item => item.id === physicianId)
   function admit() {
     if (!patient || !selectedBed) return
-    void action.run(signal => service.admit(patient.id, selectedBed.id, signal), saved => {
-      setBedId(''); setPatient(null); refresh()
+    setChecked(true)
+    if (reasonMissing || physicianMissing) return
+    const details = detailed ? { reason, responsiblePhysicianId: physicianId } : undefined
+    void action.run(signal => service.admit(patient.id, selectedBed.id, signal, details), saved => {
+      setBedId(''); setPatient(null); setReason(''); setPhysicianId(''); setChecked(false); refresh()
       return t('{0}Patient admitted to {1} · {2}.', prefix, saved.wardName, saved.bedLabel)
     }, reconcile)
   }
 
   function discharge(row: Pick<Admission, 'id' | 'patientName' | 'bedLabel'>) {
     if (action.pending()) return
+    // #361: the discharge summary is required, so the discharge asks for it in its own dialog.
+    if (detailed) { setDischarging(row); return }
     confirm({ title: t('Discharge patient?'), description: t('Discharge {0} from bed {1}. The bed will wait for cleaning.', row.patientName, row.bedLabel),
       action: t('Discharge patient'), danger: true }, () => void action.run(signal => service.discharge(row.id, signal), saved => {
       refresh()
@@ -114,6 +132,15 @@ function AdmissionsWorkflow({ service, facility, canManage, canViewBeds, demo, r
               {selectable.map(bed => <option key={bed.id} value={bed.id}>{bed.name}</option>)}</SelectField>
           </div>}
         {facility && <p className="field-hint">{t('You can also select an available bed on the map.')}</p>}
+        {detailed && <>
+          <h3 id="admit-details">{t('3. Admission details')}</h3>
+          <div className="booking-fields">
+            <PhysicianSelect resource={physicians} value={physicianId} disabled={action.busy} onChange={setPhysicianId}
+              error={checked && physicianMissing ? t('Select the responsible physician.') : undefined} />
+          </div>
+          <TextArea label={t('Reason for admission')} rows={3} maxLength={maxAdmissionReason} required value={reason} disabled={action.busy}
+            error={checked && reasonMissing ? t('Enter the reason for the admission.') : undefined} onChange={event => setReason(event.target.value)} />
+        </>}
         <div className="booking-actions">
           {patient && selectedBed && <p className="muted">{patient.name} · {selectedBed.name}</p>}
           <Button type="submit" disabled={!patient || !selectedBed || action.busy} loading={action.busy}>{t('Admit patient')}</Button>
@@ -130,14 +157,92 @@ function AdmissionsWorkflow({ service, facility, canManage, canViewBeds, demo, r
       }} /></Card>}
     <Resource resource={admissions.display} loading={t('Loading admissions…')}>{rows => <AdmissionTable rows={rows}
       busy={action.busy || admissions.state.status === 'loading'} onDischarge={canManage ? discharge : undefined}
+      showPhysician={detailed || rows.some(row => row.responsiblePhysicianName)} onEdit={canManage && detailed ? setEditing : undefined}
       toolbar={<RefreshControl label={t('Refresh admissions')} pending={admissions.loading}
         refreshing={admissions.refreshing} lastSuccess={admissions.lastSuccess} disabled={action.busy}
         onRefresh={manualRefresh} />} />}</Resource>
+    {discharging && <DischargeDialog admission={discharging} service={service} onClose={() => setDischarging(null)} onSaved={saved => {
+      setDischarging(null); refresh()
+      return (saved.dischargedAt ? t('{0}Patient discharged on {1}. The bed is waiting for cleaning.', prefix, formatDateTime(saved.dischargedAt)) : t('{0}Patient discharged. The bed is waiting for cleaning.', prefix))
+    }} onConflict={reconcile} />}
+    {editing && <DetailsDialog admission={editing} service={service} physicians={physicians} onClose={() => setEditing(null)}
+      onSaved={() => { setEditing(null); refresh(); return prefix + t('Admission details updated.') }} onConflict={reconcile} />}
   </>
 }
 
-function AdmissionTable({ rows, onDischarge, busy, toolbar }: {
-  rows: Admission[]; onDischarge?: (row: Admission) => void; busy: boolean; toolbar: ReactNode
+function PhysicianSelect({ resource, value, disabled, error, onChange }: {
+  resource: ReturnType<typeof useResource<AdmissionPhysician[]>>; value: string; disabled: boolean; error?: string; onChange: (id: string) => void
+}) {
+  const choices = resource.state.status === 'success' ? resource.state.data : []
+  return <>
+    <SelectField label={t('Responsible physician')} required value={value} disabled={disabled || resource.state.status !== 'success'} error={error}
+      onChange={event => onChange(event.target.value)}>
+      <option value="">{resource.state.status === 'loading' ? t('Loading physicians…') : t('Select a physician')}</option>
+      {choices.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+    </SelectField>
+    {resource.state.status === 'error' && <Resource resource={resource}>{() => null}</Resource>}
+  </>
+}
+
+function DischargeDialog({ admission, service, onClose, onSaved, onConflict }: {
+  admission: Pick<Admission, 'id' | 'patientName' | 'bedLabel'>; service: AdmissionsService; onClose: () => void
+  onSaved: (saved: Admission) => string; onConflict: (error: unknown) => void
+}) {
+  const [summary, setSummary] = useState('')
+  const [checked, setChecked] = useState(false)
+  const action = useAction()
+  const missing = !summary.trim()
+  return <Dialog title={t('Discharge patient?')} description={t('Discharge {0} from bed {1}. The bed will wait for cleaning.', admission.patientName, admission.bedLabel)} onClose={onClose}>
+    <form className="sprint-stack" noValidate onSubmit={event => {
+      event.preventDefault()
+      setChecked(true)
+      if (missing) return
+      void action.run(signal => service.discharge(admission.id, signal, summary), onSaved, onConflict)
+    }}>
+      {action.error && <Alert tone="error">{t(action.error.message)}</Alert>}
+      <TextArea label={t('Discharge summary')} rows={5} maxLength={maxDischargeSummary} required value={summary} disabled={action.busy}
+        error={checked && missing ? t('Enter the discharge summary.') : undefined} onChange={event => setSummary(event.target.value)} />
+      <div className="dialog-actions"><Button variant="secondary" disabled={action.busy} onClick={onClose}>{t('Cancel')}</Button>
+        <Button type="submit" variant="danger" disabled={action.busy} loading={action.busy}>{t('Discharge patient')}</Button></div>
+    </form>
+  </Dialog>
+}
+
+function DetailsDialog({ admission, service, physicians, onClose, onSaved, onConflict }: {
+  admission: Admission; service: AdmissionsService; physicians: ReturnType<typeof useResource<AdmissionPhysician[]>>
+  onClose: () => void; onSaved: () => string; onConflict: (error: unknown) => void
+}) {
+  const [reason, setReason] = useState(admission.reason ?? '')
+  const [physicianId, setPhysicianId] = useState(admission.responsiblePhysicianId ?? '')
+  const [checked, setChecked] = useState(false)
+  const action = useAction()
+  const choices = physicians.state.status === 'success' ? physicians.state.data : []
+  const reasonMissing = !reason.trim()
+  // A recorded physician whose account was closed may be kept; a new choice must come from the list.
+  const physicianMissing = !physicianId || (physicianId !== admission.responsiblePhysicianId && !choices.some(item => item.id === physicianId))
+  const unchanged = reason.trim() === (admission.reason ?? '') && physicianId === (admission.responsiblePhysicianId ?? '')
+  return <Dialog title={t('Admission details')} description={admission.patientName + ' · ' + admission.wardName + ' · ' + admission.bedLabel} onClose={onClose}>
+    <form className="sprint-stack" noValidate onSubmit={event => {
+      event.preventDefault()
+      setChecked(true)
+      if (reasonMissing || physicianMissing || unchanged) return
+      void action.run(signal => service.updateDetails!(admission.id, { reason, responsiblePhysicianId: physicianId }, signal), onSaved, onConflict)
+    }}>
+      {action.error && <Alert tone="error">{t(action.error.message)}</Alert>}
+      <PhysicianSelect resource={physicians} value={physicianId} disabled={action.busy} onChange={setPhysicianId}
+        error={checked && physicianMissing ? t('Select the responsible physician.') : undefined} />
+      {admission.responsiblePhysicianId && !choices.some(item => item.id === admission.responsiblePhysicianId) && physicians.state.status === 'success'
+        && <p className="field-hint">{t('Current physician: {0}', admission.responsiblePhysicianName ?? '–')}</p>}
+      <TextArea label={t('Reason for admission')} rows={3} maxLength={maxAdmissionReason} required value={reason} disabled={action.busy}
+        error={checked && reasonMissing ? t('Enter the reason for the admission.') : undefined} onChange={event => setReason(event.target.value)} />
+      <div className="dialog-actions"><Button variant="secondary" disabled={action.busy} onClick={onClose}>{t('Cancel')}</Button>
+        <Button type="submit" disabled={action.busy || unchanged} loading={action.busy}>{t('Save details')}</Button></div>
+    </form>
+  </Dialog>
+}
+
+function AdmissionTable({ rows, onDischarge, onEdit, showPhysician, busy, toolbar }: {
+  rows: Admission[]; onDischarge?: (row: Admission) => void; onEdit?: (row: Admission) => void; showPhysician: boolean; busy: boolean; toolbar: ReactNode
 }) {
   const [showDischarged, setDischarged] = useState(false)
   const [text, setText] = useState('')
@@ -146,7 +251,7 @@ function AdmissionTable({ rows, onDischarge, busy, toolbar }: {
   const shown = useMemo(() => {
     const query = text.trim().toLocaleLowerCase('tr-TR')
     return rows.filter(row => Boolean(row.dischargedAt) === discharged
-      && (!query || [row.patientName, row.wardName, row.bedLabel].some(value => value.toLocaleLowerCase('tr-TR').includes(query))))
+      && (!query || [row.patientName, row.wardName, row.bedLabel, row.responsiblePhysicianName ?? ''].some(value => value.toLocaleLowerCase('tr-TR').includes(query))))
   }, [rows, discharged, text])
   const table = useTable(shown, newest, readColumn)
   const title = discharged ? t('Discharged Patients') : t('Current Admissions')
@@ -166,15 +271,20 @@ function AdmissionTable({ rows, onDischarge, busy, toolbar }: {
         <SortHeader column="patientName" sort={table.sort} onSort={table.setSort}>{t('Patient')}</SortHeader>
         <SortHeader column="wardName" sort={table.sort} onSort={table.setSort}>{t('Ward')}</SortHeader>
         <SortHeader column="bedLabel" sort={table.sort} onSort={table.setSort}>{t('Bed')}</SortHeader>
+        {showPhysician && <SortHeader column="responsiblePhysicianName" sort={table.sort} onSort={table.setSort}>{t('Responsible physician')}</SortHeader>}
         <SortHeader column="admittedAt" sort={table.sort} onSort={table.setSort}>{t('Admitted')}</SortHeader>
         {discharged && <SortHeader column="dischargedAt" sort={table.sort} onSort={table.setSort}>{t('Discharged')}</SortHeader>}
         {onDischarge && !discharged && <th scope="col">{t('Action')}</th>}
       </tr></thead><tbody>{table.rows.map(row => <tr key={row.id}>
         <th scope="row">{row.patientName}</th><td>{row.wardName}</td><td>{row.bedLabel}</td>
+        {showPhysician && <td>{row.responsiblePhysicianName ?? <span className="muted">{t('Not recorded')}</span>}</td>}
         <td><time dateTime={row.admittedAt}>{formatDateTime(row.admittedAt)}</time></td>
         {discharged && <td>{row.dischargedAt && <time dateTime={row.dischargedAt}>{formatDateTime(row.dischargedAt)}</time>}</td>}
-        {onDischarge && !discharged && <td><Button variant="secondary" className="button--compact" disabled={busy} onClick={() => onDischarge(row)}
-          aria-label={t('Discharge {0}', row.patientName)}>{t('Discharge')}</Button></td>}
+        {onDischarge && !discharged && <td><div className="admin-actions">
+          {onEdit && <Button variant="secondary" className="button--compact" disabled={busy} onClick={() => onEdit(row)}
+            aria-label={t('Edit admission details of {0}', row.patientName)}>{t('Edit details')}</Button>}
+          <Button variant="secondary" className="button--compact" disabled={busy} onClick={() => onDischarge(row)}
+            aria-label={t('Discharge {0}', row.patientName)}>{t('Discharge')}</Button></div></td>}
       </tr>)}</tbody></table>
       {!shown.length && <p className="table-empty" role="status">{text.trim() ? t('No admissions match this search.')
         : discharged ? t('No patients have been discharged.') : t('No patients are currently admitted.')}</p>}

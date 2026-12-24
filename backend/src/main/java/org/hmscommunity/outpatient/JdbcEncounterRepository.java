@@ -49,7 +49,7 @@ class JdbcEncounterRepository implements EncounterRepository {
                 .query(String.class)
                 .optional()
                 .orElseThrow(AppointmentNotFoundException::new);
-            if (!"SCHEDULED".equals(status)) {
+            if (!"SCHEDULED".equals(status) && !"WAITING".equals(status)) {
                 throw new EncounterStateException("Only a scheduled appointment can start an examination.");
             }
             database.jdbc().sql("UPDATE appointments SET status = 'IN_EXAMINATION', version = version + 1 WHERE id = ?")

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -64,12 +65,18 @@ class WardAdministrationServiceTest {
             return true;
         }
         @Override public void deleteBed(UUID id, AuthenticatedStaff actor) { beds.remove(id); }
-        @Override public void changeStatus(UUID id, BedStatus status, String reason, AuthenticatedStaff actor) {
+        @Override public void changeStatus(UUID id, BedStatus status, String reason, UUID responsible, LocalDate dueOn,
+                AuthenticatedStaff actor) {
             BedInfo bed = beds.get(id);
             statusChanges.add(status + ":" + reason);
-            beds.put(id, new BedInfo(id, bed.wardId(), bed.label(), status, reason, Instant.now(), bed.version() + 1));
+            beds.put(id, new BedInfo(id, bed.wardId(), bed.label(), status, reason, Instant.now(), bed.version() + 1,
+                responsible, dueOn));
         }
         @Override public List<CleaningItem> cleaningWorklist() { return List.of(); }
+        final java.util.Set<UUID> activeStaff = new java.util.HashSet<>();
+        @Override public boolean isAssignableStaff(UUID staffMemberId) { return activeStaff.contains(staffMemberId); }
+        @Override public List<MaintenanceItem> maintenanceWorklist() { return List.of(); }
+        @Override public List<StaffChoice> maintenanceStaff() { return List.of(); }
 
         void occupy(UUID id) {
             BedInfo bed = beds.get(id);
@@ -135,5 +142,37 @@ class WardAdministrationServiceTest {
         assertThatThrownBy(() -> service.deleteBed(bed, ADMIN))
             .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo("BED_STATUS_CONFLICT"));
         assertThat(wards.statusChanges).containsExactly("CLEANING:null");
+    }
+
+    /** #361 (V30): responsible person and expected end date only for an out-of-service bed. */
+    @Test
+    void theMaintenancePlanBelongsToAnOutOfServiceBedWithAnActiveStaffMemberAndNoPastDate() {
+        UUID ward = service.createWard("Sentetik Bakım", ADMIN).id();
+        UUID bed = service.createBed(ward, "B-1", null, null, ADMIN).id();
+        UUID staff = UUID.randomUUID();
+        wards.activeStaff.add(staff);
+        LocalDate today = service.today();
+
+        assertThat(violations(() -> service.changeStatus(bed, BedStatus.CLEANING, null, staff, today, ADMIN)))
+            .containsExactlyInAnyOrder("maintenanceResponsibleId NotAllowed", "maintenanceDueOn NotAllowed");
+        assertThat(violations(() -> service.changeStatus(bed, BedStatus.OUT_OF_SERVICE, "Arıza", UUID.randomUUID(),
+            today.minusDays(1), ADMIN))).containsExactlyInAnyOrder("maintenanceResponsibleId NotAllowed", "maintenanceDueOn InPast");
+
+        WardRepository.BedInfo planned = service.changeStatus(bed, BedStatus.OUT_OF_SERVICE, "Arıza", staff, today, ADMIN);
+        assertThat(planned.maintenanceResponsibleId()).isEqualTo(staff);
+        assertThat(planned.maintenanceDueOn()).isEqualTo(today);
+        // Only status and reason, as before #361: the bed stays out of service without a plan.
+        assertThat(service.changeStatus(bed, BedStatus.OUT_OF_SERVICE, "Arıza", ADMIN).maintenanceDueOn()).isNull();
+    }
+
+    @Test
+    void anUnchangedOverdueDateCanBeKeptWhileTheReasonChanges() {
+        UUID ward = service.createWard("Sentetik Gecikme", ADMIN).id();
+        UUID bed = service.createBed(ward, "B-1", BedStatus.OUT_OF_SERVICE, "Arıza", ADMIN).id();
+        LocalDate overdue = service.today().minusDays(3);
+        wards.changeStatus(bed, BedStatus.OUT_OF_SERVICE, "Arıza", null, overdue, ADMIN);
+
+        assertThat(service.changeStatus(bed, BedStatus.OUT_OF_SERVICE, "Parça bekleniyor", null, overdue, ADMIN)
+            .maintenanceDueOn()).isEqualTo(overdue);
     }
 }

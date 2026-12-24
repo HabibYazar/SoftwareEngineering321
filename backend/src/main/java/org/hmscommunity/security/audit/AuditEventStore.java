@@ -13,4 +13,12 @@ package org.hmscommunity.security.audit;
 public interface AuditEventStore {
 
     void append(AuditEvent event);
+
+    /**
+     * Writes the event in a transaction of its own, so it stays even when the caller's work is rolled back
+     * (#334: a denied request). Stores without transactions simply append.
+     */
+    default void appendIndependently(AuditEvent event) {
+        append(event);
+    }
 }

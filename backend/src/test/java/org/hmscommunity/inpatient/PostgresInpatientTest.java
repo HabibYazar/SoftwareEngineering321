@@ -37,6 +37,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class PostgresInpatientTest extends PostgresAppointmentSupport {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    /** #361 (FR-23.10): taburcu özeti zorunludur. */
+    private static final Map<String, String> DISCHARGE = Map.of("dischargeSummary", "Sentetik taburcu özeti");
 
     @Autowired PatientService patientService;
 
@@ -89,7 +91,9 @@ class PostgresInpatientTest extends PostgresAppointmentSupport {
     }
 
     private ResultActions admit(UUID patient, UUID bedId, String token) throws Exception {
-        return call(post("/api/v1/admissions"), token, Map.of("patientId", patient.toString(), "bedId", bedId.toString()));
+        // #361 (FR-23.10): yeni yatışta neden ve sorumlu hekim zorunludur.
+        return call(post("/api/v1/admissions"), token, Map.of("patientId", patient.toString(), "bedId", bedId.toString(),
+            "reason", "Sentetik yatış nedeni", "responsiblePhysicianId", physician.staffMemberId().toString()));
     }
 
     private String bedStatus(UUID bedId) {
@@ -212,10 +216,10 @@ class PostgresInpatientTest extends PostgresAppointmentSupport {
         admit(patientId, spare, nurse).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ADMISSION_STATE_CONFLICT"));
         admit(anotherPatient(), bedId, nurse).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("BED_NOT_AVAILABLE"));
 
-        call(post("/api/v1/admissions/" + admissionId + "/discharge"), physicianToken, null).andExpect(status().isOk())
+        call(post("/api/v1/admissions/" + admissionId + "/discharge"), physicianToken, DISCHARGE).andExpect(status().isOk())
             .andExpect(jsonPath("$.dischargedAt").isNotEmpty()).andExpect(jsonPath("$.dischargedBy").isNotEmpty());
         assertThat(bedStatus(bedId)).isEqualTo("CLEANING");
-        call(post("/api/v1/admissions/" + admissionId + "/discharge"), nurse, null).andExpect(status().isConflict())
+        call(post("/api/v1/admissions/" + admissionId + "/discharge"), nurse, DISCHARGE).andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("ADMISSION_STATE_CONFLICT"));
         admit(patientId, bedId, nurse).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("BED_NOT_AVAILABLE"));
 
@@ -256,7 +260,7 @@ class PostgresInpatientTest extends PostgresAppointmentSupport {
         call(put("/api/v1/wards/" + wardId), admin, Map.of("name", unique("Sentetik Koruma"), "active", false))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("BED_STATUS_CONFLICT"));
 
-        call(post("/api/v1/admissions/" + admissionId + "/discharge"), nurse, null).andExpect(status().isOk());
+        call(post("/api/v1/admissions/" + admissionId + "/discharge"), nurse, DISCHARGE).andExpect(status().isOk());
         call(delete("/api/v1/beds/" + bedId), admin, null).andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("BED_HAS_HISTORY"));
         // Kapatılan servise yatış yapılamaz.
@@ -268,11 +272,12 @@ class PostgresInpatientTest extends PostgresAppointmentSupport {
     void invalidAdmissionsAreRejected() throws Exception {
         UUID wardId = ward(unique("Sentetik Doğrulama"));
         UUID bedId = bed(wardId, "V-1");
+        // #361: neden ve sorumlu hekim de zorunlu olduğundan dört alan hatası döner.
         call(post("/api/v1/admissions"), nurse, Map.of()).andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors.length()").value(2));
+            .andExpect(jsonPath("$.errors.length()").value(4));
         admit(UUID.randomUUID(), bedId, nurse).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PATIENT_NOT_FOUND"));
         admit(patientId, UUID.randomUUID(), nurse).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("BED_NOT_FOUND"));
-        call(post("/api/v1/admissions/" + UUID.randomUUID() + "/discharge"), nurse, null).andExpect(status().isNotFound())
+        call(post("/api/v1/admissions/" + UUID.randomUUID() + "/discharge"), nurse, DISCHARGE).andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("ADMISSION_NOT_FOUND"));
         assertThat(bedStatus(bedId)).isEqualTo("AVAILABLE");
     }

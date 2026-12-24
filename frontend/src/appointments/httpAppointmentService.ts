@@ -7,7 +7,7 @@ import { assertResponse, httpJson, jsonBody, listOf, object, pathId, WorkflowErr
 import { chronological, slotStatusLabel, type Appointment, type AppointmentService, type DaySlot, type ScheduleItem, type Slot, type HistoricalClinician } from './model.ts'
 
 const endpoint = '/appointments'
-const realStatuses = ['SCHEDULED', 'IN_EXAMINATION', 'CANCELLED', 'COMPLETED']
+const realStatuses = ['SCHEDULED', 'WAITING', 'IN_EXAMINATION', 'CANCELLED', 'COMPLETED', 'NO_SHOW']
 
 function isSlot(value: unknown): value is Slot {
   if (!object(value)) return false
@@ -98,6 +98,16 @@ export function createHttpAppointmentService(request: typeof fetch, dependencies
     async cancel(appointmentId, signal) {
       const result = await mutation('/' + pathId(appointmentId) + '/cancel', signal)
       assertResponse(result.id === appointmentId && result.status === 'CANCELLED')
+      return result
+    },
+    async checkIn(appointmentId, signal) {
+      const result = await mutation('/' + pathId(appointmentId) + '/check-in', signal)
+      assertResponse(result.id === appointmentId && result.status === 'WAITING')
+      return result
+    },
+    async markNoShow(appointmentId, signal) {
+      const result = await mutation('/' + pathId(appointmentId) + '/no-show', signal)
+      assertResponse(result.id === appointmentId && result.status === 'NO_SHOW')
       return result
     },
     async move(appointmentId, { startsAt, endsAt }, signal) {
