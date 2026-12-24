@@ -2,6 +2,7 @@ package org.hmscommunity.inpatient.infrastructure;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -19,7 +20,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 class JdbcWardRepository implements WardRepository {
 
-    private static final String BED_COLUMNS = "id, ward_id, label, status, status_reason, status_changed_at, version";
+    private static final String BED_COLUMNS = "id, ward_id, label, status, status_reason, status_changed_at, version, "
+        + "maintenance_responsible_id, maintenance_due_on";
 
     private final DatabaseAccess database;
 
@@ -159,12 +161,15 @@ class JdbcWardRepository implements WardRepository {
     }
 
     @Override
-    public void changeStatus(UUID bedId, BedStatus status, String statusReason, AuthenticatedStaff actor) {
+    public void changeStatus(UUID bedId, BedStatus status, String statusReason, UUID maintenanceResponsibleId,
+            LocalDate maintenanceDueOn, AuthenticatedStaff actor) {
         database.bind(actor.accountId(), actor.sessionId());
         try {
             database.jdbc().sql("""
-                    UPDATE hospital_beds SET status = ?, status_reason = ?, version = version + 1 WHERE id = ?
-                    """).params(status.name(), statusReason, bedId).update();
+                    UPDATE hospital_beds SET status = ?, status_reason = ?, maintenance_responsible_id = ?,
+                           maintenance_due_on = ?, version = version + 1
+                    WHERE id = ?
+                    """).params(status.name(), statusReason, maintenanceResponsibleId, maintenanceDueOn, bedId).update();
         } catch (DataAccessException failure) {
             throw translate(failure);
         }
@@ -184,6 +189,46 @@ class JdbcWardRepository implements WardRepository {
             .list();
     }
 
+    @Override
+    public boolean isAssignableStaff(UUID staffMemberId) {
+        return database.jdbc().sql("SELECT hms_is_active_staff(?)").param(staffMemberId).query(Boolean.class).single();
+    }
+
+    @Override
+    public List<MaintenanceItem> maintenanceWorklist() {
+        return database.jdbc().sql("""
+                SELECT b.id, b.label, w.id AS ward_id, w.name AS ward_name, b.status_reason, b.status_changed_at,
+                       b.maintenance_responsible_id, b.maintenance_due_on,
+                       s.first_name || ' ' || s.last_name AS responsible_name, r.code AS responsible_role
+                FROM hospital_beds b
+                JOIN hospital_wards w ON w.id = b.ward_id
+                LEFT JOIN staff_members s ON s.id = b.maintenance_responsible_id
+                LEFT JOIN roles r ON r.id = s.role_id
+                WHERE b.status = 'OUT_OF_SERVICE' AND w.is_active
+                ORDER BY b.maintenance_due_on NULLS LAST, b.status_changed_at, w.name COLLATE "tr-TR-x-icu",
+                         b.label COLLATE "tr-TR-x-icu"
+                """)
+            .query((row, rowNumber) -> new MaintenanceItem(row.getObject("id", UUID.class), row.getString("label"),
+                row.getObject("ward_id", UUID.class), row.getString("ward_name"), row.getString("status_reason"),
+                row.getObject("status_changed_at", OffsetDateTime.class).toInstant(),
+                row.getObject("maintenance_responsible_id", UUID.class), row.getString("responsible_name"),
+                row.getString("responsible_role"), row.getObject("maintenance_due_on", LocalDate.class)))
+            .list();
+    }
+
+    @Override
+    public List<StaffChoice> maintenanceStaff() {
+        return database.jdbc().sql("""
+                SELECT s.id, s.first_name || ' ' || s.last_name AS display_name, r.code AS role
+                FROM staff_members s JOIN roles r ON r.id = s.role_id
+                WHERE hms_is_active_staff(s.id)
+                ORDER BY s.last_name COLLATE "tr-TR-x-icu", s.first_name COLLATE "tr-TR-x-icu", s.id
+                """)
+            .query((row, rowNumber) -> new StaffChoice(row.getObject("id", UUID.class), row.getString("display_name"),
+                row.getString("role")))
+            .list();
+    }
+
     private static RuntimeException translate(DataAccessException failure) {
         if (PostgresErrors.violates(failure, "uq_hospital_bed_label")) {
             return new org.hmscommunity.common.web.RequestValidationException(List.of(new org.hmscommunity.common.web.FieldViolation(
@@ -195,6 +240,7 @@ class JdbcWardRepository implements WardRepository {
     private static BedInfo bed(ResultSet row, int rowNumber) throws SQLException {
         return new BedInfo(row.getObject("id", UUID.class), row.getObject("ward_id", UUID.class), row.getString("label"),
             BedStatus.valueOf(row.getString("status")), row.getString("status_reason"),
-            row.getObject("status_changed_at", OffsetDateTime.class).toInstant(), row.getLong("version"));
+            row.getObject("status_changed_at", OffsetDateTime.class).toInstant(), row.getLong("version"),
+            row.getObject("maintenance_responsible_id", UUID.class), row.getObject("maintenance_due_on", LocalDate.class));
     }
 }

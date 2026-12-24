@@ -166,6 +166,9 @@ public class HttpSecurityConfiguration {
                     .hasAuthority(Permission.WARD_MANAGE.authority())
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/beds/*")
                     .hasAuthority(Permission.WARD_MANAGE.authority())
+                // US-24 (#361): bakım iş listesi ve sorumlu seçimi.
+                .requestMatchers(HttpMethod.GET, "/api/v1/beds/maintenance", "/api/v1/beds/maintenance/staff")
+                    .hasAuthority(Permission.BED_STATUS_MANAGE.authority())
                 .requestMatchers(HttpMethod.GET, "/api/v1/beds/cleaning")
                     .hasAuthority(Permission.BED_CLEANING_COMPLETE.authority())
                 .requestMatchers(HttpMethod.GET, "/api/v1/beds/*")
