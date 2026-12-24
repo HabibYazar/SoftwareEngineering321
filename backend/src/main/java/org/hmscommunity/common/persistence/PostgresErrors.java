@@ -47,6 +47,8 @@ public final class PostgresErrors {
     public static final String ADMINISTRATOR_PERMISSIONS_LOCKED = "HS005";
     /** V14: hekimin aynı gündeki çalışma saatleri çakışamaz. */
     public static final String WORKING_HOURS_OVERLAP = "HB006";
+    /** V16: laboratuvar isteğinin durumu işleme izin vermiyor (sonuç zaten girilmiş). */
+    public static final String LAB_REQUEST_STATE_CONFLICT = "HB007";
     /** V18/V19: yatak müsait değil veya servisi kullanımda değil. */
     public static final String BED_NOT_AVAILABLE = "HB008";
     /** V18: hasta zaten yatıyor ya da yatış taburcu ile kapanmış. */
@@ -129,6 +131,8 @@ public final class PostgresErrors {
                 "Appointment state conflict", "The appointment status does not allow this operation.");
             case ENCOUNTER_STATE_CONFLICT -> new ApiException(HttpStatus.CONFLICT, "ENCOUNTER_STATE_CONFLICT",
                 "Encounter state conflict", "The encounter or appointment status does not allow this operation.");
+            case LAB_REQUEST_STATE_CONFLICT -> new ApiException(HttpStatus.CONFLICT, "LAB_REQUEST_STATE_CONFLICT",
+                "Laboratory request state conflict", "The laboratory request status does not allow this operation.");
             case RECORD_LOCKED -> new ApiException(HttpStatus.CONFLICT, "RECORD_LOCKED", "Record locked",
                 "This medical record can no longer be changed.");
             case APPOINTMENT_IN_PAST -> new RequestValidationException(List.of(

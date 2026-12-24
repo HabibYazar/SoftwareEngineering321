@@ -100,6 +100,18 @@ public class HttpSecurityConfiguration {
                     .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
                 .requestMatchers(HttpMethod.PUT, "/api/v1/encounters/*/clinical-note")
                     .hasAuthority(Permission.CLINICAL_NOTE_EDIT.authority())
+                // US-19..US-21 (#153): laboratuvar. İstek ayrıca muayenenin doktoruyla sınırlıdır (V16).
+                .requestMatchers(HttpMethod.GET, "/api/v1/lab-tests")
+                    .hasAnyAuthority(Permission.LAB_REQUEST_CREATE.authority(), Permission.LAB_WORKLIST_VIEW.authority(),
+                        Permission.LAB_RESULT_VIEW.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/lab-orders/pending")
+                    .hasAuthority(Permission.LAB_WORKLIST_VIEW.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/lab-orders", "/api/v1/lab-orders/*/results")
+                    .hasAuthority(Permission.LAB_RESULT_VIEW.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/lab-orders")
+                    .hasAuthority(Permission.LAB_REQUEST_CREATE.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/lab-orders/*/results")
+                    .hasAuthority(Permission.LAB_RESULT_ENTER.authority())
                 // US-04: denetim kayıtları yalnızca okunur; değiştiren/silen bir yol yoktur (#145).
                 .requestMatchers(HttpMethod.GET, "/api/v1/audit-events", "/api/v1/audit-events/*", "/api/v1/audit-actions",
                         "/api/v1/audit-entity-types")
