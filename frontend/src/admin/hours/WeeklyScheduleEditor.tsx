@@ -78,6 +78,8 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
   const [openDay, setOpenDay] = useState<WorkingHours['day'] | null>(null)
   const [reviewing, setReviewing] = useState(false)
   const dayPanel = useRef<HTMLElement>(null)
+  const dayEditor = useRef<HTMLDivElement>(null)
+  const [heldHeight, setHeldHeight] = useState(0)
   const action = useAction()
   const today = hospitalDate()
   if (loaded !== initial) { setLoaded(initial); setDraft(startDraft(initial)); setPending({}); setLive(undefined) }
@@ -97,6 +99,11 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
     dayPanel.current?.scrollIntoView({ block: 'nearest' })
   }, [openDay])
 
+  // Panel sürükleme bitene kadar kısalmaz; takvim imlecin altında kalır.
+  function showLive(next?: LiveHours) {
+    if (next && !live) setHeldHeight(dayEditor.current!.getBoundingClientRect().height)
+    setLive(next)
+  }
   function commit(next: WorkingHours[], source: HoursSource, key?: string) {
     setDraft(current => editDraft(current, next, source, key)); setPending({}); action.clear()
   }
@@ -148,7 +155,7 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
             </button></li>
         })}</ol>
       </section>
-      <div id="hours-day-editor">{openDay ? <section ref={dayPanel} tabIndex={-1} className="hours-day hours-day-editor" aria-labelledby="hours-day-title">
+      <div id="hours-day-editor" ref={dayEditor} style={live ? { minBlockSize: heldHeight } : undefined}>{openDay ? <section ref={dayPanel} tabIndex={-1} className="hours-day hours-day-editor" aria-labelledby="hours-day-title">
         <div className="hours-day-heading"><h3 id="hours-day-title">{t('{0} hours', t(openDay))}</h3>
           <CloseButton label={t('Close {0} hours', t(openDay))} onClick={() => setOpenDay(null)} /></div>
         {!shown.some(range => range.day === openDay) && <p className="muted">{t('No hours on {0}.', t(openDay))}</p>}
@@ -168,7 +175,7 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
     </form>
     <section className="hours-calendar" aria-labelledby="hours-calendar-title">
       <h3 id="hours-calendar-title">{t('Interactive Calendar')}</h3>
-      <HoursCalendar ranges={draft.ranges} live={live} onLive={setLive} onCommit={(next, key) => commit(next, 'calendar', key)}
+      <HoursCalendar ranges={draft.ranges} live={live} onLive={showLive} onCommit={(next, key) => commit(next, 'calendar', key)}
         onUndo={() => reset(undoDraft)} canUndo={draft.steps.length > 0} disabled={busy} timeFields={index => timeFields(index, 'calendar')}
         actions={<>
           {problem && !live && <Alert tone="error">{problem}</Alert>}

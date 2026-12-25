@@ -1,5 +1,6 @@
 import { t } from '../../i18n/language'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Button, Icon } from '../../components/ui'
 import { workingDays, type WorkingHours } from '../../sprintWorkflows/model'
 import { SelectField } from '../../sprintWorkflows/ui'
@@ -57,10 +58,21 @@ export function HoursCalendar({ ranges, live, onLive, onCommit, onUndo, canUndo,
     if (!canUndo || disabled) return
     choose(-1); focusNext.current = -1; onUndo()
   }
-  function stop() { drag.current = undefined; onLive(undefined) }
+  function stop() { drag.current = undefined; delete grid.current?.dataset.dragging; onLive(undefined) }
 
+  const laneBox = () => grid.current!.querySelector('.hours-lane')!.getBoundingClientRect()
+  /**
+   * Sürüklerken değişen gün paneli, kartlar veya düzenleme alanı takvimi kaydırabilir. Sayfa aynı ölçüde kaydırılır;
+   * kaydırılamayan kısım başlangıç noktasından düşülür. Böylece saati yalnızca imleç ve kullanıcının kaydırması değiştirir.
+   */
+  function steady(event: PointerEvent, change: () => void) {
+    const { top } = laneBox(), at = minuteAt(event)
+    flushSync(change)
+    window.scrollBy({ top: laneBox().top - top, behavior: 'instant' })
+    if (drag.current) drag.current.at += minuteAt(event) - at
+  }
   function minuteAt(event: PointerEvent) {
-    const box = grid.current!.querySelector('.hours-lane')!.getBoundingClientRect()
+    const box = laneBox()
     return from * 60 + (event.clientY - box.top) / box.height * span
   }
   function dayAt(event: PointerEvent): Day | undefined {
@@ -76,10 +88,11 @@ export function HoursCalendar({ ranges, live, onLive, onCommit, onUndo, canUndo,
     const day = dayAt(event)
     if (!day || (!block && !target.closest('.hours-track'))) return
     const index = Number(block?.dataset.index ?? -1)
-    if (block) choose(index)
-    else { event.preventDefault(); grid.current!.focus({ preventScroll: true }) }
+    if (!block) { event.preventDefault(); grid.current!.focus({ preventScroll: true }) }
     drag.current = { mode: block ? (target.dataset.edge as 'start' | 'end' | undefined) ?? 'move' : 'new', index, at: minuteAt(event), day, pointer: event.pointerId }
+    grid.current!.dataset.dragging = ''
     event.currentTarget.setPointerCapture(event.pointerId)
+    if (block) steady(event, () => choose(index))
   }
   function result(event: PointerEvent, active: Drag): LiveHours {
     const by = minuteAt(event) - active.at
@@ -89,7 +102,7 @@ export function HoursCalendar({ ranges, live, onLive, onCommit, onUndo, canUndo,
   }
   function move(event: PointerEvent<HTMLDivElement>) {
     const active = drag.current
-    if (active?.pointer === event.pointerId) onLive(result(event, active))
+    if (active?.pointer === event.pointerId) steady(event, () => onLive(result(event, active)))
   }
   function up(event: PointerEvent<HTMLDivElement>) {
     const active = drag.current

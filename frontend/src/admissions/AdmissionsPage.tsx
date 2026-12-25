@@ -120,7 +120,7 @@ function AdmissionsWorkflow({ service, facility, canManage, canViewBeds, demo, r
     {canAdmit && <Card className="sprint-stack"><h2>{t('Admit a Patient')}</h2>
       <section className="booking-step" aria-labelledby="admit-patient"><h3 id="admit-patient">{t('1. Patient')}</h3>
         <PatientPicker service={service} selected={patient} onSelect={setPatient} disabled={action.busy} /></section>
-      <form className="booking-step" aria-labelledby="admit-bed" onSubmit={event => { event.preventDefault(); admit() }}>
+      <form className="booking-step" aria-labelledby="admit-bed" noValidate onSubmit={event => { event.preventDefault(); admit() }}>
         <h3 id="admit-bed">{t('2. Bed')}</h3>
         {beds.state.status === 'error' ? <Resource resource={beds}>{() => null}</Resource>
           : beds.state.status === 'success' && !choices.length ? <p role="status">{t('No beds are available in active wards.')}</p>

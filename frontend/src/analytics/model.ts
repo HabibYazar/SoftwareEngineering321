@@ -85,7 +85,7 @@ export const bedStates = [
   { key: 'occupied', status: 'OCCUPIED', label: 'Occupied', color: 'var(--status-occupied)' },
   { key: 'cleaning', status: 'CLEANING', label: 'Cleaning', color: 'var(--status-cleaning)' },
   { key: 'available', status: 'AVAILABLE', label: 'Available|bed', color: 'var(--status-available)' },
-  { key: 'outOfService', status: 'OUT_OF_SERVICE', label: 'Maintenance', color: 'var(--status-maintenance)' },
+  { key: 'outOfService', status: 'OUT_OF_SERVICE', label: 'Out of Service', color: 'var(--status-maintenance)' },
 ] as const satisfies readonly { key: keyof BedCounts; status: string; label: string; color: string }[]
 
 /** Ekranda t() ile gösterilir. */
@@ -99,7 +99,7 @@ export function alertText(code: string, subject: string | null, count: number) {
     case 'WARD_FULL': return t('{0} has no available bed', place)
     case 'WARD_NEARLY_FULL': return t('{0} has only {1} left', place, beds(count))
     case 'CLEANING_DELAYED': return t('{0}: {1} waiting over 2 hours for cleaning', place, beds(count))
-    case 'BEDS_OUT_OF_SERVICE': return t('{0}: {1} under maintenance', place, beds(count))
+    case 'BEDS_OUT_OF_SERVICE': return t('{0}: {1} out of service', place, beds(count))
     case 'LAB_RESULTS_DELAYED': return (count === 1 ? t('{0} laboratory request waiting over 24 hours', count) : t('{0} laboratory requests waiting over 24 hours', count))
     case 'NO_DOCTOR_ON_DUTY': return subject ? t('{0} has no doctor on duty', subject) : t('No doctor is on duty')
     case 'APPOINTMENTS_NOT_STARTED': return (count === 1 ? t('{0} appointment past the start time and not started', count) : t('{0} appointments past the start time and not started', count))
@@ -113,7 +113,7 @@ export function combinedCoverage(doctors: Pick<DoctorActivity, 'coverage'>[]): C
   return Array.from({ length: 84 }, (_, index) => doctors.reduce((sum, doctor) => sum + doctor.coverage[index], 0) / 100)
 }
 
-/** Seçilen servislerin toplamı. Oran sunucudakiyle aynı tanımdır: dolu yatak ÷ bakımdakiler dahil tüm yataklar. */
+/** Seçilen servislerin toplamı. Oran sunucudakiyle aynı tanımdır: dolu yatak ÷ hizmet dışı olanlar dahil tüm yataklar. */
 export function sumBeds(items: BedCounts[]): BedCounts {
   const sum = { total: 0, available: 0, occupied: 0, cleaning: 0, outOfService: 0 }
   for (const item of items) for (const key of Object.keys(sum) as (keyof typeof sum)[]) sum[key] += item[key]

@@ -29,7 +29,7 @@ export const fieldName = (field: string, entityType?: string | null) => field ==
 
 // Değeri sabit bir kod listesinden gelen alanlar. Ad, kimlik, dosya özeti ve serbest metin buraya girmez, olduğu gibi gösterilir.
 const statuses = { SCHEDULED: 'Scheduled', WAITING: 'Waiting', IN_EXAMINATION: 'In Examination', CANCELLED: 'Cancelled', COMPLETED: 'Completed', NO_SHOW: 'No-show',
-  REQUESTED: 'Requested', ACTIVE: 'Active', DEACTIVATED: 'Deactivated', AVAILABLE: 'Available|bed', OCCUPIED: 'Occupied', CLEANING: 'Cleaning', OUT_OF_SERVICE: 'Maintenance' }
+  REQUESTED: 'Requested', ACTIVE: 'Active', DEACTIVATED: 'Deactivated', AVAILABLE: 'Available|bed', OCCUPIED: 'Occupied', CLEANING: 'Cleaning', OUT_OF_SERVICE: 'Out of Service' }
 const codes: Record<string, Record<string, string>> = {
   status: statuses,
   reason: { BAD_CREDENTIALS: 'Wrong password', UNKNOWN_ACCOUNT: 'Unknown account', ACCOUNT_DEACTIVATED: 'The account is deactivated',

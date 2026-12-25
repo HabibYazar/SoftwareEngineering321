@@ -1,5 +1,5 @@
 export const bedStatusLabels = {
-  AVAILABLE: 'Available|bed', OCCUPIED: 'Occupied', CLEANING: 'Cleaning', OUT_OF_SERVICE: 'Maintenance',
+  AVAILABLE: 'Available|bed', OCCUPIED: 'Occupied', CLEANING: 'Cleaning', OUT_OF_SERVICE: 'Out of Service',
 } as const
 export type BedStatus = keyof typeof bedStatusLabels
 export type ManualBedStatus = Exclude<BedStatus, 'OCCUPIED'>
