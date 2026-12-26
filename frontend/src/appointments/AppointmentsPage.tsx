@@ -47,12 +47,14 @@ export function AppointmentRowActions({ status, busy, onCancel, onReschedule, on
   onNoShow?: () => void
 }) {
   const scheduled = status === 'SCHEDULED' && (onCancel || onReschedule || onCheckIn || onNoShow)
+  // US-12, US-16 (#112, FR-16.4): a waiting patient who leaves is cancelled like a scheduled one, but never moved.
+  const cancellable = (status === 'SCHEDULED' || status === 'WAITING') && onCancel
   // US-16 (#361): a No-Show patient who comes late the same day can still be checked in.
   const lateArrival = status === 'NO_SHOW' && onCheckIn
-  return <div className="admin-actions">{scheduled || lateArrival ? <>
-    {scheduled && onCancel && <Button variant="danger" disabled={busy} onClick={onCancel}>{t('Cancel|appointment')}</Button>}
+  return <div className="admin-actions">{scheduled || cancellable || lateArrival ? <>
+    {cancellable && <Button variant="danger" disabled={busy} onClick={onCancel}>{t('Cancel|appointment')}</Button>}
     {scheduled && onReschedule && <Button variant="secondary" disabled={busy} onClick={onReschedule}>{t('Reschedule')}</Button>}
-    {onCheckIn && <Button variant="secondary" disabled={busy} onClick={onCheckIn}>{t('Check in')}</Button>}
+    {(scheduled || lateArrival) && onCheckIn && <Button variant="secondary" disabled={busy} onClick={onCheckIn}>{t('Check in')}</Button>}
     {scheduled && onNoShow && <Button variant="secondary" disabled={busy} onClick={onNoShow}>{t('No-Show')}</Button>}
   </> : <span className="muted">—</span>}</div>
 }
@@ -91,6 +93,9 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
   const moveSlots = useDaySlots(service, move?.clinicianId ?? '', targetDate, version)
   const bookable = bookableSlot(slots, slot)
   const reschedulable = bookableSlot(moveSlots, targetSlot)
+  // FR-12.8: only the server knows who can still be booked; an older answer without the flag marks nobody.
+  const unavailable = historyMode && historicalDoctors.state.status === 'success'
+    && historicalDoctors.state.data.some(row => row.id === clinician && row.bookable === false)
   const states = [departments, doctors, historicalDoctors, schedule, slots, moveSlots].map(resource => resource.state.status)
   useReportRefresh(reportRefresh, refreshVersion, action.busy || states.includes('loading') ? 'loading' : states.includes('error') ? 'error' : 'success', demo)
   const prefix = demo ? t('Demo:') + ' ' : ''
@@ -148,7 +153,8 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
                 value={clinician} disabled={action.busy}
                 onChange={event => { setClinician(event.target.value); resetSelection() }}>
                 <option value="">{t('Select a doctor')}</option>
-                {rows.map(row => <option key={row.id} value={row.id}>{row.displayName}</option>)}
+                {rows.map(row => <option key={row.id} value={row.id}>
+                  {row.bookable === false ? t('{0} (no longer available)', row.displayName) : row.displayName}</option>)}
               </SelectField>}
             </Resource>}
             {!historyMode && (doctors.state.status === 'success' && doctors.state.data.length === 0
@@ -162,6 +168,7 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
               error={date && !isDateOnly(date) ? t('Enter a valid appointment date.') : undefined}
               onValueChange={value => { setDate(value); resetSelection() }} />
           </div>
+          {unavailable && <Alert tone="warning">{t('This doctor is no longer available for appointments. Existing appointments can be viewed and cancelled, but not booked or moved.')}</Alert>}
         </section>
         {canBook && <section className="booking-step" aria-labelledby="booking-patient">
           <h3 id="booking-patient">{t('2. Patient')}</h3>

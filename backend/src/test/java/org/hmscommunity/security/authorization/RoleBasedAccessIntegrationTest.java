@@ -164,6 +164,7 @@ class RoleBasedAccessIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{}")),
         VIEW_LAB_RESULT(Permission.LAB_RESULT_VIEW, () -> get("/api/v1/lab-orders/6f1c2b9e-3d4a-4f5b-8c6d-7e8f9a0b1c2d/results")),
         VIEW_AUDIT_EVENT(Permission.AUDIT_LOG_VIEW, () -> get("/api/v1/audit-events/1")),
+        VIEW_AUDIT_ACTIVITY(Permission.AUDIT_LOG_VIEW, () -> get("/api/v1/audit-events/activity")),
         EXPORT_AUDIT_EVENTS(Permission.AUDIT_LOG_VIEW, () -> get("/api/v1/audit-events/export").param("username", "no.such.user")),
         LIST_AUDIT_ENTITY_TYPES(Permission.AUDIT_LOG_VIEW, () -> get("/api/v1/audit-entity-types"));
 

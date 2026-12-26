@@ -138,7 +138,7 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
     @Override
     public List<HistoricalClinician> historicalClinicians() {
         return appointments.values().stream().map(Appointment::clinicianId).distinct().sorted()
-            .map(id -> new HistoricalClinician(id, "Dr. Deneme Hekim")).toList();
+            .map(id -> new HistoricalClinician(id, "Dr. Deneme Hekim", true)).toList();
     }
 
     public Appointment get(UUID id) {

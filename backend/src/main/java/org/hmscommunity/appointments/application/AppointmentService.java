@@ -100,11 +100,12 @@ public class AppointmentService {
     }
 
     /**
-     * US-12 (#176): randevu iptali. Yalnızca SCHEDULED randevu iptal edilebilir; muayenesi başlamış, tamamlanmış
-     * veya zaten iptal edilmiş randevu 409 alır. İptal, veritabanında ayrı bir RECORD_CANCEL kaydı üretir.
+     * US-12 (#176), US-16 (#112, FR-16.4): randevu iptali. SCHEDULED randevu ve muayeneden önce ayrılan hastanın
+     * WAITING randevusu iptal edilebilir; muayenesi başlamış, tamamlanmış, gelinmemiş veya zaten iptal edilmiş randevu
+     * 409 alır. İptal, veritabanında ayrı bir RECORD_CANCEL kaydı üretir.
      */
     public Appointment cancel(UUID appointmentId, AuthenticatedStaff actor) {
-        requireScheduled(appointmentId);
+        requireStatus(appointmentId, Set.of(AppointmentStatus.SCHEDULED, AppointmentStatus.WAITING));
         return appointments.cancel(appointmentId, actor);
     }
 
@@ -190,9 +191,13 @@ public class AppointmentService {
     }
 
     private Appointment requireScheduled(UUID appointmentId) {
+        return requireStatus(appointmentId, Set.of(AppointmentStatus.SCHEDULED));
+    }
+
+    private Appointment requireStatus(UUID appointmentId, Set<AppointmentStatus> allowed) {
         Appointment appointment = appointments.findForUpdate(appointmentId)
             .orElseThrow(AppointmentNotFoundException::new);
-        if (appointment.status() != AppointmentStatus.SCHEDULED) {
+        if (!allowed.contains(appointment.status())) {
             throw new AppointmentStateException(appointment.status());
         }
         return appointment;

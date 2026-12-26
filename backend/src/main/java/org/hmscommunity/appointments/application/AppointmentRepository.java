@@ -62,7 +62,8 @@ public interface AppointmentRepository {
         return List.of();
     }
 
-    record HistoricalClinician(UUID id, String displayName) {}
+    /** @param bookable yeni randevu alınabilir mi (FR-12.8): hesabı etkin, hekim rolünde ve bir departmana atanmış */
+    record HistoricalClinician(UUID id, String displayName, boolean bookable) {}
 
     /** Doktorun [from, to) aralığındaki, iptal edilenler dahil tüm randevuları; başlangıç zamanına göre sıralı. */
     List<ScheduledAppointment> schedule(UUID clinicianId, Instant from, Instant to);

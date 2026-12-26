@@ -68,6 +68,28 @@ class AppointmentCancellationServiceTest {
         assertThat(appointments.get(appointment.id()).status()).isEqualTo(status);
     }
 
+    /** US-16 (#112, FR-16.4): muayeneden önce ayrılan hastanın randevusu iptal edilir ve slot yeniden alınır. */
+    @Test
+    void waitingAppointmentIsCancelledAndReleasesTheSlot() {
+        appointments.setStatus(appointment.id(), AppointmentStatus.WAITING);
+
+        assertThat(service.cancel(appointment.id(), RECEPTIONIST).status()).isEqualTo(AppointmentStatus.CANCELLED);
+        assertThat(book().id()).isNotEqualTo(appointment.id());
+    }
+
+    /** Bekleyen randevu iptal edilebilir ama taşınamaz; gelinmeyen randevu için önce geliş kaydedilir. */
+    @Test
+    void cancellingWaitingChangesNoOtherRule() {
+        appointments.setStatus(appointment.id(), AppointmentStatus.WAITING);
+        assertThatThrownBy(() -> service.reschedule(appointment.id(), TEN.plusSeconds(3600), TEN.plusSeconds(4500), RECEPTIONIST))
+            .isInstanceOf(AppointmentStateException.class);
+        assertThatThrownBy(() -> service.markNoShow(appointment.id(), RECEPTIONIST)).isInstanceOf(AppointmentStateException.class);
+
+        appointments.setStatus(appointment.id(), AppointmentStatus.NO_SHOW);
+        assertThatThrownBy(() -> service.cancel(appointment.id(), RECEPTIONIST)).isInstanceOf(AppointmentStateException.class);
+        assertThat(appointments.get(appointment.id()).status()).isEqualTo(AppointmentStatus.NO_SHOW);
+    }
+
     @Test
     void unknownAppointmentIsNotFound() {
         assertThatThrownBy(() -> service.cancel(UUID.randomUUID(), RECEPTIONIST))

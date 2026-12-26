@@ -34,11 +34,15 @@ class WorkingHoursController {
     @PutMapping("/api/v1/staff/{staffMemberId}/working-hours")
     WorkingHoursResponse replace(@PathVariable UUID staffMemberId, @RequestBody WorkingHoursRequest input,
             @AuthenticationPrincipal AuthenticatedStaff actor) {
-        return WorkingHoursResponse.from(workingHours.replace(staffMemberId, input.ranges(), actor));
+        return WorkingHoursResponse.from(workingHours.replace(staffMemberId, input.ranges(), input.expectedRanges(), actor));
     }
 
-    /** OpenAPI {@code WorkingHours} (istek): haftalık programın tamamı. */
-    record WorkingHoursRequest(List<RangeInput> ranges) {
+    /**
+     * OpenAPI {@code WorkingHoursChanges}: haftalık programın tamamı.
+     *
+     * @param expectedRanges istemcinin düzenlemeden önce okuduğu program (#192); verilmezse karşılaştırılmaz
+     */
+    record WorkingHoursRequest(List<RangeInput> ranges, List<RangeInput> expectedRanges) {
     }
 
     /** OpenAPI {@code WorkingHours} (yanıt). */
