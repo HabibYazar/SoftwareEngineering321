@@ -1,7 +1,7 @@
 import { t } from '../i18n/language'
 import type { ReactNode } from 'react'
 import { AlertPanel } from '../analytics/AlertPanel'
-import { appointmentStatuses, availabilityColors, availabilityLabels, noDepartment, twoHourBlocks, weekdays, type Dashboard } from '../analytics/model'
+import { appointmentStatuses, availabilityColors, availabilityLabels, byWorkload, noDepartment, twoHourBlocks, weekdays, type Dashboard } from '../analytics/model'
 import { ChartCard, type ChartTable } from '../components/charts/ChartCard'
 import { BarList, ChartEmpty, ColumnChart, DonutChart, formatNumber, Heatmap, LineChart, RampLegend, type BarRow, type Series } from '../components/charts/Charts'
 import { formatDay, formatShortDay } from '../components/time'
@@ -81,12 +81,13 @@ export function overviewCards({ appointments, admissions, staff, laboratory, ale
   }
 
   if (appointments && !own) {
-    const rows: BarRow[] = appointments.departments.map(item => ({ key: item.departmentId ?? '', label: item.department ?? t(noDepartment),
+    const departments = byWorkload(appointments.departments)
+    const rows: BarRow[] = departments.map(item => ({ key: item.departmentId ?? '', label: item.department ?? t(noDepartment),
       parts: [{ key: 'total', label: t('Appointments'), color: 'var(--series-1)', value: item.total }],
       detail: t('{0} completed, {1} cancelled', formatNumber(item.completed), formatNumber(item.cancelled)) }))
     cards.push(<ChartCard key="workload" title={t('Department Workload')} description={t('Appointments by department')} filters={filters}
       table={{ head: [t('Department'), ...appointmentStatuses.map(status => t(status.label)), t('Total')],
-        rows: appointments.departments.map(item => [item.department ?? t(noDepartment), ...appointmentStatuses.map(({ key }) => item[key]), item.total]) }}>
+        rows: departments.map(item => [item.department ?? t(noDepartment), ...appointmentStatuses.map(({ key }) => item[key]), item.total]) }}>
       {({ expanded }) => rows.length ? <BarList label={t('Appointments by department')} rows={rows} expanded={expanded} />
         : <ChartEmpty>{t('No appointments in this period.')}</ChartEmpty>}
     </ChartCard>)
