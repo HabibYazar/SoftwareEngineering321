@@ -45,12 +45,17 @@ class JdbcWorkingHoursRepository implements WorkingHoursRepository {
             .list();
     }
 
+    /** Aynı hekimin programını eşzamanlı iki yönetici değiştiremesin (V14 tetikleyicisiyle aynı kilit). */
+    @Override
+    public void lock(UUID staffMemberId) {
+        database.jdbc().sql("SELECT pg_advisory_xact_lock(7310014, hashtext(?::text))")
+            .param(staffMemberId).query((row, rowNumber) -> Boolean.TRUE).single();
+    }
+
     @Override
     public void replace(UUID staffMemberId, List<WeeklyRange> ranges, AuthenticatedStaff actor) {
         database.bind(actor.accountId(), actor.sessionId());
-        // Aynı hekimin programını eşzamanlı iki yönetici değiştiremesin (V14 tetikleyicisiyle aynı kilit).
-        database.jdbc().sql("SELECT pg_advisory_xact_lock(7310014, hashtext(?::text))")
-            .param(staffMemberId).query((row, rowNumber) -> Boolean.TRUE).single();
+        lock(staffMemberId);
         Set<WeeklyRange> wanted = new HashSet<>(ranges);
         Set<WeeklyRange> current = new HashSet<>(find(staffMemberId));
         for (WeeklyRange range : current) {

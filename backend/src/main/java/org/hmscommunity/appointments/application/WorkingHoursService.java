@@ -4,10 +4,14 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.hmscommunity.appointments.application.WorkingHoursRepository.WeeklyRange;
+import org.hmscommunity.common.web.ConcurrentUpdateException;
 import org.hmscommunity.common.web.FieldViolation;
 import org.hmscommunity.common.web.RequestValidationException;
 import org.hmscommunity.security.AuthenticatedStaff;
@@ -42,11 +46,34 @@ public class WorkingHoursService {
         return hours.find(staffMemberId);
     }
 
-    public List<WeeklyRange> replace(UUID staffMemberId, List<RangeInput> input, AuthenticatedStaff actor) {
+    /**
+     * Haftanın tamamını değiştirir. {@code expected} yöneticinin düzenlemeye başladığı programdır: kayıtlı program o
+     * zamandan beri değişmişse hiçbir şey yazılmaz ve 409 {@code CONCURRENT_UPDATE} döner (#192); böylece ikinci
+     * yönetici birincinin saatlerini fark etmeden silemez. Zaten istenen program kayıtlıysa (yanıtı kaybolan isteğin
+     * yinelenmesi) çakışma sayılmaz.
+     *
+     * @param expected istemcinin okuduğu aralıklar, sırası önemsiz; {@code null} ise karşılaştırma yapılmaz
+     */
+    public List<WeeklyRange> replace(UUID staffMemberId, List<RangeInput> input, List<RangeInput> expected,
+            AuthenticatedStaff actor) {
         List<WeeklyRange> ranges = validated(input);
         requirePhysician(staffMemberId);
+        if (expected != null) {
+            hours.lock(staffMemberId);
+            List<WeeklyRange> saved = hours.find(staffMemberId);
+            if (!saved.equals(ranges) && !matches(saved, expected)) {
+                throw new ConcurrentUpdateException();
+            }
+        }
         hours.replace(staffMemberId, ranges, actor);
         return hours.find(staffMemberId);
+    }
+
+    static boolean matches(List<WeeklyRange> saved, List<RangeInput> expected) {
+        Set<RangeInput> current = saved.stream()
+            .map(range -> new RangeInput(range.dayOfWeek(), format(range.startsAt()), format(range.endsAt())))
+            .collect(Collectors.toSet());
+        return current.equals(new HashSet<>(expected));
     }
 
     /** {@code HH:mm} biçimi; API yanıtında kullanılır. */

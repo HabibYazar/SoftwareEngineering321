@@ -166,7 +166,7 @@ class PostgresMedicalReportTest extends PostgresAppointmentSupport {
     }
 
     @Test
-    void onlyPhysiciansMayReadDownloadOrCreate() throws Exception {
+    void rolesWithoutTheClinicalPermissionsMayNotReadDownloadOrCreate() throws Exception {
         UUID id = uploaded();
 
         mvc.perform(get(path() + "/" + id + "/file")).andExpect(status().isUnauthorized());
@@ -179,9 +179,35 @@ class PostgresMedicalReportTest extends PostgresAppointmentSupport {
             create(token, report("Sentetik", TODAY, "x")).andExpect(status().isForbidden());
             upload(token, report("Sentetik", TODAY, null), "rapor.pdf", "application/pdf", PDF).andExpect(status().isForbidden());
         }
-        // Yönetici her izne sahiptir ama hekim olmadığı için rapor yazarı olamaz.
-        create(login(StaffRole.ADMINISTRATOR), report("Sentetik", TODAY, "x")).andExpect(status().isForbidden());
         assertThat(reportCount()).isEqualTo(1);
+    }
+
+    /** Product Owner kararı, 22 Aralık 2026 (#324, FR-17.3.11): yönetici metin ve PDF raporunu kendi adına yazar. */
+    @Test
+    void theAdministratorCreatesReportsOnlyInTheirOwnName() throws Exception {
+        String admin = login(StaffRole.ADMINISTRATOR);
+        UUID adminStaff = database().admin().sql("SELECT staff_member_id FROM user_accounts WHERE id = ?")
+            .param(database().accountId(StaffRole.ADMINISTRATOR)).query(UUID.class).single();
+        markAuditStart();
+        // İstekteki yazar alanı yok sayılır; rapor bir hekimin adına kaydedilemez.
+        Map<String, Object> body = report("Sentetik yönetici raporu", TODAY, "Sentetik metin");
+        body.put("authorId", physician.staffMemberId().toString());
+
+        UUID text = id(create(admin, body));
+        UUID pdf = id(upload(admin, report("Sentetik PDF", TODAY, null), "rapor.pdf", "application/pdf", PDF));
+
+        for (UUID report : new UUID[] {text, pdf}) {
+            read(path() + "/" + report, admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.authorId").value(adminStaff.toString())).andExpect(jsonPath("$.authorName").isNotEmpty());
+        }
+        read(path() + "/" + pdf + "/file", physicianToken).andExpect(status().isOk()).andExpect(content().bytes(PDF));
+        read(path(), physicianToken).andExpect(jsonPath("$.length()").value(2));
+        assertThat(auditEventsSinceTestStart("RECORD_CREATE")).filteredOn(event -> text.equals(event.entityId())
+            || pdf.equals(event.entityId())).hasSize(2)
+            .allSatisfy(event -> assertThat(event.actorId()).isEqualTo(database().accountId(StaffRole.ADMINISTRATOR)));
+        upload(admin, report("Sentetik", TODAY, null), "rapor.pdf", "application/pdf", "<html></html>".getBytes())
+            .andExpect(status().isBadRequest());
+        assertThat(reportCount()).isEqualTo(2);
     }
 
     @Test

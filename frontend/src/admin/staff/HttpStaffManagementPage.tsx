@@ -30,7 +30,7 @@ type View = 'staff' | 'departments' | 'permissions'
 const views: Record<View, string> = { staff: 'Staff', departments: 'Departments', permissions: 'Role Permissions' }
 const viewPermissions: Record<View, Permission> = { staff: 'manageDemoStaff', departments: 'manageDepartments', permissions: 'manageRolePermissions' }
 type Column = 'displayName' | 'role' | 'department' | 'availability' | 'status'
-interface Row { account: ApiStaffAccount; role: string; department: string | null; doctor?: DoctorActivity }
+interface Row { account: ApiStaffAccount; role: string; department: string | null; doctor?: DoctorActivity; unbookable?: boolean }
 type Panel = { kind: 'details'; id: string } | { kind: 'edit'; id: string } | { kind: 'create' } | { kind: 'password'; id: string }
 
 const statusLabels: Record<string, string> = { ACTIVE: 'Active', DEACTIVATED: 'Deactivated' }
@@ -105,6 +105,8 @@ export function HttpStaffManagementPage({ service, analytics, username, can, can
     const names = new Map(departments?.map(item => [item.id, item.name]))
     const doctors = new Map(activity?.doctors.map(doctor => [doctor.id, doctor]))
     return accounts?.map(account => ({ account, role: staffRoleLabel(account.role, distinctDoctor), doctor: account.status === 'ACTIVE' ? doctors.get(account.staffMemberId) : undefined,
+      // FR-12.8: the activity read holds every doctor who can be booked (active account, active department).
+      unbookable: Boolean(activity) && isPhysicianRole(account.role) && !doctors.has(account.staffMemberId),
       department: account.departmentId ? names.get(account.departmentId) ?? t('Department unavailable') : null })) ?? []
   }, [accounts, departments, activity, distinctDoctor, language()])
   const target = panel && panel.kind !== 'create' ? rows.find(row => row.account.id === panel.id) : undefined
@@ -160,6 +162,10 @@ export function HttpStaffManagementPage({ service, analytics, username, can, can
 function ResourceState({ resource, label }: { resource: { state: { status: string; error?: unknown }; retry: () => void }; label: string }) {
   return resource.state.status === 'error' ? <div className="admin-feedback"><Alert tone="error">{workflowMessage(resource.state.error)}</Alert>
     <Button variant="secondary" onClick={resource.retry}>{t('Try again')}</Button></div> : <p className="resource-loading" role="status">{t('Loading {0}…', label)}</p>
+}
+
+function UnbookableLabel() {
+  return <span className="state-label" style={{ '--swatch': 'var(--status-cancelled)' } as CSSProperties}>{t('Cannot be booked')}</span>
 }
 
 function StaffOverview({ rows, activity, busy, onOpen, onEdit }: {
@@ -235,7 +241,7 @@ function StaffOverview({ rows, activity, busy, onOpen, onEdit }: {
           <th scope="row"><span className="staff-person"><span className="staff-avatar" aria-hidden="true">{initials(row.account)}</span>
             <span><button type="button" className="link-button" aria-haspopup="dialog" onClick={() => onOpen(row.account.id)}>{row.account.displayName}</button><small>{row.account.username}</small></span></span></th>
           <td>{row.role}</td><td>{row.department ?? '–'}{row.account.specialty && <small className="muted staff-specialty">{row.account.specialty}</small>}</td>
-          <td>{row.doctor ? <AvailabilityLabel value={row.doctor.availability} /> : '–'}</td><td><StatusLabel status={row.account.status} /></td>
+          <td>{row.doctor ? <AvailabilityLabel value={row.doctor.availability} /> : row.unbookable ? <UnbookableLabel /> : '–'}</td><td><StatusLabel status={row.account.status} /></td>
           <td><div className="admin-actions">
             <IconButton icon="eye" label={t('View {0}', row.account.displayName)} aria-haspopup="dialog" onClick={() => onOpen(row.account.id)} />
             <IconButton icon="edit" label={t('Edit {0}', row.account.displayName)} aria-haspopup="dialog" disabled={busy} onClick={() => onEdit(row.account.id)} />
@@ -263,6 +269,7 @@ function StaffDetails({ row, departments, canAssign, canOpenHours, busy, own, er
       <dt>{t('Role')}</dt><dd>{row.role}</dd>
       {isPhysicianRole(account.role) && <><dt>{t('Specialty')}</dt><dd>{account.specialty || t('Not specified')}</dd></>}
       {isPhysicianRole(account.role) && departments && !canAssign && <><dt>{t('Department')}</dt><dd>{row.department ?? t('Unassigned')}</dd></>}
+      {row.unbookable && <><dt>{t('New appointments')}</dt><dd><UnbookableLabel /></dd></>}
       {account.createdAt && <><dt>{t('Account created')}</dt><dd>{formatDate(account.createdAt)}</dd></>}
     </dl>
     {doctor && <><h3>{t('Duty')}</h3><dl className="detail-list">

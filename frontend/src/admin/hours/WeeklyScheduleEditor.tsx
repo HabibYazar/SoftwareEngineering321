@@ -11,8 +11,9 @@ import { useResource } from '../../components/useResource'
 import { Alert, Button, Card, CloseButton } from '../../components/ui'
 import { workingDays, type WorkingHours, type WorkingHoursService } from '../../sprintWorkflows/model'
 import { useUnsavedPatientForm } from '../../patients/useUnsavedPatientForm'
+import { WorkflowError } from '../../sprintWorkflows/http'
 import { Resource, SelectField, useAction } from '../../sprintWorkflows/ui'
-import { calendarDays, changeSummary, closeStep, discardDraft, draftProblem, editDraft, hoursOn, hoursText, isChanged, startDraft, timeProblem, totalMinutes,
+import { calendarDays, changeSummary, closeStep, discardDraft, draftProblem, editDraft, hoursOn, hoursText, isChanged, rebaseDraft, startDraft, timeProblem, totalMinutes,
   undoDraft, type HoursSource, type PendingTimes } from './hoursDraft'
 import { HoursCalendar, type LiveHours } from './HoursCalendar'
 import { TimeFields } from './TimeFields'
@@ -58,16 +59,17 @@ export function WeeklyScheduleEditor({ service, demo, registerHeader, onDirtyCha
       </SelectField> : <p role="status">{t('No doctors are available.')}</p>}</Resource>
     <Resource resource={hours.display} loading={t('Loading working hours…')}>{ranges =>
       <HoursEditor key={clinician} initial={ranges} demo={demo} locked={hours.refreshing} onDirtyChange={reportDirty}
-        from={from} to={to} onFromChange={setFrom} onToChange={setTo} save={async (next, signal) => {
+        from={from} to={to} onFromChange={setFrom} onToChange={setTo} reload={load} save={async (next, signal, loaded) => {
         setSaving(true)
-        try { await service.save(clinician, next, signal) }
+        try { await service.save(clinician, next, signal, loaded) }
         finally { setSaving(false) }
       }} />}</Resource>
   </Card>
 }
 
-export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, to, onFromChange, onToChange }: {
-  initial: WorkingHours[]; save: (ranges: WorkingHours[], signal: AbortSignal) => Promise<void>; demo: boolean; locked?: boolean
+export function HoursEditor({ initial, save, reload, demo, locked, onDirtyChange, from, to, onFromChange, onToChange }: {
+  initial: WorkingHours[]; save: (ranges: WorkingHours[], signal: AbortSignal, loaded: WorkingHours[]) => Promise<void>; demo: boolean; locked?: boolean
+  reload?: (signal: AbortSignal) => Promise<WorkingHours[]>
   onDirtyChange: (dirty: boolean) => void
   from: string; to: string; onFromChange: (value: string) => void; onToChange: (value: string) => void
 }) {
@@ -77,12 +79,13 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
   const [live, setLive] = useState<LiveHours>()
   const [openDay, setOpenDay] = useState<WorkingHours['day'] | null>(null)
   const [reviewing, setReviewing] = useState(false)
+  const [conflict, setConflict] = useState(false)
   const dayPanel = useRef<HTMLElement>(null)
   const dayEditor = useRef<HTMLDivElement>(null)
   const [heldHeight, setHeldHeight] = useState(0)
   const action = useAction()
   const today = hospitalDate()
-  if (loaded !== initial) { setLoaded(initial); setDraft(startDraft(initial)); setPending({}); setLive(undefined) }
+  if (loaded !== initial) { setLoaded(initial); setDraft(startDraft(initial)); setPending({}); setLive(undefined); setConflict(false) }
 
   // Sürükleme bırakılmadan da kartlar, saat alanları, toplamlar ve önizleme aynı saatleri gösterir.
   const shown = live?.ranges ?? draft.ranges
@@ -90,7 +93,7 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
   const changed = isChanged(draft)
   const problem = draftProblem(draft.ranges, pending)
   const summary = changeSummary(draft)
-  const blocked = busy || !changed || Boolean(problem)
+  const blocked = busy || conflict || !changed || Boolean(problem)
   const preview = previewWeeklyHours(shown, from, to)
   useUnsavedPatientForm(changed || Object.keys(pending).length > 0, onDirtyChange)
   useEffect(() => {
@@ -121,10 +124,17 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
   function store() {
     setReviewing(false)
     if (blocked) return
-    const { ranges } = draft
-    void action.run(signal => save(ranges, signal), () => {
+    const { ranges, saved } = draft
+    void action.run(signal => save(ranges, signal, saved), () => {
       setDraft(startDraft(ranges))
       return (demo ? t('Demo: Working hours saved and applied to appointment availability.') : t('Working hours saved and applied to appointment availability.'))
+    }, error => { if (reload && error instanceof WorkflowError && error.code === 'CONCURRENT_UPDATE') setConflict(true) })
+  }
+  // #192: son kayıt okunmadan yeniden kaydedilemez. Taslak silinmez; hangi değişikliğin kalacağını yönetici seçer.
+  function recover(keep: boolean) {
+    void action.run(reload!, latest => {
+      setDraft(current => keep ? rebaseDraft(current, latest) : startDraft(latest)); setPending({}); setConflict(false)
+      return keep ? t('The latest hours are loaded and your changes are applied to them. Review the week, then save.') : t('The latest saved hours are loaded.')
     })
   }
   // Saat alanlarından kaydederken takvimde kalmış bir sürükleme sessizce kaydedilmez.
@@ -137,6 +147,13 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
 
   const discard = <Button variant="tertiary" disabled={busy || (!changed && !Object.keys(pending).length)} onClick={() => reset(discardDraft)}>{t('Discard changes')}</Button>
   return <div className="sprint-stack">
+    {conflict && <div className="sprint-stack" role="group" aria-label={t('Working hours changed by someone else')}>
+      <Alert tone="warning">{t('Someone else changed these working hours after you opened them. Load the latest hours before saving. Days you changed can be kept; all other days take the latest hours.')}</Alert>
+      <div className="admin-actions">
+        <Button disabled={busy} loading={action.busy} onClick={() => recover(true)}>{t('Load latest and keep my changes')}</Button>
+        <Button variant="secondary" disabled={busy} onClick={() => recover(false)}>{t('Discard mine and load latest')}</Button>
+      </div>
+    </div>}
     <details><summary>{t('Saved schedule')}</summary>
       {draft.saved.length > 0 ? <ul>{workingDays.flatMap(day => hoursOn(draft.saved, day))
         .map(range => <li key={range.day + range.start}>{t(range.day)} · {range.start}–{range.end}</li>)}</ul>

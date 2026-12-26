@@ -18,13 +18,14 @@ import org.hmscommunity.records.domain.MedicalReport.Attachment;
 import org.hmscommunity.security.AuthenticatedStaff;
 import org.hmscommunity.security.audit.AuditService;
 import org.hmscommunity.security.audit.AuditService.MedicalRecordSection;
-import org.hmscommunity.staff.PhysicianIdentity;
+import org.hmscommunity.staff.StaffIdentity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * US-17.3 (#133): tıbbi raporlar ve PDF ekleri. Raporun yazarı oturumdaki hekimdir (istekten alınmaz) ve rapor
+ * US-17.3 (#133): tıbbi raporlar ve PDF ekleri. Raporun yazarı oturum açan personeldir: hekim veya, Product Owner
+ * kararıyla (#324, FR-17.3.11), yönetici. Yazar istekten alınmaz, bu yüzden başkası adına rapor yazılamaz; rapor
  * oluşturulduktan sonra değiştirilemez. Liste, rapor ve dosya görüntülemeleri ayrı ayrı denetlenir.
  */
 @Service
@@ -33,16 +34,16 @@ public class MedicalReportService {
 
     private final MedicalReportRepository reports;
     private final PatientRepository patients;
-    private final PhysicianIdentity physicians;
+    private final StaffIdentity staff;
     private final HospitalTime hospitalTime;
     private final AuditService audit;
     private final Clock clock;
 
-    public MedicalReportService(MedicalReportRepository reports, PatientRepository patients, PhysicianIdentity physicians,
+    public MedicalReportService(MedicalReportRepository reports, PatientRepository patients, StaffIdentity staff,
             HospitalTime hospitalTime, AuditService audit, Clock clock) {
         this.reports = reports;
         this.patients = patients;
-        this.physicians = physicians;
+        this.staff = staff;
         this.hospitalTime = hospitalTime;
         this.audit = audit;
         this.clock = clock;
@@ -77,8 +78,8 @@ public class MedicalReportService {
 
     /** @param file PDF eki; yoksa {@code null} (bu durumda rapor metni zorunludur) */
     public MedicalReport create(UUID patientId, MedicalReportInput input, UploadedFile file, AuthenticatedStaff actor) {
-        UUID author = physicians.physicianIdOf(actor.accountId())
-            .orElseThrow(() -> new AccessDeniedException("Only physicians may write medical reports"));
+        UUID author = staff.staffMemberIdOf(actor.accountId())
+            .orElseThrow(() -> new AccessDeniedException("Only active staff may write medical reports"));
         MedicalReport report = validated(patientId, input, file, author);
         requirePatient(patientId);
         return reports.insert(report, file == null ? null : file.content(), actor);

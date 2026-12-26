@@ -118,13 +118,13 @@ class JdbcAppointmentRepository implements AppointmentRepository {
     @Override
     public List<HistoricalClinician> historicalClinicians() {
         return database.jdbc().sql("""
-                SELECT DISTINCT s.id, s.display_name
+                SELECT DISTINCT s.id, s.display_name, EXISTS (SELECT 1 FROM doctors d WHERE d.id = s.id) AS bookable
                 FROM appointments a
                 JOIN staff_members s ON s.id = a.physician_id
                 ORDER BY s.display_name, s.id
                 """)
             .query((row, number) -> new HistoricalClinician(
-                row.getObject("id", UUID.class), row.getString("display_name")))
+                row.getObject("id", UUID.class), row.getString("display_name"), row.getBoolean("bookable")))
             .list();
     }
 

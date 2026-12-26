@@ -98,11 +98,12 @@ public class AppointmentService {
         requirePatientFree(patientId, slot, null);
         return appointments.insert(Appointment.schedule(UUID.randomUUID(), patientId, clinicianId, slot), actor);
     }
-
-    /**
-     * US-12 (#176), US-16 (#112): randevu iptali. SCHEDULED veya WAITING durumundaki randevu iptal edilebilir
-     * (FR-16.7, DR-16.2); muayenesi başlamış, tamamlanmış, gelmemiş (NO_SHOW) veya zaten iptal edilmiş randevu
-     * 409 alır. İptal, veritabanında ayrı bir RECORD_CANCEL kaydı üretir.
+  
+/**
+     * US-12 (#176), US-16 (#112, FR-16.4, FR-16.7, DR-16.2): randevu iptali. SCHEDULED randevu ve
+     * muayeneden önce ayrılan hastanın WAITING randevusu iptal edilebilir; muayenesi başlamış,
+     * tamamlanmış, gelinmemiş (NO_SHOW) veya zaten iptal edilmiş randevu 409 alır. İptal,
+     * veritabanında ayrı bir RECORD_CANCEL kaydı üretir.
      */
     public Appointment cancel(UUID appointmentId, AuthenticatedStaff actor) {
         Appointment appointment = appointments.findForUpdate(appointmentId)
@@ -113,7 +114,7 @@ public class AppointmentService {
         }
         return appointments.cancel(appointmentId, actor);
     }
-
+  
     /**
      * US-16 (#112, #361): records that the patient has arrived; the appointment becomes WAITING. Allowed for a
      * SCHEDULED appointment, and for a NO_SHOW one when the patient comes late or was marked by mistake; in both
@@ -196,9 +197,13 @@ public class AppointmentService {
     }
 
     private Appointment requireScheduled(UUID appointmentId) {
+        return requireStatus(appointmentId, Set.of(AppointmentStatus.SCHEDULED));
+    }
+
+    private Appointment requireStatus(UUID appointmentId, Set<AppointmentStatus> allowed) {
         Appointment appointment = appointments.findForUpdate(appointmentId)
             .orElseThrow(AppointmentNotFoundException::new);
-        if (appointment.status() != AppointmentStatus.SCHEDULED) {
+        if (!allowed.contains(appointment.status())) {
             throw new AppointmentStateException(appointment.status());
         }
         return appointment;

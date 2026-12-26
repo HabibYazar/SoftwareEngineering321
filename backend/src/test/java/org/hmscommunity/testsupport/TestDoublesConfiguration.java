@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.Optional;
 import org.hmscommunity.common.HospitalTime;
 import org.hmscommunity.staff.PhysicianIdentity;
+import org.hmscommunity.staff.StaffIdentity;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -95,6 +96,12 @@ public class TestDoublesConfiguration {
     @Bean
     @Primary
     PhysicianIdentity unlinkedPhysicianIdentity() {
+        return accountId -> Optional.empty();
+    }
+
+    @Bean
+    @Primary
+    StaffIdentity unlinkedStaffIdentity() {
         return accountId -> Optional.empty();
     }
 }

@@ -13,6 +13,10 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.hmscommunity.security.StaffRole;
 import org.hmscommunity.testsupport.PostgresAppointmentSupport;
 import org.hmscommunity.testsupport.RequiresPostgres;
@@ -88,6 +92,68 @@ class PostgresAppointmentArrivalTest extends PostgresAppointmentSupport {
                 .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("appointmentId", past.toString()))))
             .andExpect(status().isCreated());
         assertThat(statusOf(past)).isEqualTo("IN_EXAMINATION");
+    }
+
+    /** FR-16.4: the patient leaves before the examination. Receptionist and Administrator cancel; nobody else can. */
+    @Test
+    void aWaitingAppointmentIsCancelledByTheReceptionistOrTheAdministratorOnly() throws Exception {
+        for (String token : new String[] {receptionistToken, login(StaffRole.ADMINISTRATOR)}) {
+            UUID waiting = pastAppointmentToday();
+            action(waiting, "check-in", receptionistToken).andExpect(status().isOk());
+            for (StaffRole role : new StaffRole[] {StaffRole.NURSE, StaffRole.PHYSICIAN, StaffRole.DOCTOR,
+                    StaffRole.LAB_TECHNICIAN, StaffRole.PATIENT_CARE_ASSISTANT, StaffRole.CLEANING_STAFF}) {
+                action(waiting, "cancel", login(role)).andExpect(status().isForbidden());
+            }
+            assertThat(statusOf(waiting)).isEqualTo("WAITING");
+            markAuditStart();
+
+            action(waiting, "cancel", token).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+
+            assertThat(auditEventsSinceTestStart("RECORD_CANCEL")).singleElement().satisfies(event -> {
+                assertThat(event.entityId()).isEqualTo(waiting);
+                assertThat(event.details().get("changes").get("status").toString()).isEqualTo("[\"WAITING\",\"CANCELLED\"]");
+            });
+            action(waiting, "cancel", token).andExpect(status().isConflict());
+            action(waiting, "check-in", token).andExpect(status().isConflict());
+        }
+    }
+
+    /** The cancellation and the start of the examination compete for the same row; exactly one of them wins. */
+    @Test
+    void cancellingAndExaminingAWaitingPatientAtTheSameTimeLeavesOneResult() throws Exception {
+        String physicianToken = login(physician);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 6; round++) {
+                UUID waiting = pastAppointmentToday();
+                action(waiting, "check-in", receptionistToken).andExpect(status().isOk());
+                CountDownLatch start = new CountDownLatch(1);
+                Future<Integer> cancelled = pool.submit(() -> {
+                    start.await();
+                    return action(waiting, "cancel", receptionistToken).andReturn().getResponse().getStatus();
+                });
+                Future<Integer> examined = pool.submit(() -> {
+                    start.await();
+                    return mvc.perform(post("/api/v1/encounters").header(HttpHeaders.AUTHORIZATION, bearer(physicianToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("appointmentId", waiting.toString()))))
+                        .andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+
+                boolean cancelWon = cancelled.get() == 200;
+                assertThat(cancelled.get()).isIn(200, 409);
+                assertThat(examined.get()).isEqualTo(cancelWon ? 409 : 201);
+                assertThat(statusOf(waiting)).isEqualTo(cancelWon ? "CANCELLED" : "IN_EXAMINATION");
+                assertThat(database().admin().sql("SELECT count(*) FROM encounters WHERE appointment_id = ?").param(waiting)
+                    .query(Long.class).single()).isEqualTo(cancelWon ? 0 : 1);
+                // The next round uses the same midnight slot.
+                if (!cancelWon) {
+                    moveAppointment(waiting, LocalDate.now(ZONE).minusDays(round + 1), LocalTime.MIDNIGHT);
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

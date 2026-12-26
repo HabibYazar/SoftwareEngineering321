@@ -1,5 +1,5 @@
 import { t } from '../i18n/language'
-import { useCallback, useId, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { laboratoryPath } from '../auth/routing'
 import { formatDateTime } from '../components/time'
 import { useResource } from '../components/useResource'
@@ -118,10 +118,22 @@ function Worklist({ service, demo, registerHeader }: {
   const [error, setError] = useState('')
   const action = useAction()
   const parsed = Number(value)
+  const form = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const pendingHeading = useRef<HTMLHeadingElement>(null)
+
+  // Form listelerin altındadır; satırdan açılınca görünür alana gelir ve sonuç alanı yazmaya hazır olur (#151).
+  useEffect(() => {
+    if (!selected) return
+    form.current?.querySelector('input')?.focus({ preventScroll: true })
+    form.current?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
 
   function select(order: LabOrder) {
     if (action.busy) return
-    setSelected(order); setValue(''); setNote(''); setError(''); action.clear()
+    opener.current = document.activeElement as HTMLElement | null
+    // Aynı istem yeniden seçilirse de form görünür alana gelsin diye yeni nesne.
+    setSelected({ ...order }); setValue(''); setNote(''); setError(''); action.clear()
   }
 
   function submit(event: FormEvent) {
@@ -129,7 +141,7 @@ function Worklist({ service, demo, registerHeader }: {
     if (!selected) return
     if (!value.trim() || !validLabResultValue(parsed)) { setError(t('Enter a nonnegative number with up to four decimal places.')); return }
     void action.run(() => service.result(selected.id, parsed, note), () => {
-      setSelected(null); orders.retry()
+      setSelected(null); orders.retry(); pendingHeading.current?.focus()
       return (demo ? t('Demo: Laboratory result saved. Request completed.') : t('Laboratory result saved. Request completed.'))
     })
   }
@@ -140,14 +152,14 @@ function Worklist({ service, demo, registerHeader }: {
       const pending = rows.filter(row => row.status === 'REQUESTED').sort((a, b) => Date.parse(a.requestedAt) - Date.parse(b.requestedAt))
       const completed = rows.filter(row => row.status === 'COMPLETED')
       return <>
-        <Card><h2 id="pending-orders">{t('Pending requests')} <small className="muted">{pending.length}</small></h2>
+        <Card><h2 id="pending-orders" ref={pendingHeading} tabIndex={-1}>{t('Pending requests')} <small className="muted">{pending.length}</small></h2>
           {pending.length ? <LabTable rows={pending} heading="pending-orders" worklist select={select} busy={action.busy || orders.state.status === 'loading'} /> : <p role="status">{t('No pending laboratory requests.')}</p>}
         </Card>
         {completed.length > 0 && <Card><h2 id="completed-orders">{t('Completed requests')} <small className="muted">{completed.length}</small></h2>
           <LabTable rows={completed} heading="completed-orders" worklist /></Card>}
       </>
     }}</Resource>
-    {selected && <Card className="lab-entry-card"><h2>{t('Enter result')}</h2><p>{selected.patientName} · {selected.test.name}</p>
+    {selected && <div ref={form} role="group" aria-labelledby="lab-entry-title"><Card className="lab-entry-card"><h2 id="lab-entry-title">{t('Enter result')}</h2><p>{selected.patientName} · {selected.test.name}</p>
       <form className="admin-filters" onSubmit={submit} noValidate>
         <TextField label={t('Result ({0})', selected.test.unit)} type="number" min="0" step="0.0001" required value={value} disabled={action.busy}
           hint={t('Reference range {0}–{1} {2}', selected.test.min, selected.test.max, selected.test.unit)}
@@ -158,8 +170,8 @@ function Worklist({ service, demo, registerHeader }: {
           {value.trim() && validLabResultValue(parsed) && <div role="status">{t('Range preview')} <Classification flag={classifyLabValue(selected.test, parsed)} /></div>}
         </aside>
         <div className="admin-actions"><Button type="submit" disabled={action.busy} loading={action.busy}>{t('Save laboratory result')}</Button>
-          <Button variant="secondary" disabled={action.busy} onClick={() => { setSelected(null); action.clear() }}>{t('Discard result')}</Button></div>
+          <Button variant="secondary" disabled={action.busy} onClick={() => { setSelected(null); action.clear(); opener.current?.focus() }}>{t('Discard result')}</Button></div>
       </form>
-    </Card>}
+    </Card></div>}
   </>
 }

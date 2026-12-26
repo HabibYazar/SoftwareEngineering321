@@ -64,7 +64,8 @@ export function createHttpAppointmentService(request: typeof fetch, dependencies
       return listOf(rows, (value: unknown): value is HistoricalClinician =>
         object(value) && isPatientId(value.id)
         && typeof value.displayName === 'string'
-        && value.displayName.trim().length > 0)
+        && value.displayName.trim().length > 0
+        && (value.bookable === undefined || typeof value.bookable === 'boolean'))
     },
     async slots(clinicianId, date, signal) {
       const query = new URLSearchParams({ clinicianId: pathId(clinicianId), date })

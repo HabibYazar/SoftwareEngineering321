@@ -15,6 +15,12 @@ public interface WorkingHoursRepository {
     List<WeeklyRange> find(UUID staffMemberId);
 
     /**
+     * Hekimin programını işlem bitene kadar kilitler. Kilitten sonraki {@link #find}, kilidi önce alan işlemin
+     * kaydettiği programı görür; karşılaştırma ve yazma arasına başka bir kayıt giremez.
+     */
+    void lock(UUID staffMemberId);
+
+    /**
      * Haftalık programı verilen aralıklarla değiştirir: artık olmayanları siler, yenileri ekler, aynı kalanlara
      * dokunmaz (böylece denetim kaydında yalnızca gerçek değişiklikler görünür).
      */

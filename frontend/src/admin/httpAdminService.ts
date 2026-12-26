@@ -26,7 +26,10 @@ export interface ApiAuditService {
   search(query: ApiAuditQuery, signal?: AbortSignal): Promise<ApiAuditPage>
   details(id: number, signal?: AbortSignal): Promise<ApiAuditDetails>
   export(format: AuditExportFormat, scope: { ids: number[] } | ApiAuditQuery, signal?: AbortSignal): Promise<Blob>
+  /** Counts of the last 24 hours in one audited read (#152). */
+  activity?(signal?: AbortSignal): Promise<ApiAuditActivity>
 }
+export interface ApiAuditActivity { from: string; to: string; counts: { hour: string; result: string; count: number }[] }
 
 export interface ApiStaffAccount {
   id: string; staffMemberId: string; username: string; firstName: string; lastName: string
@@ -68,6 +71,9 @@ const grants = (value: unknown): value is ApiRoleGrants => object(value) && role
   && Array.isArray(value.permissions) && value.permissions.every(string)
 const auditAction = (value: unknown): value is ApiAuditAction => object(value)
   && string(value.code) && string(value.category) && string(value.description)
+const timestamp = (value: unknown): value is string => string(value) && Number.isFinite(Date.parse(value))
+const activityCount = (value: unknown): value is ApiAuditActivity['counts'][number] => object(value)
+  && timestamp(value.hour) && string(value.result) && Number.isSafeInteger(value.count) && (value.count as number) >= 0
 const auditEntry = (value: unknown): value is ApiAuditEntry => object(value)
   && Number.isSafeInteger(value.id) && string(value.occurredAt) && (value.actor === null || string(value.actor))
   && (value.actorRole === null || string(value.actorRole)) && string(value.action) && string(value.category)
@@ -121,6 +127,11 @@ export function createHttpAdminServices(session: AuthSession): { apiAudit: ApiAu
         const result = await httpJson(audit, '/audit-events/' + id, { signal })
         assertResponse(auditDetails(result) && result.id === id)
         return result
+      },
+      async activity(signal) {
+        const result = await httpJson(audit, '/audit-events/activity', { signal })
+        assertResponse(object(result) && timestamp(result.from) && timestamp(result.to))
+        return { from: result.from, to: result.to, counts: listOf(result.counts, activityCount) }
       },
       async export(format, scope, signal) {
         const params = 'ids' in scope ? new URLSearchParams({ ids: scope.ids.join(',') }) : auditParams({ ...scope, limit: undefined, offset: undefined })

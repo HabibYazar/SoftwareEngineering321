@@ -12,6 +12,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.IntStream;
 import org.hmscommunity.security.StaffRole;
 import org.hmscommunity.testsupport.PostgresIntegrationTest;
 import org.hmscommunity.testsupport.PostgresTestDatabase.Physician;
@@ -83,6 +88,53 @@ class PostgresWorkingHoursApiTest extends PostgresIntegrationTest {
                 + "VALUES (?, 1, time '16:00', time '18:00')", physician.staffMemberId()));
     }
 
+    /** #192: aynı programı açan ikinci yönetici, birincinin kaydettiği saatleri fark etmeden silemez. */
+    @Test
+    void aScheduleChangedByAnotherAdministratorIsNotOverwritten() throws Exception {
+        List<Map<String, Object>> opened = weekdays();
+        List<Map<String, Object>> first = List.of(range(1, "08:00", "12:00"));
+        List<Map<String, Object>> second = List.of(range(2, "10:00", "14:00"));
+
+        replace(first, opened).andExpect(status().isOk());
+        markAuditStart();
+        replace(second, opened).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONCURRENT_UPDATE"));
+
+        mvc.perform(get(path()).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(jsonPath("$.ranges.length()").value(1)).andExpect(jsonPath("$.ranges[0].start").value("08:00"));
+        assertThat(auditEventsSinceTestStart()).noneMatch(row -> "WORKING_HOURS".equals(row.entityType()));
+        // Yanıtı kaybolan kaydın yinelenmesi ve güncel programı okuyan kayıt kabul edilir.
+        replace(first, opened).andExpect(status().isOk());
+        replace(second, first).andExpect(status().isOk()).andExpect(jsonPath("$.ranges[0].dayOfWeek").value(2));
+    }
+
+    /** Karşılaştırma ve yazma tek adımdır: aynı anda gelen iki kayıttan yalnızca biri geçer. */
+    @Test
+    void ofTwoSimultaneousSavesOnlyOneSucceeds() throws Exception {
+        List<Map<String, Object>> opened = weekdays();
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 8; round++) {
+                List<Map<String, Object>> base = opened;
+                CountDownLatch start = new CountDownLatch(1);
+                List<List<Map<String, Object>>> wanted = List.of(
+                    List.of(range(1 + round % 7, "08:00", "12:00")), List.of(range(1 + round % 7, "13:00", "16:00")));
+                List<Future<Integer>> results = wanted.stream().map(ranges -> pool.submit(() -> {
+                    start.await();
+                    return replace(ranges, base).andReturn().getResponse().getStatus();
+                })).toList();
+                start.countDown();
+
+                List<Integer> statuses = List.of(results.get(0).get(), results.get(1).get());
+                assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+                opened = wanted.get(statuses.indexOf(200));
+                mvc.perform(get(path()).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                    .andExpect(content().json(json(Map.of("ranges", opened)), true));
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     @Test
     void emptyScheduleRemovesBookableSlots() throws Exception {
         replace(List.of()).andExpect(status().isOk()).andExpect(jsonPath("$.ranges").isEmpty());
@@ -122,6 +174,16 @@ class PostgresWorkingHoursApiTest extends PostgresIntegrationTest {
     private ResultActions replace(List<Map<String, Object>> ranges) throws Exception {
         return mvc.perform(put(path()).header(HttpHeaders.AUTHORIZATION, bearer(admin))
             .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("ranges", ranges))));
+    }
+
+    private ResultActions replace(List<Map<String, Object>> ranges, List<Map<String, Object>> expected) throws Exception {
+        return mvc.perform(put(path()).header(HttpHeaders.AUTHORIZATION, bearer(admin)).contentType(MediaType.APPLICATION_JSON)
+            .content(json(Map.of("ranges", ranges, "expectedRanges", expected))));
+    }
+
+    /** {@code createPhysician} her gün 09:00-17:00 kaydeder. */
+    private static List<Map<String, Object>> weekdays() {
+        return IntStream.rangeClosed(1, 7).mapToObj(day -> range(day, "09:00", "17:00")).toList();
     }
 
     private String path() {

@@ -4,7 +4,8 @@ import type { Clinician } from '../staff/types.ts'
 import type { PatientQuery } from '../patients/search/model.ts'
 
 export interface PatientChoice { id: string; name: string; details?: string }
-export interface HistoricalClinician { id: string; displayName: string }
+/** `bookable` is false for a doctor who can no longer be booked (FR-12.8): deactivated, other role or no department. */
+export interface HistoricalClinician { id: string; displayName: string; bookable?: boolean }
 export interface Slot { startsAt: string; endsAt: string }
 export type SlotStatus = 'AVAILABLE' | 'BOOKED' | 'UNAVAILABLE'
 /** Günün bir dilimi: yalnızca AVAILABLE seçilebilir; UNAVAILABLE geçmiş veya çalışma saati dışıdır. */

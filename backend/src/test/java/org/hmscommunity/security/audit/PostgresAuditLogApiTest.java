@@ -183,6 +183,40 @@ class PostgresAuditLogApiTest extends PostgresIntegrationTest {
             .andExpect(status().isBadRequest());
     }
 
+    /** #152: grafik sayıları, kaç olay olursa olsun tek okumadır ve tek AUDIT_LOG_VIEWED olayı bırakır. */
+    @Test
+    void activityCountsTheLastDayInOneAuditedRead() throws Exception {
+        login(StaffRole.NURSE);
+        String nurse = login(StaffRole.NURSE);
+        mvc.perform(get("/api/v1/audit-events").header(HttpHeaders.AUTHORIZATION, bearer(nurse))).andExpect(status().isForbidden());
+        String admin = login(StaffRole.ADMINISTRATOR);
+        markAuditStart();
+
+        JsonNode activity = getJson(admin, get("/api/v1/audit-events/activity"));
+
+        assertThat(auditEventsSinceTestStart()).singleElement().satisfies(row -> {
+            assertThat(row.action()).isEqualTo("AUDIT_LOG_VIEWED");
+            assertThat(row.actorId()).isEqualTo(database().accountId(StaffRole.ADMINISTRATOR));
+            assertThat(row.details().get("purpose").asText()).isEqualTo("ACTIVITY");
+        });
+        Instant from = Instant.parse(activity.get("from").asText());
+        Instant to = Instant.parse(activity.get("to").asText());
+        assertThat(java.time.Duration.between(from, to)).isEqualTo(java.time.Duration.ofHours(24));
+        for (String[] result : new String[][] {{"SUCCESS", "1"}, {"FAILURE", "2"}, {"DENIED", "3"}}) {
+            long counted = 0;
+            for (JsonNode row : activity.get("counts")) {
+                assertThat(Instant.parse(row.get("hour").asText()).getEpochSecond() % 3600).isZero();
+                assertThat(row.size()).as("only hour, result and count").isEqualTo(3);
+                counted += result[0].equals(row.get("result").asText()) ? row.get("count").asLong() : 0;
+            }
+            assertThat(counted).as(result[0]).isEqualTo(database().admin().sql(
+                    "SELECT count(*) FROM audit_log WHERE occurred_at >= ? AND occurred_at < ? AND result = ?")
+                .params(from.atOffset(java.time.ZoneOffset.UTC), to.atOffset(java.time.ZoneOffset.UTC), Integer.parseInt(result[1]))
+                .query(Long.class).single());
+        }
+        assertThat(activity.toString()).contains("DENIED").doesNotContain("test.");
+    }
+
     private UUID createWard(String admin, String prefix) throws Exception {
         String body = mvc.perform(post("/api/v1/wards").header(HttpHeaders.AUTHORIZATION, bearer(admin)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"" + prefix + UUID.randomUUID().toString().substring(0, 8) + "\"}"))
@@ -198,7 +232,7 @@ class PostgresAuditLogApiTest extends PostgresIntegrationTest {
         mvc.perform(get("/api/v1/audit-events").header(HttpHeaders.AUTHORIZATION, bearer(token)))
             .andExpect(status().isForbidden());
         for (String path : List.of("/api/v1/audit-actions", "/api/v1/audit-entity-types", "/api/v1/audit-events/1",
-                "/api/v1/audit-events/export")) {
+                "/api/v1/audit-events/export", "/api/v1/audit-events/activity")) {
             mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(token))).andExpect(status().isForbidden());
         }
     }
