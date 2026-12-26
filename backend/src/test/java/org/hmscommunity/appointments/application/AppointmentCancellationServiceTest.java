@@ -57,9 +57,19 @@ class AppointmentCancellationServiceTest {
         assertThat(appointments.get(appointment.id()).status()).isEqualTo(AppointmentStatus.CANCELLED);
     }
 
+    @Test
+    void cancellingWaitingAppointmentReleasesTheSlot() {
+        appointments.setStatus(appointment.id(), AppointmentStatus.WAITING);
+        assertThat(service.cancel(appointment.id(), RECEPTIONIST).status()).isEqualTo(AppointmentStatus.CANCELLED);
+
+        Appointment rebooked = book();
+        assertThat(rebooked.id()).isNotEqualTo(appointment.id());
+        assertThat(appointments.get(appointment.id()).status()).isEqualTo(AppointmentStatus.CANCELLED);
+    }
+
     @ParameterizedTest
-    @EnumSource(value = AppointmentStatus.class, names = {"IN_EXAMINATION", "COMPLETED", "CANCELLED"})
-    void onlyScheduledAppointmentsCanBeCancelled(AppointmentStatus status) {
+    @EnumSource(value = AppointmentStatus.class, names = {"IN_EXAMINATION", "COMPLETED", "CANCELLED", "NO_SHOW"})
+    void onlyScheduledOrWaitingAppointmentsCanBeCancelled(AppointmentStatus status) {
         appointments.setStatus(appointment.id(), status);
 
         assertThatThrownBy(() -> service.cancel(appointment.id(), RECEPTIONIST))

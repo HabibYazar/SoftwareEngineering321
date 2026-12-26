@@ -158,6 +158,7 @@ class JdbcAppointmentRepository implements AppointmentRepository {
     }
 
     @Override
+    @Transactional
     public Appointment changeStatus(UUID id, AppointmentStatus status, AuthenticatedStaff actor) {
         database.bind(actor.accountId(), actor.sessionId());
         return database.jdbc().sql("UPDATE appointments SET status = ?, version = version + 1 WHERE id = ? RETURNING " + COLUMNS)
