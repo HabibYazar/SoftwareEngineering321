@@ -1772,6 +1772,7 @@ paths:
         audited (RECORD_CANCEL). SCHEDULED appointments and, when the patient leaves before the
         examination, WAITING ones can be cancelled (#112, FR-16.4); appointments in examination,
         completed, not attended (NO_SHOW) or already cancelled return 409 APPOINTMENT_STATE_CONFLICT.
+
       parameters:
         - $ref: '#/components/parameters/appointmentId'
       responses:

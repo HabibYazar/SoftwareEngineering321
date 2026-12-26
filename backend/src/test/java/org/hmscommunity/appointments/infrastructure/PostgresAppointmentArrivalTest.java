@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Map;
@@ -66,7 +67,27 @@ class PostgresAppointmentArrivalTest extends PostgresAppointmentSupport {
     @Test
     void aWaitingPatientIsExamined() throws Exception {
         UUID past = pastAppointmentToday();
-        action(past, "check-in", receptionistToken).andExpect(status().isOk());
+        markAuditStart();
+        action(past, "check-in", receptionistToken).andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("WAITING"));
+        assertThat(auditEventsSinceTestStart("RECORD_UPDATE")).anySatisfy(row ->
+            assertThat(row.details().toString()).contains("SCHEDULED").contains("WAITING"));
+
+        // Waiting status is visible in both the reception list and the physician's own schedule (FR-16.2).
+        String today = LocalDate.now(ZONE).toString();
+        mvc.perform(get("/api/v1/appointments").param("clinicianId", physician.staffMemberId().toString()).param("date", today)
+                .header(HttpHeaders.AUTHORIZATION, bearer(receptionistToken)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id=='" + past + "')].status").value("WAITING"));
+        mvc.perform(get("/api/v1/appointments").param("date", today)
+                .header(HttpHeaders.AUTHORIZATION, bearer(login(physician))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id=='" + past + "')].status").value("WAITING"));
+
+        // Checking in twice is rejected with 409.
+        action(past, "check-in", receptionistToken).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("APPOINTMENT_STATE_CONFLICT"));
+
         mvc.perform(post("/api/v1/encounters").header(HttpHeaders.AUTHORIZATION, bearer(login(physician)))
                 .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("appointmentId", past.toString()))))
             .andExpect(status().isCreated());
@@ -133,6 +154,41 @@ class PostgresAppointmentArrivalTest extends PostgresAppointmentSupport {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void waitingAppointmentCanBeCancelledButNotRescheduledAndCancelledCannotCheckIn() throws Exception {
+        UUID waiting = pastAppointmentToday();
+        action(waiting, "check-in", receptionistToken).andExpect(status().isOk());
+
+        // FR-16.4: waiting appointment cannot be rescheduled.
+        Instant nextSlot = slot(11, 0);
+        mvc.perform(post("/api/v1/appointments/" + waiting + "/reschedule")
+                .header(HttpHeaders.AUTHORIZATION, bearer(receptionistToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("startsAt", nextSlot.toString(), "endsAt", nextSlot.plusSeconds(900).toString()))))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("APPOINTMENT_STATE_CONFLICT"));
+
+        // FR-16.7 / DR-16.2: waiting appointment can be cancelled and audited.
+        markAuditStart();
+        action(waiting, "cancel", receptionistToken).andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("CANCELLED"));
+        assertThat(auditEventsSinceTestStart("RECORD_CANCEL")).singleElement().satisfies(event ->
+            assertThat(event.details().get("changes").get("status").toString()).isEqualTo("[\"WAITING\",\"CANCELLED\"]"));
+
+        // Cancelled appointment cannot be checked in.
+        action(waiting, "check-in", receptionistToken).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("APPOINTMENT_STATE_CONFLICT"));
+    }
+
+    @Test
+    void scheduledAppointmentCanStillStartExaminationWithoutCheckIn() throws Exception {
+        UUID scheduled = pastAppointmentToday();
+        mvc.perform(post("/api/v1/encounters").header(HttpHeaders.AUTHORIZATION, bearer(login(physician)))
+                .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("appointmentId", scheduled.toString()))))
+            .andExpect(status().isCreated());
+        assertThat(statusOf(scheduled)).isEqualTo("IN_EXAMINATION");
     }
 
     @Test

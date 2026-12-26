@@ -102,7 +102,7 @@ public class AppointmentController {
             request.endsAt().toInstant(), actor), appointments.hospitalZone());
     }
 
-    /** US-12 (#176): randevu iptali; yalnızca SCHEDULED randevu, aksi halde 409. */
+    /** US-12 (#176), US-16 (#112): randevu iptali; SCHEDULED veya WAITING randevu, aksi halde 409. */
     @PostMapping("/{appointmentId}/cancel")
     public AppointmentResponse cancel(@PathVariable UUID appointmentId,
             @AuthenticationPrincipal AuthenticatedStaff actor) {
