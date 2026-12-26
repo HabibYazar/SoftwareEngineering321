@@ -201,11 +201,14 @@ h3 { font-size: var(--text-md); font-weight: 680; margin: 0 0 var(--space-1); }
 .main-content { min-width: 0; }
 .main-content:focus-visible { outline-offset: -3px; }
 .workspace-content { max-width: 100rem; margin-inline: auto; padding: var(--space-4) var(--space-5) var(--space-6); }
+/* Bildirim sağ altta durur; sayfanın sonundaki bu boşluk son satırın düğmelerini açıkta bırakır. */
+.shell:not(.shell--guest) .workspace-content { padding-block-end: max(6.75rem, var(--notice-space, 0rem)); }
 /* Tek ekranlık sayfalar geniş ekranda görünen alanı doldurur; dar veya kısa ekranda sayfa doğal olarak kayar. */
 .workspace-content:has(> .screen-page) { max-width: none; }
 .screen-page { display: flex; flex-direction: column; gap: var(--space-3); min-inline-size: 0; }
 @media (min-width: 64rem) and (min-height: 38rem) {
   .workspace-content:has(> .screen-page) { block-size: calc(100dvh - var(--bar-height)); padding-block: var(--space-3); }
+  .shell:not(.shell--guest) .workspace-content:has(> .screen-page) { padding-block-end: max(var(--space-3), var(--notice-space, 0rem)); }
   .screen-page { block-size: 100%; min-block-size: 0; }
 }
 

@@ -150,6 +150,11 @@ export function filterDoctors(doctors: DoctorActivity[], filters: DoctorFilters)
     && words.every(word => doctor.displayName.toLocaleLowerCase('tr-TR').includes(word)))
 }
 
+/** The chart shows every appointment, but the server orders departments without the cancelled ones. Equal totals go by name. */
+export const byWorkload = <T extends { departmentId: string | null; department: string | null; total: number }>(departments: readonly T[]) =>
+  [...departments].sort((a, b) => b.total - a.total || (a.department ?? '').localeCompare(b.department ?? '', 'tr')
+    || (a.departmentId ?? '').localeCompare(b.departmentId ?? ''))
+
 /** Gruplar ada göre toplanır; en büyük grup başta gelir. */
 export function groupDoctors(doctors: DoctorActivity[], name: (doctor: DoctorActivity) => string) {
   const groups = new Map<string, DoctorActivity[]>()
