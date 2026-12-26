@@ -79,6 +79,6 @@
 
 ## Verification Required Before Submission
 
-- Correct Arda Servet Usta's surname in RACI V5, which currently says “Şanlı”.
+- Verify that all team members' names, GitHub usernames, and assigned roles are consistent across the Sprint 1 contribution records and RACI documentation.
 - Add verifiable individual Sprint 1 contribution evidence for Ali Ardıl, Yusuf Arda and Yılmaz if available. Avoid crediting future-sprint task assignments as completed implementation.
 - After changing the GitHub documentation, decide whether to create a corrected Sprint 1 submission release/tag snapshot. The already-published `sprint-1` tag will **not** automatically include later changes.
