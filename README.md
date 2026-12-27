@@ -1,240 +1,182 @@
-
 # HMS Community — Hospital Management System
 
-[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-informational)](#continuous-integration) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+**BM321 / SENG321 · Software Engineering · Team 15 · Final submission (27 December 2026)**
 
-**SENG 321 / BM 321 — Team 15 · Community edition**
+[Repository](https://github.com/HabibYazar/SoftwareEngineering321) · [Requirements (SRS)](docs/SRS.md) · [Architecture](docs/architecture/README.md) · [GitHub Issues](https://github.com/HabibYazar/SoftwareEngineering321/issues) · [Pull Requests](https://github.com/HabibYazar/SoftwareEngineering321/pulls) · [CI results](https://github.com/HabibYazar/SoftwareEngineering321/actions/runs/52146710539)
 
-A modular-monolith foundation for a single-hospital, on-premises, browser-based Hospital Management System (HMS/HBYS).
+HMS Community is a browser-based, single-hospital **Hospital Management System (HMS/HBYS)** developed as an educational team project. It supports connected workflows for staff administration, patient care, appointments, examinations, laboratory work, inpatient beds and reporting. The application runs as a **modular monolith** with a React frontend, Spring Boot backend and PostgreSQL database.
 
-> **Course prototype only.** This repository is a teaching scaffold, NOT a medical device or deployment-ready hospital information system. Use synthetic test data only. No real patient data, live hospital connections, or production use.
+> **Educational prototype — not for clinical use.** Use synthetic data only. This application is not a medical device or a production-ready hospital information system. Do not connect it to real hospital systems or enter real patient data.
 
-## Scope and design
+## Final implementation scope
 
-- **Team / public:** `hms-community` under Apache License 2.0 **subject to verifying contributor rights and university policies before publication**.
-- **Personal / private:** any separately developed Enterprise modules belong in a **different private repository** and are **not included here**.
-- **Intended hosting:** application within the hospital's private LAN. Internet-facing patient portal and regulated integrations are deferred.
-- **Current state:** Sprint 2 integration completed. PostgreSQL-backed staff authentication, role-based access, patient registration, search, update and physician directory APIs are implemented. Other HMS modules remain future work.
+The following features are implemented in the final integrated source, subject to the acceptance evidence and limitations documented in the [SRS](docs/SRS.md) and [integration review](https://github.com/HabibYazar/SoftwareEngineering321/issues/236).
 
-### Eight Community modules
+| Area | Final implementation |
+|---|---|
+| Authentication & authorization | Staff sign-in/sign-out, session handling, role-based access control, permission administration, password-change flows and audit logging. |
+| Staff & departments | Staff accounts, clinician directory, departments, physician assignments, working hours and shifts. |
+| Patients | Registration, search, profiles, updates, validation and concurrency-conflict handling. |
+| Appointments | Scheduling, conflict checks, rescheduling, cancellation, check-in, waiting and no-show handling. |
+| Outpatient examinations | Examination workflows, clinical notes, diagnoses and related patient medical information. |
+| Medical records & reports | Medical history, allergies, medication information, medical reports and document/export workflows. |
+| Laboratory | Test requests, synthetic result entry and reviewing results within clinical workflows. |
+| Inpatient & wards | Ward and bed management, occupancy, admissions, responsible physician, discharge summary, discharge and maintenance workflows. |
+| Analytics & administration | Operational dashboards, workload views, audit/activity filtering and export capabilities. |
 
-| # | Module | Java package | Responsibility | First release |
-|--:|--|--|--|--|
-| 1 | Patient Management | `patients` | Patient identity/profile and registration | Core |
-| 2 | Appointment Management | `appointments` | Schedules, appointments and conflicts | Core |
-| 3 | Doctor & Staff Management | `staff` | Clinician directory and assignments | Core |
-| 4 | Outpatient Management | `outpatient` | Visits and encounter lifecycle | Core |
-| 5 | Electronic Medical Records | `records` | Clinical notes and diagnoses | Core |
-| 6 | Laboratory Management | `laboratory` | Orders and test results (mocked lab) | Final extension |
-| 7 | Inpatient & Bed Management | `inpatient` | Admissions, ward and bed occupancy | Deferred / optional |
-| 8 | Authentication, Authorization & Audit | `security` | Roles, permissions, traceability | Cross-cutting foundation |
+The final implementation extends the Sprint 2 foundation. Earlier Sprint 2 documentation and planned diagrams are retained as historical project evidence; they should not be read as the final feature-status checklist. See the [final-revision SRS](docs/SRS.md) for the authoritative requirements and the [integration reviews](https://github.com/HabibYazar/SoftwareEngineering321/issues/236) for verification history.
 
-### Planned release scope
+## Technology stack
 
-**Planned MVP journey (Sprint 3 — Week 8):**
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, Nginx |
+| Backend | Java 21, Spring Boot 3.5, Spring Security, JDBC / `JdbcClient` |
+| Database | PostgreSQL 17, Flyway migrations |
+| Automation | Docker Compose, GitHub Actions, Maven, Node.js test runner, JaCoCo |
+| Quality analysis | SonarQube Community Build; Playwright (external final-submission browser test suite) |
 
-Staff login → register patient → select clinician and time → create appointment → view physician daily schedule → start outpatient examination → record examination notes and diagnosis → review medical history and allergies → complete examination.
-
-**Planned Final extension (Week 10):**
-
-Request laboratory tests → enter synthetic laboratory results → review results within the physician workflow.
-
-**Optional features:** Should/Could backlog items may be included depending on team capacity.
-
-**Out of scope this term:** Full inpatient admission and discharge workflows (US-23).
-
-## Architecture
+### Architecture
 
 ```mermaid
 flowchart LR
-    Browser[Staff browser: React/TypeScript] -->|HTTP /api/v1| Edge[Internal Nginx]
-    Edge -->|REST| API[Spring Boot modular monolith]
-    API --> DB[(PostgreSQL)]
-    API -. future adapter .-> External[External health systems - NOT enabled]
+    User[Hospital staff / browser] --> UI[React + TypeScript frontend]
+    UI -->|HTTP| Nginx[Nginx reverse proxy]
+    Nginx -->|/api/v1| Backend[Java 21 / Spring Boot modular monolith]
+    Backend --> DB[(PostgreSQL 17)]
+    Flyway[Flyway migrations] --> DB
 ```
 
-- Architectural style: **modular monolith**, not microservices (see [ADR-001](docs/adr/0001-modular-monolith.md)).
-- Backend: Java 21, Spring Boot 3.5.x, Spring Security; planned layered structure: `api → application → domain → infrastructure` per module.
-- Frontend: React + TypeScript + Vite, Nginx for container serving/proxy.
-- Data: PostgreSQL 17 with Flyway migrations, role permissions, audit infrastructure, patient records and local-only synthetic demo seeds.
-- Interfaces: [OpenAPI 3.1 draft](api/openapi.yaml); `401/403/404/409` modeled where appropriate.
-- Cross-module rule: business logic belongs to its owning module, no direct access to another module's internal repositories; interfaces and IDs/event contracts at boundaries.
-- More: [Software Requirements Specification (SRS)](docs/SRS.md), [Architecture index](docs/architecture/README.md), [C4 diagrams](docs/architecture/c4-context.mmd), [domain model](docs/architecture/domain-model.mmd).
+The backend is a single deployable service organized into internal functional modules (`patients`, `appointments`, `staff`, `departments`, `outpatient`, `records`, `laboratory`, `inpatient`, `security` and `analytics`). Its architecture is intended for a **single hospital on a private network**, not as a public clinical service.
 
-### Optional ward occupancy read model (US-22)
+Further design and decisions:
 
-The Administrator ward occupancy screen now reads `GET /api/v1/wards` from PostgreSQL.
-The `V15` migration creates **read-only** ward/bed tables; the optional local Compose
-seed contains fictional bed statuses, not patient records. No endpoint exists to
-admit a patient, assign a bed or discharge someone. This screen is not a real-time
-hospital census and does not constitute completion of inpatient US-23.
+- [Architecture documentation and diagram index](docs/architecture/README.md)
+- [C4 context](docs/architecture/c4-context.mmd) · [C4 containers](docs/architecture/c4-container.mmd) · [C4 components](docs/architecture/c4-components.mmd)
+- [Database ER diagram](docs/architecture/database-er.mmd) · [UML implementation diagram](docs/architecture/uml-implementation-class.mmd)
+- [Architecture decision: modular monolith](docs/adr/0001-modular-monolith.md)
+- [API contract (OpenAPI)](api/openapi.yaml)
 
-## Local demo (non-production)
+## Run the application with Docker
 
-**Administrator setup:** A fresh Docker database does not contain
-`admin.demo` automatically. The six synthetic staff accounts are seeded,
-but the first administrator requires explicit bootstrap credentials.
-Follow the [Sprint 2 Docker demo and QA guide](docs/sprint-2/demo-and-qa.md)
-before first startup. Existing administrators are not reset.
-
-Requires Docker Compose:
+**Prerequisites:** Docker Desktop (or Docker Engine) and Docker Compose. From the repository root:
 
 ```bash
-docker compose up --build
+docker compose up --build -d
+docker compose ps
 ```
 
-Visit **http://localhost** for the frontend (default port 80, configurable with `HMS_HTTP_PORT`). The backend is available on `127.0.0.1:8080` by default (configurable with `HMS_BACKEND_PORT`). PostgreSQL is not exposed to host ports.
+Once the containers are ready:
+
+- **Web application:** http://localhost (default host binding `127.0.0.1:80`).
+- **Backend:** http://127.0.0.1:8080 (default host binding).
+- **PostgreSQL:** accessible to Compose services on the internal Docker network; it is not published on a host port.
+
+Port overrides can be set using `HMS_HTTP_PORT` and `HMS_BACKEND_PORT` in a local `.env` file. Startup order is database → Flyway migrations → database initialization → backend → frontend. The database and backend have health checks.
+
+### First-time administrator account
+
+A fresh database **does not automatically create an Administrator**. Before its first startup, configure a local, strong administrator username and password using `HMS_BOOTSTRAP_ADMIN_USERNAME` and `HMS_BOOTSTRAP_ADMIN_PASSWORD` in an ignored `.env` file or temporary environment variables. An initial Administrator is created only when none already exists. The first sign-in requires a password change.
+
+Six synthetic staff accounts are provided for local demonstrations. Consult the [Docker demo/account guide](docs/sprint-2/demo-and-qa.md) for local account and first-time setup details. **Never commit credentials or use demo passwords in any real environment.**
+
+### Stop safely
 
 ```bash
 docker compose down
 ```
 
-**Patient workflows are implemented for this educational Sprint 2 prototype; this is not a hospital-ready deployment.** The test-only DB password in `compose.yaml` is a local fallback and must not be used outside a private development machine.
+This preserves the persistent database volume. **Do not run `docker compose down -v` unless you deliberately intend to erase the local database.**
 
-The project requires authentication, TLS, backups, authorization tests, regulatory review, resilience and operational safeguards before any real clinical use.
+## Automated tests and validation
 
-## Run tests and checks
+### Run the shared CI test suite locally
 
-### Backend
-
-Requires Java 21 and Maven 3.9+.
-
-```bash
-cd backend
-mvn test
-```
-
-### Frontend
-
-Requires Node.js 22+.
-
-```bash
-cd frontend
-npm install
-npm run build
-```
-
-The `package-lock.json` file should be committed for reproducible dependency installation.
-
-### OpenAPI validation
-
-Requires Python 3 and the validation dependencies.
-
-```bash
-python -m pip install PyYAML openapi-spec-validator
-python scripts/validate_openapi.py
-```
-
-The validation script performs structural checks and uses the OpenAPI specification validator when installed.
-
-### API smoke test
-
-With the Docker stack running, the script exercises the main REST workflow through Nginx with synthetic data
-(sign-in, patient registration/search/update, directory, appointment booking/reschedule/cancel, examination,
-clinical note, medical history, medications, text and PDF reports, role restrictions and logout). Requires Node.js 22+.
-
-```bash
-node scripts/api-smoke-test.mjs
-```
-
-Set `HMS_API_BASE` to target another URL, and `HMS_SMOKE_ADMIN_USERNAME` / `HMS_SMOKE_ADMIN_PASSWORD` to include the
-Administrator checks. Only run it against a local demo database: it creates synthetic patients and appointments.
-
-### Continuous integration checks
-
-GitHub Actions runs the shared Compose test suite in order and stops at the first failed stage. Run the same suite locally from the repository root:
+From the repository root:
 
 ```bash
 docker compose -f compose.yaml -f compose.test.yaml run --rm all_tests
 ```
 
-The test Compose override reuses the normal Compose database, migration, and initialization services, while giving the database a separate `hms_test_postgres` volume. It provides `openapi_tests`, `frontend_tests`, `backend_tests`, `db_tests`, and `backend_postgres_tests`. For example, `docker compose -f compose.yaml -f compose.test.yaml run --rm db_tests` runs the prerequisite checks and database schema acceptance test. The full suite target also runs the backend PostgreSQL integration tests last. To remove the test database and cached test dependencies, use `docker compose -f compose.yaml -f compose.test.yaml down --volumes`.
+The test configuration defines OpenAPI validation, frontend test/build, backend tests with JaCoCo, SQL schema checks and PostgreSQL integration tests. The CI pipeline also verifies Docker backend startup. Test services use a separate test database volume rather than the normal demonstration database volume.
 
-Test logs, JUnit/Surefire reports, and the JaCoCo HTML/XML report are uploaded as GitHub Actions artifacts for 14 days, including when a check fails. CI uses the same Compose test services as local runs.
+For focused runs:
 
-The JaCoCo 50% line coverage gate is configured in `backend/pom.xml` and runs during Maven `verify`.
+```bash
+docker compose -f compose.yaml -f compose.test.yaml run --rm backend_tests
+docker compose -f compose.yaml -f compose.test.yaml run --rm backend_postgres_tests
+```
 
-## Sprint 2 / integration evidence
+The PostgreSQL test target requires its Compose database prerequisites. The complete `all_tests` target is the recommended repeatable test entry point.
 
-The [Sprint 2 integration and verification report](docs/sprint-2/README.md) documents merged pull requests, successful CI checks, Docker/PostgreSQL smoke tests and remaining verification.
-## Sprint 1 / course evidence
+### Last verified automated results
 
-1. [Project proposal](docs/sprint-1/project-proposal.md)
-2. [Vision and system boundary](docs/sprint-1/vision-and-boundary.md)
-3. [OpenAPI contract](api/openapi.yaml)
-4. [Role ownership and RACI V5](docs/sprint-1/raci.md)
-5. [Git-Flow and PR policy](docs/sprint-1/git-workflow.md)
-6. [Product Backlog V3](docs/sprint-1/backlog.md)
+**Verification date:** 27 December 2026. The latest successful [GitHub Actions run](https://github.com/HabibYazar/SoftwareEngineering321/actions/runs/52146710539) checked commit `4065e06a` on `develop`. That commit's **Git tree is identical** to merged final `main` commit [`2968ffd0`](https://github.com/HabibYazar/SoftwareEngineering321/commit/2968ffd0f6547a05b4d168c692cdca1149bf38f2) (PR [#379](https://github.com/HabibYazar/SoftwareEngineering321/pull/379)). The CI result is for the identical source tree, **not** a separate `main` workflow execution.
 
-**Team Number:** 15  
-**Project Name:** HMS Community — Hospital Management System
+| Check | Verified result |
+|---|---|
+| GitHub Actions | **7 / 7 jobs successful** |
+| Backend unit/component tests | **1,303 executed/recorded; 1,061 passed, 0 failed, 242 skipped** |
+| PostgreSQL integration tests | **902 passed, 0 failed** |
+| Frontend tests | **370 passed** (final integration verification) |
+| Database validation | **14 SQL test files passed** |
+| OpenAPI validation | **Passed** |
+| Docker backend startup smoke test | **Passed** |
+| Playwright browser/API smoke tests | **5 passed, 0 failed** (separately executed on local Docker) |
+| Full product workflow demonstration | **23 manual steps passed** (not an automated E2E suite) |
 
-### Team roles — RACI V5
+**Evidence:** [GitHub Actions run and downloadable artifacts](https://github.com/HabibYazar/SoftwareEngineering321/actions/runs/52146710539), [final integration discussion](https://github.com/HabibYazar/SoftwareEngineering321/issues/236), and the separate SonarQube, integration and E2E reports supplied with the **BM321 Teams final submission**. The Playwright suite and its HTML/JUnit outputs were prepared outside this repository; they are **not claimed as committed repository files**.
 
-| Role | Team member | GitHub |
-|---|---|---|
-| Lead Software Architect & Technical Lead | Habib Yazar | @HabibYazar |
-| Product Owner & Requirements Engineer | Hüseyin Tutak | @huseyin-tutak |
-| Scrum Master & Agile Process Coach | Ali Ardıl Erkol | @AliArdilErkol |
-| Quality Assurance & Test Automation Engineer | Yusuf Arda Şanlı | @Ekejje |
-| DevOps & CI/CD Infrastructure Engineer | Yılmaz Şanlı | @Zmly007 |
-| Implementation & Integration Engineer | Arda Servet Usta | @ardaservetusta-lang |
+### SonarQube static analysis
 
-The responsibility and accountability of each role are defined in the [RACI V5 matrix](docs/sprint-1/raci.md).
+The source tree was scanned using SonarQube Community Build on 27 December 2026.
 
-Every member must work from their own GitHub account and provide traceable contributions through issues, commits, pull requests, reviews, and test evidence.
+| Metric | Recorded value |
+|---|---|
+| Configured Quality Gate | **PASSED** |
+| Overall reported code coverage | **29.3%** |
+| Technical debt (`sqale_index`) | **227 minutes (3 h 47 min)** |
+| Bugs | **9** |
+| Vulnerabilities flagged | **1** (requires human review) |
+| Code smells | **42** |
+| Duplicated lines | **0.0%** |
 
-See the [Sprint 1 submission checklist](docs/sprint-1/submission-checklist.md).
+SonarQube's overall coverage is **not** the same metric as the backend's JaCoCo line-coverage gate (minimum 50%). The static-analysis results include incomplete frontend coverage information. A passing quality gate does **not** mean that all code issues or security concerns have been resolved. The detailed issue list, risk assessment and evidence screenshot are attached to the final submission; the local `localhost:9000` SonarQube dashboard is not publicly accessible.
 
-## Continuous integration and Git-Flow
+## Project management and documentation
 
-Workflow: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+- [Final SRS / Product Backlog](docs/SRS.md)
+- [Architecture documentation](docs/architecture/README.md)
+- [Sprint 3 submission evidence](docs/sprint-3/HMS_Community_Sprint3_TESLIM.md)
+- [Sprint 2 baseline records](docs/sprint-2/README.md)
+- [GitHub Issues](https://github.com/HabibYazar/SoftwareEngineering321/issues)
+- [Pull requests and review history](https://github.com/HabibYazar/SoftwareEngineering321/pulls)
+- [Final `develop` → `main` integration PR #379](https://github.com/HabibYazar/SoftwareEngineering321/pull/379)
+- [GitHub Actions CI workflow](.github/workflows/ci.yml)
+- [Team RACI matrix](docs/sprint-1/raci.md)
+- [Contribution evidence and attribution](CONTRIBUTIONS.md) *(this file primarily documents Sprint 1; for subsequent work consult GitHub PR/commit history)*
 
-### Branching strategy
+### Team 15
 
-- `main`: assessed and released project versions.
-- `develop`: integration branch for ongoing development.
-- `feature/<issue-number>-<short-name>`: feature development based on `develop`.
-- `fix/<issue-number>-<short-name>`: bug fixes.
-- `release/<version>`: optional release stabilization.
-- `hotfix/<issue-number>-<short-name>`: optional urgent fixes for released versions.
+| Member | Student ID | GitHub | Assigned project role |
+|---|---|---|---|
+| Habib Yazar | 230204040 | [@HabibYazar](https://github.com/HabibYazar) | Lead Software Architect / Technical Lead |
+| Hüseyin Tutak | 230205042 | [@huseyin-tutak](https://github.com/huseyin-tutak) | Product Owner / Requirements Engineer |
+| Ali Ardıl Erkol | 230204019 | [@AliArdilErkol](https://github.com/AliArdilErkol) | Scrum Master / Agile Process Coach |
+| Yusuf Arda Şanlı | 240201906 | [@Ekejje](https://github.com/Ekejje) | QA / Test Automation |
+| Yılmaz Şanlı | 240201905 | [@Zmly007](https://github.com/Zmly007) | DevOps / CI/CD |
+| Arda Servet Usta | 230204050 | [@ardaservetusta-lang](https://github.com/ardaservetusta-lang) | Implementation / Integration |
 
-### Branch protection
+The table records formal project roles, **not an assertion that each person exclusively implemented the corresponding subsystem**. Actual implementation, testing and reviews are traceable to GitHub commits, PRs and issues.
 
-The `main` and `develop` branches are protected by an active GitHub ruleset.
+### Git workflow
 
-The existing ruleset requires `OpenAPI validation`, `Frontend build`, and `Backend build and tests`. The first two keep their required names; `Backend build and tests` is a final gate that fails unless every Compose test stage succeeds. The workflow also reports separate Compose backend, database, and PostgreSQL integration checks for diagnosis.
+`develop` is the integration branch, and `main` contains accepted release snapshots. Feature and fix branches are integrated through reviewed pull requests and required CI checks; the final integration was [PR #379](https://github.com/HabibYazar/SoftwareEngineering321/pull/379). Release tags are created from approved `main` commits.
 
-- A Pull Request before merging.
-- At least one approving review.
-- No force pushes.
-- Protection against branch deletion.
+## Limitations and responsible use
 
-The ruleset applies specifically to `main` and `develop`, allowing normal development on feature branches.
+HMS Community is a course prototype with synthetic accounts, patients and test results. It is **not** cleared for clinical operations or internet-facing deployment. Production use would require a separate security review, hardened secret management, TLS, infrastructure monitoring and backup/restore procedures, legal/regulatory compliance and comprehensive clinical validation. The [SRS](docs/SRS.md) documents feature decisions, limitations and acceptance criteria.
 
-### Development workflow
+## License
 
-1. Create or select a GitHub Issue.
-2. Create a feature branch from `develop`.
-3. Implement the assigned work.
-4. Commit changes with traceable references.
-5. Open a Pull Request targeting `develop`.
-6. Obtain peer review approval.
-7. Pass all required CI checks.
-8. Merge the reviewed Pull Request.
-9. Integrate approved sprint work into `main`.
-10. Create the corresponding sprint release tag.
-
-See [GitHub operating rules](docs/sprint-1/git-workflow.md) for further details.
-
-## Licenses and ownership
-
-[LICENSE](LICENSE) contains the Apache License 2.0 text.
-
-The license selection remains subject to verification of university policies and contributor rights before public distribution.
-
-Contributors retain applicable rights unless separately agreed. No document in this repository transfers copyrights or grants exclusive Enterprise rights.
-
-Review dependency licenses before release.
-
-See [Open-Core ADR](docs/adr/0003-open-core-boundary.md).
+The repository includes the [Apache License 2.0 text](LICENSE). Any public distribution remains subject to verifying contributor rights and relevant university policies. See the [open-core boundary ADR](docs/adr/0003-open-core-boundary.md).
