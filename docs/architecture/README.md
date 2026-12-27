@@ -1,4 +1,4 @@
-﻿# HMS Community - Final Architecture
+# HMS Community - Final Architecture
 
 **Final baseline:** 27 December 2026
 **Architecture:** Modular Monolith

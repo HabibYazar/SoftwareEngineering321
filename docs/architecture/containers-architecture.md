@@ -1,4 +1,4 @@
-﻿# Final Docker Deployment Architecture
+# Final Docker Deployment Architecture
 
 ## Services
 
@@ -47,3 +47,4 @@ unless database deletion is intentional.
 ```bash
 docker compose up --build -d
 docker compose ps
+```
