@@ -1,150 +1,362 @@
-%% The doctors read-only SQL view joins staff_members, doctor_departments and departments.
+%% Final physical PostgreSQL schema - Flyway V32
+%% Representative fields and declared foreign keys
 erDiagram
-    %% HMS Community - physical schema through Flyway V5. V4 grants doctor directory permission; V5 restricts patient gender to Male/Female.
-    %% NULL = not provided (never '' or 0). "cascade" = deleted with the parent (administrator delete with reason).
-    ROLES ||--o{ STAFF_MEMBERS : "has role"
-    ROLES ||--o{ ROLE_PERMISSIONS : grants
-    PERMISSIONS ||--o{ ROLE_PERMISSIONS : "granted by"
-    STAFF_MEMBERS ||--o| USER_ACCOUNTS : "signs in with (cascade)"
-    STAFF_MEMBERS ||--o| DOCTOR_DEPARTMENTS : "physician in (cascade)"
-    DEPARTMENTS ||--o{ DOCTOR_DEPARTMENTS : contains
-    USER_ACCOUNTS ||--o{ AUTH_SESSIONS : "opens (cascade)"
-    PATIENTS ||--o| PATIENT_RELATIVES : "relative, required if ADVANCED (cascade)"
-    AUDIT_ACTIONS ||--o{ AUDIT_LOG : classifies
-    AUDIT_ENTITY_TYPES ||--o{ AUDIT_LOG : "record type"
-    AUDIT_ARCHIVES ||..o{ AUDIT_LOG_RESTORED : "restored from (logical, no FK)"
-    FIELD_RULES }o--|| VALIDATION_ERROR_CODES : "messages"
-    PATIENTS ||..o| RECORD_DELETIONS : "deleted with reason (entity_id, no FK)"
-    STAFF_MEMBERS ||..o| RECORD_DELETIONS : "deleted with reason"
-    USER_ACCOUNTS ||..o| RECORD_DELETIONS : "deleted with reason"
-
-    ROLES {
-      smallint id PK
-      text code UK "Administrator ... CleaningStaff"
-      text name_tr
+    admissions {
+        uuid id PK
+        uuid patient_id FK
+        uuid bed_id FK
+        timestamptz admitted_at
+        uuid admitted_by FK
+        timestamptz discharged_at
+        uuid discharged_by FK
+        uuid responsible_physician_id FK
     }
-    PERMISSIONS {
-      smallint id PK
-      text code UK "PATIENT_UPDATE, PATIENT_DELETE, STAFF_DELETE, AUDIT_LOG_VIEW ..."
-      text module
+    appointments {
+        uuid id PK
+        uuid patient_id FK
+        uuid physician_id FK
+        timestamptz starts_at
+        timestamptz ends_at
+        text status
     }
-    ROLE_PERMISSIONS {
-      smallint role_id PK, FK
-      smallint permission_id PK, FK
-      timestamptz granted_at
+    audit_actions {
+        int2 id PK
+        text code
+        text category
+        text description_tr
+        text description_en
     }
-    DEPARTMENTS {
-      uuid id PK
-      text name UK "case-insensitive"
-      boolean is_active
+    audit_archives {
+        date period_start PK
+        text partition_name
+        int8 row_count
+        int8 min_id
+        int8 max_id
+        text file_name
     }
-    STAFF_MEMBERS {
-      uuid id PK
-      smallint role_id FK
-      text first_name
-      text last_name
-      text title "NULL = none"
-      text phone "NULL = not provided"
-      text email "NULL = not provided"
-      text display_name "generated"
+    audit_entity_types {
+        int2 id PK
+        text code
+        text table_name
+        text description_tr
     }
-    DOCTOR_DEPARTMENTS {
-      uuid staff_member_id PK, FK "Physician only"
-      uuid department_id FK
+    audit_log {
+        int8 id PK
+        timestamptz occurred_at PK
+        uuid actor_user_id
+        uuid session_id
+        uuid entity_id
+        int2 actor_role_id
+        int2 action_id FK
+        int2 entity_type_id FK
     }
-    USER_ACCOUNTS {
-      uuid id PK
-      uuid staff_member_id FK, UK
-      text username UK "changed only by administrators"
-      text password_hash "BCrypt / Argon2"
-      text status "ACTIVE | DEACTIVATED"
-      boolean must_change_password
+    audit_log_restored {
+        int8 id PK
+        timestamptz occurred_at
+        uuid actor_user_id
+        text actor_username
+        text actor_role
+        text action
     }
-    AUTH_SESSIONS {
-      uuid id PK
-      uuid user_account_id FK
-      bytea token_hash UK "SHA-256"
-      timestamptz expires_at
-      timestamptz revoked_at "NULL = active"
-      text revoke_reason "NULL = active"
-      inet client_ip "NULL = not sent"
-      text user_agent "NULL = not sent"
+    auth_sessions {
+        uuid id PK
+        uuid user_account_id FK
+        bytea token_hash
+        timestamptz issued_at
+        timestamptz expires_at
+        timestamptz revoked_at
     }
-    PATIENTS {
-      uuid id PK
-      text national_id UK "11 digits, admin-only change"
-      text first_name
-      text last_name
-      date date_of_birth
-      text gender
-      text phone
-      text address
-      text condition_level "MILD | MODERATE | ADVANCED"
+    clinical_notes {
+        uuid encounter_id PK
+        uuid patient_id FK
+        text complaint
+        text findings
+        text diagnosis
+        text icd10_code FK
     }
-    PATIENT_RELATIVES {
-      uuid patient_id PK, FK
-      text full_name
-      text relationship
-      text phone
+    departments {
+        uuid id PK
+        text name
+        bool is_active
+        timestamptz created_at
+        timestamptz updated_at
+        int8 version
     }
-    RECORD_DELETIONS {
-      bigint id PK
-      text entity_type "PATIENT | STAFF_MEMBER | USER_ACCOUNT"
-      uuid entity_id
-      text reason "required, 1..1000, typed by the administrator"
-      uuid deleted_by "NULL = system"
-      timestamptz deleted_at "immutable"
+    doctor_departments {
+        uuid staff_member_id PK
+        uuid department_id FK
+        timestamptz assigned_at
     }
-    AUDIT_LOG {
-      bigint id PK
-      timestamptz occurred_at PK "monthly partitions"
-      uuid actor_user_id "NULL = system / unknown"
-      uuid session_id
-      uuid entity_id
-      smallint actor_role_id
-      smallint action_id FK
-      smallint result "1 ok, 2 fail, 3 denied"
-      smallint entity_type_id FK
-      jsonb details "before/after, delete reason, redacted"
+    encounters {
+        uuid id PK
+        uuid appointment_id FK
+        uuid patient_id FK
+        uuid physician_id FK
+        text status
+        timestamptz started_at
     }
-    AUDIT_ACTIONS {
-      smallint id PK
-      text code UK
-      text category
+    facility_map_elements {
+        uuid id PK
+        uuid floor_id FK
+        text element_type
+        text shape
+        text label
+        uuid ward_id FK
+        uuid department_id FK
+        uuid room_id FK
+        uuid bed_id FK
     }
-    AUDIT_ENTITY_TYPES {
-      smallint id PK
-      text code UK
-      text table_name
+    field_rules {
+        text table_name PK
+        text column_name PK
+        text api_field
+        text data_type
+        text label_tr
+        text label_en
     }
-    AUDIT_ARCHIVES {
-      date period_start PK
-      bigint row_count
-      bigint min_id "NULL = empty month"
-      bigint max_id "NULL = empty month"
-      text file_sha256
-      text content_sha256
-      text compression "xz5-columnar"
-      text status "ARCHIVED | PARTITION_DROPPED"
+    hms_error_codes {
+        text sqlstate PK
+        text name
+        int2 http_status
+        text message_tr
+        text message_en
+        text story
     }
-    AUDIT_LOG_RESTORED {
-      bigint id
-      date period_start "UNLOGGED copy, file is the durable one"
-      timestamptz occurred_at
-      text actor_username
-      text action
-      jsonb details
+    hospital_beds {
+        uuid id PK
+        uuid ward_id FK
+        text label
+        bool occupied
+        text status
+        text status_reason
+        uuid status_changed_by FK
+        uuid room_id FK
+        uuid maintenance_responsible_id FK
     }
-    FIELD_RULES {
-      text table_name PK
-      text column_name PK
-      text api_field
-      text data_type
-      boolean required
-      integer max_length "NULL = no limit"
-      text_array allowed_values "patients.gender: Male/Female in V5"
+    hospital_buildings {
+        uuid id PK
+        text name
+        int4 sort_order
+        timestamptz created_at
+        timestamptz updated_at
+        int8 version
     }
-    VALIDATION_ERROR_CODES {
-      text code PK
-      text message_tr
+    hospital_floors {
+        uuid id PK
+        text building
+        text name
+        int2 level
+        int2 grid_width
+        int2 grid_height
+        uuid building_id FK
     }
+    hospital_rooms {
+        uuid id PK
+        uuid ward_id FK
+        uuid floor_id FK
+        text number
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    hospital_wards {
+        uuid id PK
+        text name
+        bool is_active
+        uuid department_id FK
+    }
+    icd10_codes {
+        text code PK
+        text title
+        bool is_active
+    }
+    lab_requests {
+        uuid id PK
+        uuid encounter_id FK
+        uuid patient_id FK
+        text test_code FK
+        text status
+        numeric result_value
+        uuid resulted_by FK
+    }
+    lab_tests {
+        text code PK
+        text name_tr
+        text name_en
+        text unit
+        numeric reference_low
+        numeric reference_high
+    }
+    medical_history_entries {
+        uuid id PK
+        uuid patient_id FK
+        text category
+        text description
+        timestamptz removed_at
+        timestamptz created_at
+    }
+    medical_report_files {
+        uuid report_id PK
+        bytea content
+    }
+    medical_reports {
+        uuid id PK
+        uuid patient_id FK
+        uuid author_id FK
+        text type
+        text title
+        date report_date
+    }
+    patient_allergies {
+        uuid id PK
+        uuid patient_id FK
+        text type
+        text substance
+        text notes
+        timestamptz removed_at
+    }
+    patient_medical_histories {
+        uuid patient_id PK
+        timestamptz created_at
+        timestamptz updated_at
+        int8 version
+    }
+    patient_medications {
+        uuid id PK
+        uuid patient_id FK
+        text name
+        text dosage
+        date start_date
+        date end_date
+    }
+    patient_relatives {
+        uuid patient_id PK
+        text full_name
+        text relationship
+        text phone
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    patients {
+        uuid id PK
+        text national_id
+        text first_name
+        text last_name
+        date date_of_birth
+        text gender
+    }
+    permissions {
+        int2 id PK
+        text code
+        text module
+        text story
+        text description_tr
+        text description_en
+    }
+    physician_shifts {
+        uuid id PK
+        uuid staff_member_id FK
+        text shift_type
+        timestamptz starts_at
+        timestamptz ends_at
+        numeric duration_hours
+    }
+    physician_working_hours {
+        uuid id PK
+        uuid staff_member_id FK
+        int2 day_of_week
+        time starts_at
+        time ends_at
+        timestamptz created_at
+    }
+    record_deletions {
+        int8 id PK
+        text entity_type
+        uuid entity_id
+        text reason
+        uuid deleted_by
+        timestamptz deleted_at
+    }
+    role_permissions {
+        int2 role_id PK
+        int2 permission_id PK
+        timestamptz granted_at
+    }
+    roles {
+        int2 id PK
+        text code
+        text name_tr
+        text name_en
+        int2 sort_order
+        bool is_physician
+    }
+    staff_members {
+        uuid id PK
+        int2 role_id FK
+        text first_name
+        text last_name
+        text title
+        text phone
+    }
+    user_accounts {
+        uuid id PK
+        uuid staff_member_id FK
+        text username
+        text password_hash
+        text status
+        bool must_change_password
+    }
+    validation_error_codes {
+        text code PK
+        text message_tr
+        text message_en
+    }
+    appointments ||--o{ encounters : references
+    audit_actions ||--o{ audit_log : references
+    audit_actions ||--o{ audit_log_y2026m12 : references
+    audit_actions ||--o{ audit_log_y2027m01 : references
+    audit_actions ||--o{ audit_log_y2027m02 : references
+    audit_actions ||--o{ audit_log_y2027m03 : references
+    audit_entity_types ||--o{ audit_log : references
+    audit_entity_types ||--o{ audit_log_y2026m12 : references
+    audit_entity_types ||--o{ audit_log_y2027m01 : references
+    audit_entity_types ||--o{ audit_log_y2027m02 : references
+    audit_entity_types ||--o{ audit_log_y2027m03 : references
+    departments ||--o{ doctor_departments : references
+    departments ||--o{ facility_map_elements : references
+    departments ||--o{ hospital_wards : references
+    encounters ||--o{ clinical_notes : references
+    encounters ||--o{ lab_requests : references
+    hospital_beds ||--o{ admissions : references
+    hospital_beds ||--o{ facility_map_elements : references
+    hospital_buildings ||--o{ hospital_floors : references
+    hospital_floors ||--o{ facility_map_elements : references
+    hospital_floors ||--o{ hospital_rooms : references
+    hospital_rooms ||--o{ facility_map_elements : references
+    hospital_rooms ||--o{ hospital_beds : references
+    hospital_wards ||--o{ facility_map_elements : references
+    hospital_wards ||--o{ hospital_beds : references
+    hospital_wards ||--o{ hospital_rooms : references
+    icd10_codes ||--o{ clinical_notes : references
+    lab_tests ||--o{ lab_requests : references
+    medical_reports ||--o{ medical_report_files : references
+    patient_medical_histories ||--o{ medical_history_entries : references
+    patient_medical_histories ||--o{ patient_allergies : references
+    patients ||--o{ admissions : references
+    patients ||--o{ appointments : references
+    patients ||--o{ medical_reports : references
+    patients ||--o{ patient_medical_histories : references
+    patients ||--o{ patient_medications : references
+    patients ||--o{ patient_relatives : references
+    permissions ||--o{ role_permissions : references
+    roles ||--o{ role_permissions : references
+    roles ||--o{ staff_members : references
+    staff_members ||--o{ admissions : references
+    staff_members ||--o{ appointments : references
+    staff_members ||--o{ doctor_departments : references
+    staff_members ||--o{ hospital_beds : references
+    staff_members ||--o{ lab_requests : references
+    staff_members ||--o{ medical_reports : references
+    staff_members ||--o{ physician_shifts : references
+    staff_members ||--o{ physician_working_hours : references
+    staff_members ||--o{ user_accounts : references
+    user_accounts ||--o{ auth_sessions : references
