@@ -1,46 +1,55 @@
-sequenceDiagram
+﻿sequenceDiagram
     autonumber
     actor Receptionist
+    actor Physician
+    actor LabStaff as Laboratory Staff
     participant UI as React Frontend
     participant API as Spring Boot API
     participant DB as PostgreSQL
-    actor Physician
 
-    Note over Receptionist,DB: Sprint 2 implemented: login, patient registration/search/update, clinician directory
+    Note over Receptionist,DB: Final implemented clinical workflow
 
-    Receptionist->>UI: Log in
-    UI->>API: POST /api/v1/auth/login
-    API->>DB: Authenticate and create session
-    API-->>UI: Bearer token and role
+    Receptionist->>UI: Register or search patient
+    UI->>API: Patient operation
+    API->>DB: Read or update patient
+    API-->>UI: Patient result
 
-    Receptionist->>UI: Register synthetic patient
-    UI->>API: POST /api/v1/patients
-    API->>DB: Validate and persist patient
-    API-->>UI: 201 Created
+    Receptionist->>UI: Schedule appointment
+    UI->>API: Appointment request
+    API->>DB: Check slot and persist appointment
 
-    Receptionist->>UI: Browse doctors by department
-    UI->>API: GET /api/v1/departments
-    UI->>API: GET /api/v1/staff?department=...
-    API-->>UI: Department and clinician records
-
-    Note over Receptionist,DB: Sprint 3 below is PLANNED and is not implemented in Sprint 2
-
-    opt Planned Sprint 3 appointment workflow
-        Receptionist->>UI: Select clinician and available slot
-        UI->>API: POST /api/v1/appointments
-        API->>DB: Planned atomic slot reservation
-        alt Slot unavailable
-            API-->>UI: Planned 409 Conflict
-        else Slot available
-            API-->>UI: Planned 201 Created
-        end
-
-        Physician->>UI: View schedule and begin examination
-        UI->>API: GET /api/v1/appointments
-        UI->>API: POST /api/v1/encounters
-        Physician->>UI: Record clinical note and diagnosis
-        UI->>API: PUT /api/v1/encounters/{id}/clinical-note
-        Physician->>UI: Complete examination
+    alt Slot available
+        API-->>UI: Appointment created
+    else Conflict
+        API-->>UI: Conflict response
     end
 
-    Note over UI,DB: Laboratory result workflows belong to the final iteration
+    Receptionist->>UI: Check in arriving patient
+    UI->>API: Change appointment to WAITING
+    API->>DB: Persist appointment status
+
+    Physician->>UI: Start examination
+    UI->>API: Encounter operation
+    API->>DB: Create or update encounter
+
+    Physician->>UI: Record notes and diagnosis
+    UI->>API: Clinical records operation
+    API->>DB: Save medical record
+
+    opt Laboratory test required
+        Physician->>UI: Order laboratory test
+        UI->>API: Create laboratory request
+        API->>DB: Save request
+        LabStaff->>UI: Enter laboratory result
+        UI->>API: Record laboratory result
+        API->>DB: Save result
+    end
+
+    opt Inpatient treatment required
+        Receptionist->>UI: Assign available bed
+        UI->>API: Admission operation
+        API->>DB: Check availability and admit patient
+        Physician->>UI: Complete discharge summary
+        UI->>API: Discharge operation
+        API->>DB: Save discharge and release bed
+    end

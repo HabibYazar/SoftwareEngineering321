@@ -1,20 +1,25 @@
-flowchart TB
-    Users["Authorized staff (Browser)"]
+﻿flowchart TB
+    User["Authorized Hospital Staff"]
 
-    subgraph LocalHost["Local Docker demonstration host"]
-        direction TB
-        Frontend["Frontend Container: React and TypeScript SPA served by Nginx 1.29"]
-        Backend["Backend Container: Spring Boot 3.5 / Java 21, modular monolith"]
-        Database[("Database Container: PostgreSQL 17")]
-        Volume[("Docker named volume: hms_postgres")]
+    subgraph Docker["Docker Compose - Local Demonstration"]
+        Frontend["Frontend - React, TypeScript, Nginx"]
+        Backend["Backend - Spring Boot 3.5, Java 21"]
+        DB[("PostgreSQL 17")]
+        Flyway["migrate - Flyway 11.7.2"]
+        DBInit["db-init - Runtime User and Admin Bootstrap"]
+        Volume[("Persistent Docker Volume")]
     end
 
-    Users -->|"HTTP localhost:80; configurable loopback port"| Frontend
-    Frontend -->|"Reverse proxy REST /api/v1"| Backend
-    Backend -->|"JDBC TCP 5432, internal network"| Database
-    Database <-->|"Persistent database files"| Volume
+    User -->|"HTTP 127.0.0.1:80"| Frontend
+    Frontend -->|"Reverse Proxy /api/v1"| Backend
+    Backend -->|"JDBC, Least-Privilege User"| DB
 
-    Backend -.->|"Flyway on startup: V1-V5 plus optional local demo seeds"| Database
+    Flyway -->|"V1-V32 Migrations and Demo Seeds"| DB
+    Flyway -->|"Success"| DBInit
+    DBInit -->|"Runtime DB User and Optional Administrator"| DB
+    DBInit -->|"Success"| Backend
 
-    Note["Backend host port: 127.0.0.1:8080 by default. Database: no published host port. TLS required for real deployments."]
+    DB --- Volume
+
+    Note["Backend bound to localhost:8080; database not exposed to host"]
     Note -.- Backend

@@ -1,47 +1,65 @@
-# HMS Community — Software Architecture Documentation
+﻿# HMS Community - Final Architecture
 
-**Baseline:** Sprint 2, 23 November 2026
-**Owner:** Habib Yazar — Lead Software Architect and Technical Lead
-**Architectural style:** Modular monolith
+**Final baseline:** 27 December 2026
+**Architecture:** Modular Monolith
+**Database schema:** Flyway V1-V32
+**Architect:** Habib Yazar
 
-## Sprint 2 submission
+## Final diagrams
 
-[View the rendered C4, UML and user-flow diagrams](../sprint-2/architecture.md).
+- [C4 System Context](c4-context.mmd)
+- [C4 Container Diagram](c4-container.mmd)
+- [C4 Component Diagram](c4-components.mmd)
+- [PostgreSQL V32 ER Diagram](database-er.mmd)
+- [Final Clinical Workflow Sequence](mvp-sequence.mmd)
 
-### C4 models
+## Architecture
 
-- [C4 Level 1 — System Context](c4-context.mmd)
-- [C4 Level 2 — Container Diagram](c4-container.mmd)
-- [C4 Level 3 — Implemented Backend Components](c4-components.mmd)
+HMS Community consists of a React/TypeScript frontend served
+through Nginx, a Java 21/Spring Boot modular-monolith backend
+and a PostgreSQL 17 database.
 
-### UML diagrams
+The backend contains authentication, patient management,
+staff management, appointments, examinations, medical records,
+laboratory, inpatient care, bed management, facility mapping,
+audit and analytics functionality.
 
-- [Implementation Class Diagram](uml-implementation-class.mmd)
-- [Authentication Sequence Diagram](uml-auth-sequence.mmd)
-- [Patient Management Sequence Diagram](uml-patient-sequence.mmd)
-- [Doctor Directory Sequence Diagram](uml-directory-sequence.mmd)
-- [Sprint 2 User Flows](sprint2-user-flows.mmd)
+Domain modules run in one backend deployment and share
+a PostgreSQL database while organizing business logic into
+service and repository layers.
 
-### Data models and supporting documents
+## Deployment
 
-- [Physical PostgreSQL ER Diagram](database-er.mmd)
-- [Conceptual Future Domain Model](domain-model.mmd)
-- [Sprint 3 Planned MVP Sequence](mvp-sequence.mmd)
-- [Docker Deployment Architecture](containers-architecture.md)
-- [US-09 Backend Architecture](US-09-backend-architecture.md)
+Docker Compose starts five services in dependency order:
 
-## Architecture rationale
+1. db - PostgreSQL
+2. migrate - Flyway schema migrations and synthetic demo seeds
+3. db-init - least-privilege database account and optional admin
+4. backend - Spring Boot application
+5. frontend - React application served by Nginx
 
-The backend is a single Java 21 / Spring Boot deployment with internal functional modules, using Spring Security, JdbcClient and Flyway-managed PostgreSQL. The frontend is React/TypeScript delivered through Nginx. Modules share one deployment and database but keep service/repository responsibilities separated.
+The backend does not execute Flyway migrations on startup
+in the final Compose configuration.
 
-A modular monolith limits distributed-system complexity for the course timeline and supports rapid integration. Microservices, message brokers and external clinical adapters are deferred.
+## Database diagram
 
-See [ADR-001](../adr/0001-modular-monolith.md), [ADR-002](../adr/0002-on-prem-network.md) and [ADR-004](../adr/0004-api-first.md).
+The ER diagram is generated from the actual PostgreSQL
+schema after successful Flyway V32 migration. It includes
+physical tables and declared foreign-key relationships.
+For readability, representative columns plus PK/FK columns
+are displayed.
 
-## Current implementation boundary
+## Historical documentation
 
-Sprint 2 implements authentication, role-based authorization, audit infrastructure, patient registration/search/update and doctor/department lookup.
+The Sprint 2 diagrams and UML class/sequence diagrams
+are retained as historical snapshots of the earlier implementation.
 
-Appointments, encounters, clinical records, laboratory functions and inpatient workflows are planned or deferred. Their conceptual domain relationships must not be confused with already deployed backend functionality.
+They do not represent the complete final feature scope.
 
-The engineering user flows are supplemented by the [Sprint 2 Figma UI/UX prototypes](https://www.figma.com/design/zgMOSpFkfdUensVpfB7jgR), covering login, workspace, patient registration, patient search/profile and the doctor directory.
+[Historical Sprint 2 architecture](../sprint-2/architecture.md)
+
+## Architecture decisions
+
+- [Modular monolith](../adr/0001-modular-monolith.md)
+- [Network deployment](../adr/0002-on-prem-network.md)
+- [API-first design](../adr/0004-api-first.md)

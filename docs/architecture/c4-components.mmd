@@ -1,38 +1,45 @@
-flowchart LR
-    Web["React frontend through Nginx"]
+﻿flowchart TB
+    UI["React / TypeScript Frontend"]
     DB[("PostgreSQL 17")]
 
-    subgraph Backend["Spring Boot modular monolith"]
-        Security["Security filter chain / Bearer token verification"]
-        Auth["AuthController / AuthenticationService"]
-        Patients["PatientController / PatientService / PatientValidator"]
-        Staff["StaffController / StaffService"]
-        Departments["DepartmentsController / DepartmentsService"]
-        Sessions["Account directory / AccessTokenService / Session store"]
-        PatientRepo["JdbcPatientRepository"]
-        StaffRepo["StaffRepository"]
-        DepartmentRepo["DepartmentsRepository"]
-        Audit["AuditService / DB audit functions and triggers"]
+    subgraph Backend["Spring Boot Modular Monolith"]
+        Security["Authentication, Sessions, RBAC"]
+        Patients["Patient Management"]
+        Staff["Staff, Departments, Physicians"]
+        Appointments["Appointments and Check-In"]
+        Outpatient["Examinations and Encounters"]
+        Records["Clinical Notes and Medical Records"]
+        Laboratory["Laboratory Requests and Results"]
+        Inpatient["Admissions and Discharges"]
+        Beds["Wards, Rooms, Beds and Maintenance"]
+        Facility["Facility Map and Floor Plans"]
+        Analytics["Analytics and Reporting"]
+        Audit["Audit Logs and Activity"]
+        Data["Service and Repository Layers"]
     end
 
-    Web -->|"REST /api/v1"| Security
-
-    Security --> Auth
+    UI -->|"REST API"| Security
     Security --> Patients
     Security --> Staff
-    Security --> Departments
+    Security --> Appointments
+    Security --> Outpatient
+    Security --> Records
+    Security --> Laboratory
+    Security --> Inpatient
+    Security --> Beds
+    Security --> Facility
+    Security --> Analytics
+    Security --> Audit
 
-    Auth --> Sessions
-    Patients --> PatientRepo
-    Patients --> Audit
-    Staff --> StaffRepo
-    Departments --> DepartmentRepo
-
-    Sessions -->|"Accounts and sessions"| DB
-    PatientRepo -->|"Patients and relatives"| DB
-    StaffRepo -->|"Doctors read view"| DB
-    DepartmentRepo -->|"Departments table"| DB
-    Audit -->|"Audit records"| DB
-
-    Planned["Appointments, encounters, records, laboratory and inpatient modules: planned/deferred"]
-    Planned -.- Backend
+    Patients --> Data
+    Staff --> Data
+    Appointments --> Data
+    Outpatient --> Data
+    Records --> Data
+    Laboratory --> Data
+    Inpatient --> Data
+    Beds --> Data
+    Facility --> Data
+    Analytics --> Data
+    Audit --> Data
+    Data -->|"JDBC"| DB
