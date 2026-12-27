@@ -110,6 +110,12 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
     }
 
     @Override
+    public Appointment changeStatus(UUID id, AppointmentStatus status, AuthenticatedStaff actor) {
+        setStatus(id, status);
+        return appointments.get(id);
+    }
+
+    @Override
     public synchronized Appointment move(UUID id, TimeSlot slot, AuthenticatedStaff actor) {
         Appointment current = appointments.get(id);
         Appointment moved = new Appointment(id, current.patientId(), current.clinicianId(), slot.startsAt(), slot.endsAt(),
@@ -132,7 +138,7 @@ public class InMemoryAppointmentRepository implements AppointmentRepository {
     @Override
     public List<HistoricalClinician> historicalClinicians() {
         return appointments.values().stream().map(Appointment::clinicianId).distinct().sorted()
-            .map(id -> new HistoricalClinician(id, "Dr. Deneme Hekim")).toList();
+            .map(id -> new HistoricalClinician(id, "Dr. Deneme Hekim", true)).toList();
     }
 
     public Appointment get(UUID id) {

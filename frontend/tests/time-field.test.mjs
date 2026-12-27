@@ -60,7 +60,7 @@ test('the time field keeps its label, state and error, and its picker button fol
 test('a date and time keep one value in two labelled fields', () => {
   const html = render(fields.DateTimeField, { label: 'Start', value: '2026-12-23T08:15', today: '2026-12-23' })
   assert.match(html, /role="group" aria-label="Start"/)
-  assert.match(html, />Start date<[^]*type="date"[^>]*value="2026-12-23"/)
+  assert.match(html, />Start date<[^]*type="text"[^>]*value="23\/12\/2026"/)
   assert.match(html, />Start time<[^]*value="08:15"/)
 })
 

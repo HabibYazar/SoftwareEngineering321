@@ -1,5 +1,6 @@
 import { isPatientId } from '../../patients/validation.ts'
-import { assertResponse, httpJson, jsonBody, listOf, object, pathId } from '../../sprintWorkflows/http.ts'
+import { t } from '../../i18n/language.ts'
+import { assertResponse, httpJson, jsonBody, listOf, object, pathId, WorkflowError } from '../../sprintWorkflows/http.ts'
 import { workingDays, type WorkingHours, type WorkingHoursService } from '../../sprintWorkflows/model.ts'
 
 type ClinicianDto = { id: string; displayName: string; department: string }
@@ -10,6 +11,8 @@ const isClinician = (value: unknown): value is ClinicianDto => object(value) && 
   && typeof value.displayName === 'string' && typeof value.department === 'string'
 const isRange = (value: unknown): value is RangeDto => object(value) && Number.isInteger(value.dayOfWeek)
   && (value.dayOfWeek as number) >= 1 && (value.dayOfWeek as number) <= 7 && time(value.start) && time(value.end)
+
+const toDto = (range: WorkingHours): RangeDto => ({ dayOfWeek: workingDays.indexOf(range.day) + 1, start: range.start, end: range.end })
 
 function ranges(value: unknown): WorkingHours[] {
   assertResponse(object(value))
@@ -28,9 +31,14 @@ export function createHttpWorkingHoursService(directory: typeof fetch, manage: t
     async list(clinicianId, signal) {
       return ranges(await httpJson(manage, '/staff/' + pathId(clinicianId) + '/working-hours', { signal }))
     },
-    async save(clinicianId, next, signal) {
-      const body = { ranges: next.map(range => ({ dayOfWeek: workingDays.indexOf(range.day) + 1, start: range.start, end: range.end })) }
-      ranges(await httpJson(manage, '/staff/' + pathId(clinicianId) + '/working-hours', { signal, method: 'PUT', ...jsonBody(body) }))
+    async save(clinicianId, next, signal, loaded) {
+      const body = { ranges: next.map(toDto), ...(loaded && { expectedRanges: loaded.map(toDto) }) }
+      try {
+        ranges(await httpJson(manage, '/staff/' + pathId(clinicianId) + '/working-hours', { signal, method: 'PUT', ...jsonBody(body) }))
+      } catch (error) {
+        if (!(error instanceof WorkflowError) || error.code !== 'CONCURRENT_UPDATE') throw error
+        throw new WorkflowError(t('Someone else changed these working hours while you were editing. Nothing was saved, and your changes are still here.'), error.code)
+      }
     },
   }
 }

@@ -13,7 +13,7 @@ import type { ExaminationService } from '../sprintWorkflows/model'
 import { WorkflowError } from '../sprintWorkflows/http'
 import { Resource, SelectField, useAction, WorkflowPage } from '../sprintWorkflows/ui'
 import { DailyTimeline } from './DailyTimeline'
-import { formatHospitalDate, hospitalDate, slotTime, type AppointmentService, type AppointmentStatus, type DaySlot, type PatientChoice, type ScheduleItem } from './model'
+import { formatHospitalDate, hospitalDate, mayCheckIn, mayMarkNoShow, slotTime, type AppointmentService, type AppointmentStatus, type DaySlot, type PatientChoice, type ScheduleItem } from './model'
 import { bookableSlot, SlotPicker, useDaySlots } from './SlotPicker'
 
 // Her işlem ayrı bir izindir. İzni olmayan işlem ve bölüm ekranda yer almaz.
@@ -33,7 +33,8 @@ export function AppointmentsPage({ service, examinations, demo, access, refreshV
   service: AppointmentService | null; examinations: ExaminationService | null; demo: boolean; access: AppointmentAccess
   refreshVersion?: number; reportRefresh?: RefreshReport
 }) {
-  const canCheckIn = access.checkIn && examinations !== null
+  // US-16 (#361): arrival is recorded through the appointment service; the demo keeps its examination service path.
+  const canCheckIn = access.checkIn && (examinations !== null || Boolean(service?.checkIn))
   return <WorkflowPage path={appointmentsPath} description={describeAppointmentAccess({ ...access, checkIn: canCheckIn })} demo={demo}>
     {service ? <AppointmentWorkflow service={service} examinations={canCheckIn ? examinations : null} demo={demo} access={access}
       refreshVersion={refreshVersion} reportRefresh={reportRefresh} />
@@ -41,14 +42,20 @@ export function AppointmentsPage({ service, examinations, demo, access, refreshV
   </WorkflowPage>
 }
 
-export function AppointmentRowActions({ status, busy, onCancel, onReschedule, onCheckIn }: {
+export function AppointmentRowActions({ status, busy, onCancel, onReschedule, onCheckIn, onNoShow }: {
   status: AppointmentStatus; busy: boolean; onCancel?: () => void; onReschedule?: () => void; onCheckIn?: () => void
+  onNoShow?: () => void
 }) {
-  const available = onCancel || onReschedule || onCheckIn
-  return <div className="admin-actions">{status === 'SCHEDULED' && available ? <>
-    {onCancel && <Button variant="danger" disabled={busy} onClick={onCancel}>{t('Cancel|appointment')}</Button>}
-    {onReschedule && <Button variant="secondary" disabled={busy} onClick={onReschedule}>{t('Reschedule')}</Button>}
-    {onCheckIn && <Button variant="secondary" disabled={busy} onClick={onCheckIn}>{t('Check in')}</Button>}
+  const scheduled = status === 'SCHEDULED' && (onCancel || onReschedule || onCheckIn || onNoShow)
+  // US-12, US-16 (#112, FR-16.4): a waiting patient who leaves is cancelled like a scheduled one, but never moved.
+  const cancellable = (status === 'SCHEDULED' || status === 'WAITING') && onCancel
+  // US-16 (#361): a No-Show patient who comes late the same day can still be checked in.
+  const lateArrival = status === 'NO_SHOW' && onCheckIn
+  return <div className="admin-actions">{scheduled || cancellable || lateArrival ? <>
+    {cancellable && <Button variant="danger" disabled={busy} onClick={onCancel}>{t('Cancel|appointment')}</Button>}
+    {scheduled && onReschedule && <Button variant="secondary" disabled={busy} onClick={onReschedule}>{t('Reschedule')}</Button>}
+    {(scheduled || lateArrival) && onCheckIn && <Button variant="secondary" disabled={busy} onClick={onCheckIn}>{t('Check in')}</Button>}
+    {scheduled && onNoShow && <Button variant="secondary" disabled={busy} onClick={onNoShow}>{t('No-Show')}</Button>}
   </> : <span className="muted">—</span>}</div>
 }
 
@@ -86,6 +93,9 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
   const moveSlots = useDaySlots(service, move?.clinicianId ?? '', targetDate, version)
   const bookable = bookableSlot(slots, slot)
   const reschedulable = bookableSlot(moveSlots, targetSlot)
+  // FR-12.8: only the server knows who can still be booked; an older answer without the flag marks nobody.
+  const unavailable = historyMode && historicalDoctors.state.status === 'success'
+    && historicalDoctors.state.data.some(row => row.id === clinician && row.bookable === false)
   const states = [departments, doctors, historicalDoctors, schedule, slots, moveSlots].map(resource => resource.state.status)
   useReportRefresh(reportRefresh, refreshVersion, action.busy || states.includes('loading') ? 'loading' : states.includes('error') ? 'error' : 'success', demo)
   const prefix = demo ? t('Demo:') + ' ' : ''
@@ -127,10 +137,10 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
               setClinician('')
               resetSelection()
             }}>
-            {historyMode ? t('Back to active doctors') : t('Find appointments of historical doctors')}
+            {historyMode ? t('Back to active doctors') : t('Search the appointments of all doctors')}
           </Button>}
           {historyMode && <p className="muted">
-            {t('Historical lookup only. Appointments can be viewed and cancelled; new bookings and rescheduling are unavailable in this mode.')}
+            {t('This view is for searching only. Appointments can be viewed and cancelled; new bookings and rescheduling are unavailable in this view.')}
           </p>}
           <div className="booking-fields">
             {!historyMode && <Resource resource={departments} loading={t('Loading departments…')}>{rows => rows.length ?
@@ -138,12 +148,13 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
                 setDepartment(event.target.value); setClinician(''); resetSelection()
               }}><option value="">{t('Select a department')}</option>{rows.map(row => <option key={row.id}>{row.name}</option>)}</SelectField>
               : <p role="status">{t('No active departments are available.')}</p>}</Resource>}
-            {historyMode && <Resource resource={historicalDoctors} loading={t('Loading historical doctors…')}>
+            {historyMode && <Resource resource={historicalDoctors} loading={t('Loading all doctors…')}>
               {rows => <SelectField label={t('Doctor with appointment history')}
                 value={clinician} disabled={action.busy}
                 onChange={event => { setClinician(event.target.value); resetSelection() }}>
                 <option value="">{t('Select a doctor')}</option>
-                {rows.map(row => <option key={row.id} value={row.id}>{row.displayName}</option>)}
+                {rows.map(row => <option key={row.id} value={row.id}>
+                  {row.bookable === false ? t('{0} (no longer available)', row.displayName) : row.displayName}</option>)}
               </SelectField>}
             </Resource>}
             {!historyMode && (doctors.state.status === 'success' && doctors.state.data.length === 0
@@ -157,6 +168,7 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
               error={date && !isDateOnly(date) ? t('Enter a valid appointment date.') : undefined}
               onValueChange={value => { setDate(value); resetSelection() }} />
           </div>
+          {unavailable && <Alert tone="warning">{t('This doctor is no longer available for appointments. Existing appointments can be viewed and cancelled, but not booked or moved.')}</Alert>}
         </section>
         {canBook && <section className="booking-step" aria-labelledby="booking-patient">
           <h3 id="booking-patient">{t('2. Patient')}</h3>
@@ -210,8 +222,18 @@ function AppointmentWorkflow({ service, examinations, demo, access, refreshVersi
                   onReschedule={access.reschedule && !historyMode ? () => {
                     setMove(row); setTargetDate(date >= today ? date : today); setTargetSlot(null); action.clear()
                   } : undefined}
-                  onCheckIn={demo && examinations && date === today ? () => {
+                  onCheckIn={access.checkIn && service.checkIn && mayCheckIn(row, today) ? () => {
+                    void action.run(signal => service.checkIn!(row.id, signal), () => {
+                      refresh(); return t('{0}{1} checked in and marked Waiting.', prefix, row.patientName)
+                    }, refreshOnConflict)
+                  } : demo && examinations && date === today && row.status === 'SCHEDULED' ? () => {
                     void action.run(() => examinations.checkIn(row.id), () => { refresh(); return t('Demo: Patient checked in and marked Waiting.') }, refreshOnConflict)
+                  } : undefined}
+                  onNoShow={access.checkIn && service.markNoShow && mayMarkNoShow(row) ? () => {
+                    confirm({ title: t('Mark as No-Show?'), description: t('Record that {0} did not come to the appointment at {1}. The patient can still be checked in later today.', row.patientName, slotTime(row)),
+                      action: t('Mark No-Show'), danger: true }, () => void action.run(signal => service.markNoShow!(row.id, signal), () => {
+                      refresh(); return t('{0}{1} marked as No-Show.', prefix, row.patientName)
+                    }, refreshOnConflict))
                   } : undefined} />} /> : <p role="status">{t('No appointments match this doctor and date.')}</p>}</Resource>}
       </Card>}
     </div>

@@ -4,6 +4,7 @@ import jakarta.servlet.DispatcherType;
 import java.util.Map;
 import org.hmscommunity.security.authentication.AccessTokenService;
 import org.hmscommunity.security.authentication.BearerTokenAuthenticationFilter;
+import org.hmscommunity.security.authentication.PasswordChangeRequiredFilter;
 import org.hmscommunity.security.authorization.Permission;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,6 +38,8 @@ public class HttpSecurityConfiguration {
                 .accessDeniedHandler(problemHandler))
             .addFilterBefore(new BearerTokenAuthenticationFilter(accessTokenService),
                 UsernamePasswordAuthenticationFilter.class)
+            // US-01 (#341): geçici parolayla yalnızca parola değişikliği, oturum bilgisi ve çıkış kullanılabilir.
+            .addFilterAfter(new PasswordChangeRequiredFilter(problemHandler), BearerTokenAuthenticationFilter.class)
             .authorizeHttpRequests(authorize -> authorize
                 // Hata yönlendirmesinin (ERROR dispatch) gerçek durum kodunu koruması için izin verilir.
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
@@ -45,6 +48,8 @@ public class HttpSecurityConfiguration {
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").authenticated()
                 // US-05: oturumun kendi izinleri; menü bunlardan kurulur, ayrı bir izin gerekmez.
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/session").authenticated()
+                // US-01 (#341): her rol kendi parolasını değiştirebilir.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/auth/password").authenticated()
                 // US-02: izinler her istekte oturumla birlikte veritabanından okunur (bkz. Permission).
                 .requestMatchers(HttpMethod.POST, "/api/v1/patients").hasAuthority(Permission.PATIENT_CREATE.authority())
                 .requestMatchers(HttpMethod.GET, "/api/v1/patients").hasAuthority(Permission.PATIENT_VIEW.authority())
@@ -73,6 +78,9 @@ public class HttpSecurityConfiguration {
                 // US-12: iptal.
                 .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/cancel")
                     .hasAuthority(Permission.APPOINTMENT_CANCEL.authority())
+                // US-16 (#112, #361): geliş ve gelmedi kaydı.
+                .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/check-in", "/api/v1/appointments/*/no-show")
+                    .hasAuthority(Permission.APPOINTMENT_CHECK_IN.authority())
                 // US-13: taşıma.
                 .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/reschedule")
                     .hasAuthority(Permission.APPOINTMENT_RESCHEDULE.authority())
@@ -100,6 +108,18 @@ public class HttpSecurityConfiguration {
                     .hasAuthority(Permission.CLINICAL_RECORD_VIEW.authority())
                 .requestMatchers(HttpMethod.PUT, "/api/v1/encounters/*/clinical-note")
                     .hasAuthority(Permission.CLINICAL_NOTE_EDIT.authority())
+                // US-19..US-21 (#153): laboratuvar. İstek ayrıca muayenenin doktoruyla sınırlıdır (V16).
+                .requestMatchers(HttpMethod.GET, "/api/v1/lab-tests")
+                    .hasAnyAuthority(Permission.LAB_REQUEST_CREATE.authority(), Permission.LAB_WORKLIST_VIEW.authority(),
+                        Permission.LAB_RESULT_VIEW.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/lab-orders/pending")
+                    .hasAuthority(Permission.LAB_WORKLIST_VIEW.authority())
+                .requestMatchers(HttpMethod.GET, "/api/v1/lab-orders", "/api/v1/lab-orders/*/results")
+                    .hasAuthority(Permission.LAB_RESULT_VIEW.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/lab-orders")
+                    .hasAuthority(Permission.LAB_REQUEST_CREATE.authority())
+                .requestMatchers(HttpMethod.POST, "/api/v1/lab-orders/*/results")
+                    .hasAuthority(Permission.LAB_RESULT_ENTER.authority())
                 // US-04: denetim kayıtları yalnızca okunur; değiştiren/silen bir yol yoktur (#145).
                 .requestMatchers(HttpMethod.GET, "/api/v1/audit-events", "/api/v1/audit-events/*", "/api/v1/audit-actions",
                         "/api/v1/audit-entity-types")
@@ -146,6 +166,9 @@ public class HttpSecurityConfiguration {
                     .hasAuthority(Permission.WARD_MANAGE.authority())
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/beds/*")
                     .hasAuthority(Permission.WARD_MANAGE.authority())
+                // US-24 (#361): bakım iş listesi ve sorumlu seçimi.
+                .requestMatchers(HttpMethod.GET, "/api/v1/beds/maintenance", "/api/v1/beds/maintenance/staff")
+                    .hasAuthority(Permission.BED_STATUS_MANAGE.authority())
                 .requestMatchers(HttpMethod.GET, "/api/v1/beds/cleaning")
                     .hasAuthority(Permission.BED_CLEANING_COMPLETE.authority())
                 .requestMatchers(HttpMethod.GET, "/api/v1/beds/*")
@@ -167,9 +190,12 @@ public class HttpSecurityConfiguration {
                 // US-23 (#299): yatış ve taburcu; hasta araması yatış formu içindir.
                 .requestMatchers(HttpMethod.GET, "/api/v1/admissions")
                     .hasAuthority(Permission.ADMISSION_VIEW.authority())
-                .requestMatchers(HttpMethod.GET, "/api/v1/admissions/patient-lookup")
+                .requestMatchers(HttpMethod.GET, "/api/v1/admissions/patient-lookup", "/api/v1/admissions/physicians")
                     .hasAuthority(Permission.ADMISSION_MANAGE.authority())
                 .requestMatchers(HttpMethod.POST, "/api/v1/admissions", "/api/v1/admissions/*/discharge")
+                    .hasAuthority(Permission.ADMISSION_MANAGE.authority())
+                // #361: yatış nedeni ve sorumlu hekim yatış sürerken değiştirilir.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/admissions/*")
                     .hasAuthority(Permission.ADMISSION_MANAGE.authority())
                 // Açıkça tanımlanmamış her yol reddedilir (varsayılan olarak kapalı):
                 // anonim istek 401, kimliği doğrulanmış istek 403 alır.

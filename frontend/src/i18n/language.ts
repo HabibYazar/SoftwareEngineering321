@@ -87,6 +87,8 @@ export function live(text: string | undefined) {
 
 /** Cümle içinde kullanılacak küçük harfli biçim. */
 export const lower = (text: string) => text.toLocaleLowerCase(current === 'tr' ? 'tr-TR' : 'en-GB')
+/** Aramada büyük/küçük harf ayrımını kaldırır. İ, I, ı ve i iki dilde de aynı sayılır. */
+export const fold = (text: string) => text.normalize('NFC').toLocaleLowerCase('tr-TR').replaceAll('ı', 'i')
 export const locale = () => current === 'tr' ? 'tr-TR' : 'en-GB'
 
 /** SUNUCU_KODU → "Sunucu kodu": sözlükte aranacak okunur biçim. */

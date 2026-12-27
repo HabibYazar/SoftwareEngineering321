@@ -25,6 +25,7 @@ class ApiContractFieldsTest {
             assertThat(OpenApiContract.operation("/staff/{staffMemberId}/working-hours", method)).containsKey("responses");
         }
         assertThat(fields("WorkingHours")).containsExactly("ranges");
+        assertThat(fields("WorkingHoursChanges")).containsExactly("ranges", "expectedRanges");
         assertThat(fields("WorkingHoursRange")).containsExactlyInAnyOrderElementsOf(components(RangeInput.class));
     }
 

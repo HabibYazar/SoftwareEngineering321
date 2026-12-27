@@ -52,7 +52,8 @@ public class EncounterService {
         Appointment appointment = appointments.findForUpdate(appointmentId)
             .orElseThrow(AppointmentNotFoundException::new);
         requireAssignedPhysician(appointment.clinicianId(), actor);
-        if (appointment.status() != AppointmentStatus.SCHEDULED) {
+        // V27: a checked-in (WAITING) patient is examined like a scheduled one; NO_SHOW must check in first (V29).
+        if (appointment.status() != AppointmentStatus.SCHEDULED && appointment.status() != AppointmentStatus.WAITING) {
             throw new EncounterStateException("Only a scheduled appointment can start an examination.");
         }
         ZoneId zone = hospitalTime.zone();

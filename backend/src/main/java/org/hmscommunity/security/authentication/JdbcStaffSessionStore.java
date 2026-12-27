@@ -53,7 +53,7 @@ class JdbcStaffSessionStore implements StaffSessionStore {
     public Optional<StaffSession> findActive(byte[] tokenHash) {
         // İzinler veritabanının kendi kuralıyla (has_permission: yönetici her izne sahiptir) hesaplanır.
         return jdbc.sql("""
-                SELECT v.session_id, v.account_id, v.role, v.expires_at, a.username,
+                SELECT v.session_id, v.account_id, v.role, v.expires_at, v.must_change_password, a.username,
                        ARRAY(SELECT p.code FROM permissions p
                              WHERE has_permission(v.account_id, p.code) ORDER BY p.code) AS permissions
                 FROM auth_validate_session(?) v
@@ -64,7 +64,7 @@ class JdbcStaffSessionStore implements StaffSessionStore {
                 new AuthenticatedStaff(row.getObject("account_id", UUID.class), row.getString("username"),
                     StaffRole.fromApiName(row.getString("role")), row.getObject("session_id", UUID.class)),
                 row.getObject("expires_at", OffsetDateTime.class).toInstant(),
-                permissions(row)))
+                permissions(row), row.getBoolean("must_change_password")))
             .optional();
     }
 

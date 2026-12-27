@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.hmscommunity.common.web.RequestValidationException;
@@ -31,10 +32,15 @@ import org.springframework.security.access.AccessDeniedException;
 class MedicalReportServiceTest {
 
     private static final UUID PHYSICIAN_ID = UUID.randomUUID();
+    private static final UUID ADMINISTRATOR_ID = UUID.randomUUID();
     private static final AuthenticatedStaff PHYSICIAN =
         new AuthenticatedStaff(UUID.randomUUID(), "test.physician", StaffRole.PHYSICIAN, UUID.randomUUID());
     private static final AuthenticatedStaff ADMINISTRATOR =
         new AuthenticatedStaff(UUID.randomUUID(), "test.administrator", StaffRole.ADMINISTRATOR, UUID.randomUUID());
+    private static final AuthenticatedStaff WITHOUT_STAFF_RECORD =
+        new AuthenticatedStaff(UUID.randomUUID(), "test.unlinked", StaffRole.PHYSICIAN, UUID.randomUUID());
+    private static final Map<UUID, UUID> STAFF =
+        Map.of(PHYSICIAN.accountId(), PHYSICIAN_ID, ADMINISTRATOR.accountId(), ADMINISTRATOR_ID);
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
     private static final UploadedFile PDF = new UploadedFile("../rapor.pdf", "application/pdf", SyntheticPdf.minimal());
 
@@ -43,7 +49,7 @@ class MedicalReportServiceTest {
     private final InMemoryMedicalReports repository = new InMemoryMedicalReports();
     private final RecordingAuditEventStore auditStore = new RecordingAuditEventStore();
     private final MedicalReportService service = new MedicalReportService(repository, patients,
-        account -> account.equals(PHYSICIAN.accountId()) ? Optional.of(PHYSICIAN_ID) : Optional.empty(),
+        account -> Optional.ofNullable(STAFF.get(account)),
         () -> InMemoryAppointmentRepository.ZONE, new AuditService(auditStore, clock), clock);
     private UUID patientId;
 
@@ -98,9 +104,20 @@ class MedicalReportServiceTest {
             .containsExactly(TODAY.minusYears(1), TODAY.minusMonths(1), TODAY);
     }
 
+    /** Product Owner kararı, 22 Aralık 2026 (#324, FR-17.3.11): yönetici de yazar, rapor kendi adına kaydedilir. */
     @Test
-    void onlyPhysiciansMayWriteReports() {
-        assertThatThrownBy(() -> service.create(patientId, text(TODAY), null, ADMINISTRATOR))
+    void theAdministratorWritesReportsInTheirOwnName() {
+        MedicalReport text = service.create(patientId, text(TODAY), null, ADMINISTRATOR);
+        MedicalReport pdf = service.create(patientId, new MedicalReportInput(ReportType.HEALTH, "Sentetik", TODAY, null),
+            PDF, ADMINISTRATOR);
+
+        assertThat(List.of(text, pdf)).extracting(MedicalReport::authorId).containsOnly(ADMINISTRATOR_ID);
+        assertThat(service.download(patientId, pdf.id(), ADMINISTRATOR).content()).isEqualTo(PDF.content());
+    }
+
+    @Test
+    void accountsWithoutAnActiveStaffRecordMayNotWriteReports() {
+        assertThatThrownBy(() -> service.create(patientId, text(TODAY), null, WITHOUT_STAFF_RECORD))
             .isInstanceOf(AccessDeniedException.class);
         assertThat(repository.count()).isZero();
     }

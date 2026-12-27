@@ -10,9 +10,10 @@ import { WorkingHoursPage } from './admin/hours/WorkingHoursPage'
 import { PhysicianShiftsPage } from './admin/shifts/PhysicianShiftsPage'
 import { AppointmentsPage } from './appointments/AppointmentsPage'
 import { useAuth } from './auth/AuthProvider'
+import { ChangePasswordPage } from './auth/ChangePasswordPage'
 import { LoginPage } from './auth/LoginPage'
 import { ProtectedRoute } from './auth/ProtectedRoute'
-import { admissionsPath, appointmentsPath, auditLogsPath, bedCapacityPath, canAccessRoute, doctorsPath, homePath, laboratoryPath, patientSearchPath, physicianSchedulePath,
+import { accountPasswordPath, admissionsPath, appointmentsPath, auditLogsPath, bedCapacityPath, canAccessRoute, doctorsPath, homePath, laboratoryPath, patientSearchPath, physicianSchedulePath,
   readPatientProfilePath, registrationPath, staffManagementPath, wardOccupancyPath, workflowRoutes, workingHoursPath,
   bedCleaningPath, physicianShiftsPath, wardManagementPath } from './auth/routing'
 import { isPhysicianRole } from './auth/types'
@@ -63,7 +64,8 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
   createSprintServices: () => SprintServices
 }) {
   const language = useLanguage()
-  const { role, granted, can, checkPermissions, recheckAccess, username, sessionMarker, isSessionCurrent, busy, logout, renameSignedInUser } = useAuth()
+  const { role, granted, can, checkPermissions, recheckAccess, username, sessionMarker, isSessionCurrent, busy, logout, renameSignedInUser,
+    passwordChangeRequired, changePassword } = useAuth()
   const feedback = useFeedback()
   const sprint = useMemo(() => sessionMarker ? createSprintServices() : null, [createSprintServices, sessionMarker])
   // Kayıt ve düzenleme aynı ayrılma denetimini kullanır. Yalnızca açık form uyarı gösterebilir.
@@ -214,8 +216,18 @@ function App({ audit, staffManagement, apiAudit, apiStaff, directory, registrati
     requestLeave(() => void logout())
   }
 
+  // US-01 (#341): with a temporary password only the change screen is shown, without the menu.
+  if (role && passwordChangeRequired) {
+    return <AppLayout role={null} route={route} busy={busy} onSignOut={signOut} onNavigate={navigate}
+      navigation={{ canGoBack: false, canGoForward: false, onBack() {}, onForward() {} }}>
+      <ChangePasswordPage forced />
+    </AppLayout>
+  }
+
   return <AppLayout role={role} granted={granted} route={route} busy={busy} onSignOut={signOut}
+    onChangePassword={changePassword ? () => navigate(accountPasswordPath) : undefined}
     onNavigate={navigate} navigation={navigation}>
+    {role && route === accountPasswordPath && <ChangePasswordPage forced={false} />}
     {route === '/login' && <LoginPage />}
     {/* Bu ekranların demo durumu, merkezi rota yetkisini değiştirmez. */}
     {route === auditLogsPath && <ProtectedRoute path={auditLogsPath}>

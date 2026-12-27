@@ -1,6 +1,5 @@
 import { formatShortDay, formatTime } from '../../components/time.ts'
 import { hospitalLocalTime } from '../shifts/model.ts'
-import type { ActivityEvent } from './activityReader.ts'
 import { auditResults } from './auditModel.ts'
 
 const HOUR = 3_600_000
@@ -14,7 +13,7 @@ export interface AuditHour { at: number; label: string; title: string; counts: R
  * Son 24 saat, saat başlarına göre. İlk ve son sütun kısmi saattir; bu yüzden her kayıt tam bir sütunda sayılır.
  * Istanbul'un UTC farkı tam saat olduğu için saat başları UTC ile aynıdır.
  */
-export function auditHours(events: Pick<ActivityEvent, 'occurredAt' | 'result'>[], now: number, since: number | null): AuditHour[] {
+export function auditHours(events: { occurredAt: string; result: string; count?: number }[], now: number, since: number | null): AuditHour[] {
   const first = Math.floor((now - 24 * HOUR) / HOUR) * HOUR
   const hours = Array.from({ length: Math.floor(now / HOUR) - first / HOUR + 1 }, (_, index) => {
     const at = first + index * HOUR
@@ -23,7 +22,7 @@ export function auditHours(events: Pick<ActivityEvent, 'occurredAt' | 'result'>[
   })
   for (const event of events) {
     const hour = hours[Math.floor((Date.parse(event.occurredAt) - first) / HOUR)]
-    if (hour) hour.counts[resultKey(event.result)]++
+    if (hour) hour.counts[resultKey(event.result)] += event.count ?? 1
   }
   return hours
 }

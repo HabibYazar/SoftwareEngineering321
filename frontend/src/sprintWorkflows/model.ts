@@ -34,7 +34,8 @@ export interface WorkingHours { day: typeof workingDays[number]; start: string; 
 export interface WorkingHoursService {
   doctors(signal: AbortSignal): Promise<{ id: string; name: string }[]>
   list(clinicianId: string, signal: AbortSignal): Promise<WorkingHours[]>
-  save(clinicianId: string, ranges: WorkingHours[], signal?: AbortSignal): Promise<void>
+  /** `loaded` is the schedule the edit started from; a schedule changed since then is not overwritten (CONCURRENT_UPDATE). */
+  save(clinicianId: string, ranges: WorkingHours[], signal?: AbortSignal, loaded?: WorkingHours[]): Promise<void>
 }
 export interface LabTest { code: string; name: string; unit: string; min: number; max: number }
 export type LabFlag = 'LOW' | 'NORMAL' | 'HIGH'

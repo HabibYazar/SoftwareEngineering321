@@ -1,4 +1,4 @@
-import { t, words } from '../i18n/language'
+import { fold, t, words } from '../i18n/language'
 import { useId, useState } from 'react'
 import { roleLabels } from '../auth/routing'
 import type { Role } from '../auth/types'
@@ -24,13 +24,13 @@ export function RolePermissionEditor({ matrix, busy, onChange }: {
   const distinctDoctor = matrix.roles.some(item => item.role === 'Doctor')
   const grants = new Set(grant?.permissions)
   const protectedRole = grant?.role === 'Administrator'
-  const query = search.trim().toLowerCase()
+  const query = fold(search.trim())
   const categories = [...new Set(matrix.permissions.map(permission => permission.module))]
   const groups = new Map<string, ApiPermission[]>()
   for (const permission of matrix.permissions) {
     if (category && permission.module !== category) continue
     if (query && ![permission.code, t(permission.description), categoryLabel(permission.module), permission.story]
-      .some(value => value.toLowerCase().includes(query))) continue
+      .some(value => fold(value).includes(query))) continue
 
     const group = groups.get(permission.module) ?? []
     group.push(permission)
@@ -75,7 +75,7 @@ export function RolePermissionEditor({ matrix, busy, onChange }: {
           <ul>
             {permissions.map(permission => {
               const enabled = grants.has(permission.code)
-              const name = staffRoleLabel(grant.role, distinctDoctor) + ' ' + permission.code
+              const name = staffRoleLabel(grant.role, distinctDoctor) + ': ' + t(permission.description)
               const descriptionId = id + '-' + permission.code
               return <li key={permission.code}>
                 <label className="role-permission-control">
@@ -84,9 +84,9 @@ export function RolePermissionEditor({ matrix, busy, onChange }: {
                     disabled={busy || protectedRole} checked={enabled}
                     onChange={event => onChange(grant.role, permission.code, event.target.checked)} />
                   <span className="role-permission-copy" id={descriptionId}>
-                    <strong>{t(permission.description)}</strong><small>{permission.code}</small>
+                    <strong>{t(permission.description)}</strong>
                   </span>
-                  <span className="role-permission-state" data-granted={enabled}>{enabled ? t('Granted') : t('Denied')}</span>
+                  <span className="role-permission-state" data-granted={enabled}>{enabled ? t('Granted') : t('Not granted')}</span>
                 </label>
               </li>
             })}

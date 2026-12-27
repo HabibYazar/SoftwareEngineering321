@@ -4,7 +4,8 @@ import type { DateRange } from '../components/dateRange.ts'
 export interface BedCounts {
   total: number; available: number; occupied: number; cleaning: number; outOfService: number; occupancyRate: number | null
 }
-export interface StatusTotals { total: number; scheduled: number; inExamination: number; completed: number; cancelled: number }
+/** US-16 (#361): Waiting and No-Show are counted on their own and are part of the total. */
+export interface StatusTotals { total: number; scheduled: number; waiting: number; inExamination: number; completed: number; cancelled: number; noShow: number }
 export type AlertSeverity = 'CRITICAL' | 'WARNING' | 'INFO'
 export type Coverage = number[]
 
@@ -73,7 +74,9 @@ export const availabilityKeys = Object.keys(availabilityLabels) as Availability[
 export const appointmentStatuses = [
   { key: 'completed', label: 'Completed', color: 'var(--status-completed)' },
   { key: 'inExamination', label: 'In Examination', color: 'var(--status-active)' },
+  { key: 'waiting', label: 'Waiting', color: 'var(--status-cleaning)' },
   { key: 'scheduled', label: 'Scheduled', color: 'var(--status-scheduled)' },
+  { key: 'noShow', label: 'No-show', color: 'var(--status-occupied)' },
   { key: 'cancelled', label: 'Cancelled', color: 'var(--status-cancelled)' },
 ] as const satisfies readonly { key: keyof StatusTotals; label: string; color: string }[]
 
@@ -81,8 +84,8 @@ export const appointmentStatuses = [
 export const bedStates = [
   { key: 'occupied', status: 'OCCUPIED', label: 'Occupied', color: 'var(--status-occupied)' },
   { key: 'cleaning', status: 'CLEANING', label: 'Cleaning', color: 'var(--status-cleaning)' },
-  { key: 'available', status: 'AVAILABLE', label: 'Available', color: 'var(--status-available)' },
-  { key: 'outOfService', status: 'OUT_OF_SERVICE', label: 'Maintenance', color: 'var(--status-maintenance)' },
+  { key: 'available', status: 'AVAILABLE', label: 'Available|bed', color: 'var(--status-available)' },
+  { key: 'outOfService', status: 'OUT_OF_SERVICE', label: 'Out of Service', color: 'var(--status-maintenance)' },
 ] as const satisfies readonly { key: keyof BedCounts; status: string; label: string; color: string }[]
 
 /** Ekranda t() ile gösterilir. */
@@ -96,7 +99,7 @@ export function alertText(code: string, subject: string | null, count: number) {
     case 'WARD_FULL': return t('{0} has no available bed', place)
     case 'WARD_NEARLY_FULL': return t('{0} has only {1} left', place, beds(count))
     case 'CLEANING_DELAYED': return t('{0}: {1} waiting over 2 hours for cleaning', place, beds(count))
-    case 'BEDS_OUT_OF_SERVICE': return t('{0}: {1} under maintenance', place, beds(count))
+    case 'BEDS_OUT_OF_SERVICE': return t('{0}: {1} out of service', place, beds(count))
     case 'LAB_RESULTS_DELAYED': return (count === 1 ? t('{0} laboratory request waiting over 24 hours', count) : t('{0} laboratory requests waiting over 24 hours', count))
     case 'NO_DOCTOR_ON_DUTY': return subject ? t('{0} has no doctor on duty', subject) : t('No doctor is on duty')
     case 'APPOINTMENTS_NOT_STARTED': return (count === 1 ? t('{0} appointment past the start time and not started', count) : t('{0} appointments past the start time and not started', count))
@@ -110,7 +113,7 @@ export function combinedCoverage(doctors: Pick<DoctorActivity, 'coverage'>[]): C
   return Array.from({ length: 84 }, (_, index) => doctors.reduce((sum, doctor) => sum + doctor.coverage[index], 0) / 100)
 }
 
-/** Seçilen servislerin toplamı. Oran sunucudakiyle aynı tanımdır: dolu yatak ÷ bakımdakiler dahil tüm yataklar. */
+/** Seçilen servislerin toplamı. Oran sunucudakiyle aynı tanımdır: dolu yatak ÷ hizmet dışı olanlar dahil tüm yataklar. */
 export function sumBeds(items: BedCounts[]): BedCounts {
   const sum = { total: 0, available: 0, occupied: 0, cleaning: 0, outOfService: 0 }
   for (const item of items) for (const key of Object.keys(sum) as (keyof typeof sum)[]) sum[key] += item[key]
@@ -146,6 +149,11 @@ export function filterDoctors(doctors: DoctorActivity[], filters: DoctorFilters)
     && (!filters.availability || doctor.availability === filters.availability) && matchesShift(doctor, filters.shift)
     && words.every(word => doctor.displayName.toLocaleLowerCase('tr-TR').includes(word)))
 }
+
+/** The chart shows every appointment, but the server orders departments without the cancelled ones. Equal totals go by name. */
+export const byWorkload = <T extends { departmentId: string | null; department: string | null; total: number }>(departments: readonly T[]) =>
+  [...departments].sort((a, b) => b.total - a.total || (a.department ?? '').localeCompare(b.department ?? '', 'tr')
+    || (a.departmentId ?? '').localeCompare(b.departmentId ?? ''))
 
 /** Gruplar ada göre toplanır; en büyük grup başta gelir. */
 export function groupDoctors(doctors: DoctorActivity[], name: (doctor: DoctorActivity) => string) {

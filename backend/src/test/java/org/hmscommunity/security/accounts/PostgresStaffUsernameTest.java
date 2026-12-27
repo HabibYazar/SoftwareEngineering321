@@ -72,6 +72,8 @@ class PostgresStaffUsernameTest extends PostgresIntegrationTest {
         String oldName = "it.eski-" + suffix();
         String newName = "it.yeni-" + suffix();
         JsonNode account = create(oldName, "Nurse");
+        // #341: the open session is used for an ordinary operation below, so the temporary password is already replaced.
+        clearTemporaryPasswordMark(oldName);
         String openSession = login(oldName, PASSWORD);
 
         // Türkçe klavyeyle büyük harf: "İ" de "i" sayılır.
@@ -122,6 +124,7 @@ class PostgresStaffUsernameTest extends PostgresIntegrationTest {
     void administratorRenamesOwnAccountAndStaysSignedIn() throws Exception {
         String name = "it.yonetici-" + suffix();
         JsonNode self = create(name, "Administrator");
+        clearTemporaryPasswordMark(name);
         String token = login(name, PASSWORD);
         String renamed = "it.yonetici2-" + suffix();
 

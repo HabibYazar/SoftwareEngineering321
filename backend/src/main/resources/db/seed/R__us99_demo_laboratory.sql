@@ -63,7 +63,7 @@ FROM (VALUES
     ('checkup-1',  'checkup',  NULL,  5, false, 'Demo: sağlık taraması', 'Demo: olağan muayene', 'Demo: sağlıklı'),
     ('kidney-1',   'kidney',   '5e0d0000-0000-4000-8000-000000000217', 3, false, 'Demo: bulantı, güçsüzlük', 'Demo: ödem', 'Demo: böbrek işlev bozukluğu'),
     ('fever-1',    'fever',    '5e0d0000-0000-4000-8000-000000000211', 0, false, 'Demo: ateş', 'Demo: ateş 38,6', 'Demo: enfeksiyon şüphesi'),
-    ('abdomen-1',  'abdomen',  '5e0d0000-0000-4000-8000-000000000212', 0, false, 'Demo: karın ağrısı', 'Demo: hafif hassasiyet', 'Demo: karın ağrısı, tetkik istendi')
+    ('abdomen-1',  'abdomen',  '5e0d0000-0000-4000-8000-000000000216', 0, false, 'Demo: karın ağrısı', 'Demo: hafif hassasiyet', 'Demo: karın ağrısı, tetkik istendi')
 ) AS v (key, patient, physician_id, days_ago, is_open, complaint, findings, diagnosis);
 
 -- İstekler. value NULL ise sonuç bekleniyordur; işaret (LOW/NORMAL/HIGH) katalog aralığından hesaplanır.

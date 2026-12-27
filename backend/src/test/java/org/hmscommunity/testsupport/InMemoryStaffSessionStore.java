@@ -38,14 +38,14 @@ public class InMemoryStaffSessionStore implements StaffSessionStore {
 
     /**
      * V1/V3/V4/V6/V7/V8, V16 (laboratuvar), V17 (yatak doluluk ekranı, #166), V18/V19 (yatış ve yatak yönetimi) ve V21
-     * (Doktor, #323) sonrasındaki başlangıç rol–izin matrisi.
+     * (Doktor, #323) ve V27 (geliş kaydı, Resepsiyonist) sonrasındaki başlangıç rol–izin matrisi.
      */
     public static final Map<StaffRole, Set<Permission>> INITIAL_DATABASE_MATRIX = Map.of(
         StaffRole.ADMINISTRATOR, EnumSet.allOf(Permission.class),
         StaffRole.RECEPTIONIST, EnumSet.of(Permission.PATIENT_CREATE, Permission.PATIENT_VIEW,
             Permission.PATIENT_UPDATE, Permission.DOCTOR_DIRECTORY_VIEW, Permission.APPOINTMENT_CREATE,
             Permission.APPOINTMENT_VIEW, Permission.APPOINTMENT_CANCEL, Permission.APPOINTMENT_RESCHEDULE,
-            Permission.WARD_OCCUPANCY_VIEW, Permission.ADMISSION_VIEW),
+            Permission.APPOINTMENT_CHECK_IN, Permission.WARD_OCCUPANCY_VIEW, Permission.ADMISSION_VIEW),
         StaffRole.PHYSICIAN, PHYSICIAN_PERMISSIONS,
         StaffRole.DOCTOR, PHYSICIAN_PERMISSIONS,
         StaffRole.NURSE, EnumSet.of(Permission.WARD_OCCUPANCY_VIEW, Permission.ADMISSION_VIEW,
@@ -98,7 +98,7 @@ public class InMemoryStaffSessionStore implements StaffSessionStore {
         return Optional.of(new StaffSession(
             new AuthenticatedStaff(account.id(), account.username(), account.role(), stored.sessionId()),
             stored.expiresAt(),
-            INITIAL_DATABASE_MATRIX.getOrDefault(account.role(), Set.of())));
+            INITIAL_DATABASE_MATRIX.getOrDefault(account.role(), Set.of()), account.mustChangePassword()));
     }
 
     @Override
@@ -113,6 +113,14 @@ public class InMemoryStaffSessionStore implements StaffSessionStore {
     @Override
     public boolean close(UUID sessionId) {
         return sessionsByTokenHash.values().removeIf(session -> session.sessionId().equals(sessionId));
+    }
+
+    /** Like the database after an own password change (#341): keeps one session, ends the others, clears the mark. */
+    public void passwordChanged(StaffAccount changed, UUID keptSession) {
+        sessionsByTokenHash.entrySet().removeIf(entry -> entry.getValue().account().id().equals(changed.id())
+            && !entry.getValue().sessionId().equals(keptSession));
+        sessionsByTokenHash.replaceAll((hash, session) -> session.account().id().equals(changed.id())
+            ? new StoredSession(session.sessionId(), changed, session.expiresAt()) : session);
     }
 
     /** Hesabı devre dışı bırakır; veritabanında olduğu gibi açık oturumları da sonlanır. */

@@ -108,11 +108,12 @@ test('server failures are explained in the selected language without raw text', 
   }
 })
 
-test('a missing permission is named in both languages and keeps the server code', async () => {
+test('a missing permission is named in both languages without the server code', async () => {
   const { MissingPermission } = await load('components/MissingPermission.tsx')
   const view = inBoth(() => render(MissingPermission, { permissions: ['manageRolePermissions'] }))
-  const code = view.en.match(/[A-Z]+(?:_[A-Z]+)+/)[0]
-  assert.match(view.tr, new RegExp(code))
+  assert.match(view.en, /“Edit the role-permission matrix”/)
+  assert.match(view.tr, /“Rol–izin matrisini düzenleme”/)
+  assert.doesNotMatch(view.en + view.tr, /[A-Z]+(?:_[A-Z]+)+/)
   assert.doesNotMatch(view.tr, /Ask an administrator/)
 })
 

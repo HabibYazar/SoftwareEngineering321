@@ -25,7 +25,9 @@ public class AuditService {
         /** US-14: doktorun günlük programında hasta adının görünmesi. */
         SCHEDULE,
         /** US-23 (#299): açık yatış listesinde hasta adının görünmesi. */
-        ADMISSIONS
+        ADMISSIONS,
+        /** US-20 (#153): bekleyen laboratuvar isteklerinde hasta adının görünmesi. */
+        LAB_WORKLIST
     }
 
     /** EMR'nin hangi bölümünün görüntülendiği. */
@@ -36,7 +38,9 @@ public class AuditService {
         MEDICATIONS,
         REPORTS,
         REPORT,
-        REPORT_FILE
+        REPORT_FILE,
+        /** US-19/US-21 (#153): bir muayenenin laboratuvar istek ve sonuçları. */
+        LAB_RESULTS
     }
 
     private final AuditEventStore store;
@@ -60,6 +64,27 @@ public class AuditService {
             MedicalRecordSection section) {
         append(actor, AuditResourceType.MEDICAL_RECORD, recordId, Map.of("patientId", patientId.toString(),
             "accessChannel", AccessChannel.RECORD.name(), "section", section.name()));
+    }
+
+    /**
+     * US-03 (#334): an HTTP 403 answered to a signed-in user. Details are fixed codes only: method, path without
+     * query string, and the missing permission or reason when known; never a body, password, token or patient data.
+     * Written in its own transaction so it stays when the denied work is rolled back.
+     */
+    public void permissionDenied(AuthenticatedStaff actor, String method, String path, String missingPermission,
+            String reason) {
+        Objects.requireNonNull(actor, "Audited operations require an authenticated actor");
+        Map<String, String> details = new java.util.LinkedHashMap<>();
+        details.put("method", method);
+        details.put("path", path);
+        if (missingPermission != null) {
+            details.put("missingPermission", missingPermission);
+        }
+        if (reason != null) {
+            details.put("reason", reason);
+        }
+        store.appendIndependently(new AuditEvent(UUID.randomUUID(), clock.instant(), AuditAction.PERMISSION_DENIED, actor,
+            null, null, details, AuditEvent.Result.DENIED));
     }
 
     private void append(AuthenticatedStaff actor, AuditResourceType type, UUID resourceId,

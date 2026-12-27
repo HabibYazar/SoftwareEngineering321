@@ -47,7 +47,7 @@ export function ElementProperties({ element, layout, wards, departments, name, d
 
   return <div className="map-properties">
     <h3>{type === 'BED' ? t('Bed {0}', name) : type === 'ROOM' ? t('Room {0}', element.label ?? '') : name || t(elementLabels[type])}
-      <small>{type === 'ZONE' ? t('Logical zone') : type === 'SPACE' ? t('Physical space') : type === 'ROOM' ? t('Physical room') : t('Database bed')}</small></h3>
+      <small>{type === 'ZONE' ? t('Zone') : type === 'SPACE' ? t('Space') : type === 'ROOM' ? t('Room') : t('Bed')}</small></h3>
     {type === 'BED' ? <>
       <dl className="detail-list">
         <dt>{t('Status')}</dt><dd>{bedStatus ? <BedStatusLabel status={bedStatus} /> : '–'}</dd>
@@ -78,9 +78,9 @@ export function ElementProperties({ element, layout, wards, departments, name, d
         {departments.map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
       </SelectField>}
       <label className="map-color">
-        <span>{t('Colour')}</span>
+        <span>{t('Color')}</span>
         <input type="color" value={zoneColor(element)} disabled={disabled} onChange={event => onChange({ color: event.target.value.toLowerCase() })} />
-        {element.color && <button type="button" className="link-button" disabled={disabled} onClick={() => onChange({ color: undefined })}>{t('Use category colour')}</button>}
+        {element.color && <button type="button" className="link-button" disabled={disabled} onClick={() => onChange({ color: undefined })}>{t('Use category color')}</button>}
       </label>
       <p className="muted">{zoneRooms.length ? t(zoneRooms.length === 1 ? 'Contains {0} room: {1}{2}. A zone never changes the rooms or beds it covers.' : 'Contains {0} rooms: {1}{2}. A zone never changes the rooms or beds it covers.', zoneRooms.length, zoneRooms.map(item => item.label ?? '?').slice(0, 8).join(', '), zoneRooms.length > 8 ? '…' : '') : t('No rooms inside this zone. A zone never changes the rooms or beds it covers.')}</p>
     </>}

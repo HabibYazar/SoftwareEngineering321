@@ -98,14 +98,50 @@ public class AppointmentService {
         requirePatientFree(patientId, slot, null);
         return appointments.insert(Appointment.schedule(UUID.randomUUID(), patientId, clinicianId, slot), actor);
     }
-
-    /**
-     * US-12 (#176): randevu iptali. Yalnızca SCHEDULED randevu iptal edilebilir; muayenesi başlamış, tamamlanmış
-     * veya zaten iptal edilmiş randevu 409 alır. İptal, veritabanında ayrı bir RECORD_CANCEL kaydı üretir.
+  
+/**
+     * US-12 (#176), US-16 (#112, FR-16.4, FR-16.7, DR-16.2): randevu iptali. SCHEDULED randevu ve
+     * muayeneden önce ayrılan hastanın WAITING randevusu iptal edilebilir; muayenesi başlamış,
+     * tamamlanmış, gelinmemiş (NO_SHOW) veya zaten iptal edilmiş randevu 409 alır. İptal,
+     * veritabanında ayrı bir RECORD_CANCEL kaydı üretir.
      */
     public Appointment cancel(UUID appointmentId, AuthenticatedStaff actor) {
-        requireScheduled(appointmentId);
+        Appointment appointment = appointments.findForUpdate(appointmentId)
+            .orElseThrow(AppointmentNotFoundException::new);
+        if (appointment.status() != AppointmentStatus.SCHEDULED
+                && appointment.status() != AppointmentStatus.WAITING) {
+            throw new AppointmentStateException(appointment.status());
+        }
         return appointments.cancel(appointmentId, actor);
+    }
+  
+    /**
+     * US-16 (#112, #361): records that the patient has arrived; the appointment becomes WAITING. Allowed for a
+     * SCHEDULED appointment, and for a NO_SHOW one when the patient comes late or was marked by mistake; in both
+     * cases only on the day of the appointment in the hospital time zone (FR-16.6, FR-16.11). Otherwise 409.
+     */
+    public Appointment checkIn(UUID appointmentId, AuthenticatedStaff actor) {
+        Appointment appointment = appointments.findForUpdate(appointmentId).orElseThrow(AppointmentNotFoundException::new);
+        if (appointment.status() != AppointmentStatus.SCHEDULED && appointment.status() != AppointmentStatus.NO_SHOW) {
+            throw new AppointmentStateException(appointment.status());
+        }
+        ZoneId zone = appointments.hospitalZone();
+        if (!appointment.startsAt().atZone(zone).toLocalDate().equals(clock.instant().atZone(zone).toLocalDate())) {
+            throw new AppointmentStateException("Arrival can only be recorded on the day of the appointment.");
+        }
+        return appointments.changeStatus(appointmentId, AppointmentStatus.WAITING, actor);
+    }
+
+    /**
+     * US-16 (#361): records that the patient did not come (SCHEDULED -> NO_SHOW). 409 for any other status and
+     * before the start time. Past appointments are never marked automatically (FR-15.10).
+     */
+    public Appointment markNoShow(UUID appointmentId, AuthenticatedStaff actor) {
+        Appointment appointment = requireScheduled(appointmentId);
+        if (appointment.startsAt().isAfter(clock.instant())) {
+            throw new AppointmentStateException("The appointment time has not passed yet.");
+        }
+        return appointments.changeStatus(appointmentId, AppointmentStatus.NO_SHOW, actor);
     }
 
     /**
@@ -161,9 +197,13 @@ public class AppointmentService {
     }
 
     private Appointment requireScheduled(UUID appointmentId) {
+        return requireStatus(appointmentId, Set.of(AppointmentStatus.SCHEDULED));
+    }
+
+    private Appointment requireStatus(UUID appointmentId, Set<AppointmentStatus> allowed) {
         Appointment appointment = appointments.findForUpdate(appointmentId)
             .orElseThrow(AppointmentNotFoundException::new);
-        if (appointment.status() != AppointmentStatus.SCHEDULED) {
+        if (!allowed.contains(appointment.status())) {
             throw new AppointmentStateException(appointment.status());
         }
         return appointment;

@@ -57,15 +57,47 @@ class AppointmentCancellationServiceTest {
         assertThat(appointments.get(appointment.id()).status()).isEqualTo(AppointmentStatus.CANCELLED);
     }
 
+    @Test
+    void cancellingWaitingAppointmentReleasesTheSlot() {
+        appointments.setStatus(appointment.id(), AppointmentStatus.WAITING);
+        assertThat(service.cancel(appointment.id(), RECEPTIONIST).status()).isEqualTo(AppointmentStatus.CANCELLED);
+
+        Appointment rebooked = book();
+        assertThat(rebooked.id()).isNotEqualTo(appointment.id());
+        assertThat(appointments.get(appointment.id()).status()).isEqualTo(AppointmentStatus.CANCELLED);
+    }
+
     @ParameterizedTest
-    @EnumSource(value = AppointmentStatus.class, names = {"IN_EXAMINATION", "COMPLETED", "CANCELLED"})
-    void onlyScheduledAppointmentsCanBeCancelled(AppointmentStatus status) {
+    @EnumSource(value = AppointmentStatus.class, names = {"IN_EXAMINATION", "COMPLETED", "CANCELLED", "NO_SHOW"})
+    void onlyScheduledOrWaitingAppointmentsCanBeCancelled(AppointmentStatus status) {
         appointments.setStatus(appointment.id(), status);
 
         assertThatThrownBy(() -> service.cancel(appointment.id(), RECEPTIONIST))
             .isInstanceOfSatisfying(AppointmentStateException.class, ex ->
                 assertThat(ex.code()).isEqualTo("APPOINTMENT_STATE_CONFLICT"));
         assertThat(appointments.get(appointment.id()).status()).isEqualTo(status);
+    }
+
+    /** US-16 (#112, FR-16.4): muayeneden önce ayrılan hastanın randevusu iptal edilir ve slot yeniden alınır. */
+    @Test
+    void waitingAppointmentIsCancelledAndReleasesTheSlot() {
+        appointments.setStatus(appointment.id(), AppointmentStatus.WAITING);
+
+        assertThat(service.cancel(appointment.id(), RECEPTIONIST).status()).isEqualTo(AppointmentStatus.CANCELLED);
+        assertThat(book().id()).isNotEqualTo(appointment.id());
+    }
+
+    /** Bekleyen randevu iptal edilebilir ama taşınamaz; gelinmeyen randevu için önce geliş kaydedilir. */
+    @Test
+    void cancellingWaitingChangesNoOtherRule() {
+        appointments.setStatus(appointment.id(), AppointmentStatus.WAITING);
+        assertThatThrownBy(() -> service.reschedule(appointment.id(), TEN.plusSeconds(3600), TEN.plusSeconds(4500), RECEPTIONIST))
+            .isInstanceOf(AppointmentStateException.class);
+        assertThatThrownBy(() -> service.markNoShow(appointment.id(), RECEPTIONIST)).isInstanceOf(AppointmentStateException.class);
+
+        appointments.setStatus(appointment.id(), AppointmentStatus.NO_SHOW);
+        assertThatThrownBy(() -> service.cancel(appointment.id(), RECEPTIONIST)).isInstanceOf(AppointmentStateException.class);
+        assertThat(appointments.get(appointment.id()).status()).isEqualTo(AppointmentStatus.NO_SHOW);
     }
 
     @Test

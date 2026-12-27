@@ -59,10 +59,10 @@ function Overview({ data, role, granted, busy, filters }: { data: Dashboard; rol
   return <>
     <div className="kpi-grid" aria-busy={busy}>
       {patients && <Kpi label={t('Total Patients')} value={formatNumber(patients.total)} detail={t('{0} registered in the period', formatNumber(patients.registered))} icon="users" />}
-      {appointments && <Kpi label={own ? t('My Appointments Today') : t('Today’s Appointments')} value={formatNumber(appointments.today.total)}
-        detail={t('{0} completed, {1} waiting', formatNumber(appointments.today.completed), formatNumber(appointments.today.scheduled))}
+      {appointments && <Kpi label={own ? t('My Appointments Today') : t('Today’s Appointments')} value={formatNumber(appointments.today.total - appointments.today.cancelled)}
+        detail={t('{0} completed, {1} scheduled', formatNumber(appointments.today.completed), formatNumber(appointments.today.scheduled))}
         href={own ? link('viewOwnSchedule', physicianSchedulePath) : link('manageAppointments', appointmentsPath)}
-        aside={<Sparkline values={appointments.daily.map(day => day.total)} label={t('Appointments per day in the period')} />} />}
+        aside={<Sparkline values={appointments.daily.map(day => day.total - day.cancelled)} label={t('Appointments per day in the period')} />} />}
       {staff && <Kpi label={t('Active Doctors')} value={formatNumber(staff.activeDoctors)} detail={t('{0} on duty now', formatNumber(staff.onDuty))} icon="stethoscope"
         href={link('viewDoctors', doctorsPath)} />}
       {admissions && <Kpi label={t('Current Inpatients')} value={formatNumber(admissions.current)} href={link('viewWardDemo', wardOccupancyPath)}

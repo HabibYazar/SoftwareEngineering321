@@ -10,8 +10,13 @@ import org.hmscommunity.security.StaffRole;
  * @param id kullanıcı hesabının kimliği ({@code user_accounts.id}); veritabanı aktör bağlamında kullanılır
  * @param username veritabanında küçük harfe çevrilmiş olarak saklanan kullanıcı adı
  * @param passwordHash BCrypt özeti; düz metin parola asla saklanmaz
+ * @param mustChangePassword parola geçici mi (yönetici oluşturdu veya sıfırladı; US-01 #341)
  */
-public record StaffAccount(UUID id, String username, String passwordHash, StaffRole role) {
+public record StaffAccount(UUID id, String username, String passwordHash, StaffRole role, boolean mustChangePassword) {
+
+    public StaffAccount(UUID id, String username, String passwordHash, StaffRole role) {
+        this(id, username, passwordHash, role, false);
+    }
 
     public StaffAccount {
         Objects.requireNonNull(id, "id");
@@ -23,6 +28,7 @@ public record StaffAccount(UUID id, String username, String passwordHash, StaffR
     /** Parola özetinin yanlışlıkla loglara düşmemesi için toString maskelenir. */
     @Override
     public String toString() {
-        return "StaffAccount[id=" + id + ", username=" + username + ", role=" + role + ", passwordHash=[PROTECTED]]";
+        return "StaffAccount[id=" + id + ", username=" + username + ", role=" + role + ", mustChangePassword=" + mustChangePassword
+            + ", passwordHash=[PROTECTED]]";
     }
 }

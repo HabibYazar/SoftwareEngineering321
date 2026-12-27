@@ -41,7 +41,7 @@ export function patientPrefixSearch(value: string) {
 export function validatePatientQuery(mode: SearchMode, input: string): { query: PatientQuery } | { error: string } {
   const value = input.trim()
   if (mode === 'nationalId' && !nationalIdPattern.test(value)) {
-    return { error: t('Enter a T.C. Kimlik No with exactly 11 digits.') }
+    return { error: t('Enter a national ID (T.C. Kimlik No) with exactly 11 digits.') }
   }
   if (mode === 'name' && !value) return { error: t('Enter a patient name or part of a name.') }
   if (mode === 'name' && value.length > patientNameLimit) return { error: t('Use 150 characters or fewer.') }
@@ -52,7 +52,7 @@ const messages = {
   invalid: 'The server rejected the search. Check the search criteria and try again.',
   unauthorized: 'Your session is missing or expired. Sign in again before searching.',
   forbidden: 'You do not have permission to search patients.',
-  pending: 'Patient search is unavailable because the backend database is not configured.',
+  pending: 'Patient search is unavailable because the database is not configured.',
   server: 'Patient search is temporarily unavailable.',
   network: 'Could not reach the server. Check your connection and try again.',
   response: 'The server returned an unexpected patient search response.',

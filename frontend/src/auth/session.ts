@@ -23,8 +23,9 @@ interface SessionSnapshot {
 export type SessionStorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 function sessionFields(session: SignedInSession): SignedInSession {
-  const { accessToken, tokenType, role, expiresAt, username } = session
-  const response = { accessToken, tokenType, role, expiresAt }
+  const { accessToken, tokenType, role, expiresAt, username, passwordChangeRequired } = session
+  const response: LoginResponse = passwordChangeRequired ? { accessToken, tokenType, role, expiresAt, passwordChangeRequired }
+    : { accessToken, tokenType, role, expiresAt }
   return typeof username === 'string' && validUsername.test(username) ? { ...response, username } : response
 }
 
@@ -105,6 +106,14 @@ export function createAuthSession(storage: SessionStorageAccess | null = null, s
       active.username = name
       publish(active, snapshot.notice, snapshot.permissions)
       return true
+    },
+    /** The server reports whether the password is temporary (#341); the same sign-in continues either way. */
+    setPasswordChangeRequired(expected: SignedInSession | null, required: boolean) {
+      const active = snapshot.session
+      if (!active || active !== expected || Boolean(active.passwordChangeRequired) === required) return
+      if (required) active.passwordChangeRequired = true
+      else delete active.passwordChangeRequired
+      publish(active, snapshot.notice, snapshot.permissions)
     },
     // Önceki oturumdan geç dönen 401, yeni girişin belirtecini silemez.
     expire(requestSnapshot: SessionSnapshot) {

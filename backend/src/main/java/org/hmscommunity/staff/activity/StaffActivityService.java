@@ -102,8 +102,9 @@ public class StaffActivityService {
         return new DoctorActivity(doctor.id(), doctor.displayName(), doctor.departmentId(), doctor.department(), doctor.specialty(),
             availability, onDuty.map(Period::endsAt).orElse(null), nextDuty, scheduled, (int) Math.round(scheduled * 7.0 / days),
             inRange.size(), count(inRange, "DAY"), count(inRange, "NIGHT"), count(inRange, "ON_CALL"), shiftMinutes, averageShift,
-            new AppointmentTotals(appointmentTotal, statuses.getOrDefault("SCHEDULED", 0), statuses.getOrDefault("IN_EXAMINATION", 0),
-                statuses.getOrDefault("COMPLETED", 0), statuses.getOrDefault("CANCELLED", 0)),
+            new AppointmentTotals(appointmentTotal, statuses.getOrDefault("SCHEDULED", 0), statuses.getOrDefault("WAITING", 0),
+                statuses.getOrDefault("IN_EXAMINATION", 0), statuses.getOrDefault("COMPLETED", 0), statuses.getOrDefault("CANCELLED", 0),
+                statuses.getOrDefault("NO_SHOW", 0)),
             dailyMinutes, dailyAppointments, DutyCalendar.weeklyCoverage(range, planned));
     }
 

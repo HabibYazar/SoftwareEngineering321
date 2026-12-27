@@ -19,11 +19,13 @@ public final class StaffAuthenticationToken extends AbstractAuthenticationToken 
 
     private final AuthenticatedStaff staff;
     private final Instant expiresAt;
+    private final boolean passwordChangeRequired;
 
     public StaffAuthenticationToken(StaffSession session) {
         super(authoritiesOf(session));
         this.staff = session.staff();
         this.expiresAt = session.expiresAt();
+        this.passwordChangeRequired = session.passwordChangeRequired();
         super.setAuthenticated(true);
     }
 
@@ -39,6 +41,11 @@ public final class StaffAuthenticationToken extends AbstractAuthenticationToken 
 
     public UUID sessionId() {
         return staff.sessionId();
+    }
+
+    /** Parola geçici mi (#341): öyleyse parola değiştirilene kadar diğer işlemler 403 alır. */
+    public boolean passwordChangeRequired() {
+        return passwordChangeRequired;
     }
 
     /** Oturumun mutlak bitiş anı. */

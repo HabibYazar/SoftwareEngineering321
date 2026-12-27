@@ -65,6 +65,37 @@ class PostgresHistoricalClinicianTest extends PostgresAppointmentSupport {
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("CANCELLED"));
     }
 
+    /** FR-12.8: hesabı kapatılan, rolü değişen veya departmanı kaldırılan doktor işaretlenir; geçmişi listede kalır. */
+    @Test
+    void doctorsWhoCanNoLongerBeBookedAreMarked() throws Exception {
+        bookViaApi(slot(10, 0));
+        UUID doctor = physician.staffMemberId();
+        assertBookable(doctor, true);
+
+        deactivate(physician.accountId());
+        assertBookable(doctor, false);
+        database().asAdministrator("UPDATE user_accounts SET status = 'ACTIVE' WHERE id = ?", physician.accountId());
+        assertBookable(doctor, true);
+
+        UUID department = database().admin().sql("SELECT department_id FROM doctor_departments WHERE staff_member_id = ?")
+            .param(doctor).query(UUID.class).single();
+        database().asAdministrator("DELETE FROM doctor_departments WHERE staff_member_id = ?", doctor);
+        assertBookable(doctor, false);
+        database().asAdministrator("INSERT INTO doctor_departments (staff_member_id, department_id) VALUES (?, ?)", doctor, department);
+        assertBookable(doctor, true);
+
+        database().asAdministrator("DELETE FROM doctor_departments WHERE staff_member_id = ?", doctor);
+        database().asAdministrator("UPDATE staff_members SET role_id = (SELECT id FROM roles WHERE code = 'Nurse') WHERE id = ?", doctor);
+        assertBookable(doctor, false);
+    }
+
+    private void assertBookable(UUID doctor, boolean expected) throws Exception {
+        mvc.perform(as(receptionistToken, get("/api/v1/appointments/history-clinicians"))).andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id == '" + doctor + "')].bookable").value(expected));
+        mvc.perform(as(receptionistToken, get("/api/v1/appointments/slots")).param("clinicianId", doctor.toString())
+            .param("date", DAY.toString())).andExpect(expected ? status().isOk() : status().isNotFound());
+    }
+
     @Test
     void doctorsWithoutAppointmentsAreNotListed() throws Exception {
         bookViaApi(slot(9, 0));

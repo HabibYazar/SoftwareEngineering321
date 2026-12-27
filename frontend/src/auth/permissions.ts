@@ -88,6 +88,40 @@ const permissionCodes: Record<Permission, readonly string[]> = {
   managePhysicianShifts: ['DEPARTMENT_MANAGE'],
 }
 
+/** İznin ekrandaki adı (permissions.description_en). t() ile gösterilir; kod yalnızca sunucuyla konuşurken kullanılır. */
+export const permissionNames: Record<string, string> = {
+  STAFF_ACCOUNT_MANAGE: 'Create, edit and deactivate staff accounts, change roles, reset passwords',
+  ROLE_PERMISSION_MANAGE: 'Edit the role-permission matrix',
+  DEPARTMENT_MANAGE: 'Add/edit departments and assign doctors',
+  STAFF_DELETE: 'Permanently delete staff records and accounts, with a reason',
+  AUDIT_LOG_VIEW: 'View and filter the audit log',
+  PATIENT_CREATE: 'Register patients',
+  PATIENT_VIEW: 'View patient information',
+  PATIENT_UPDATE: 'Update patient information',
+  PATIENT_DELETE: 'Delete a patient record completely, with a reason',
+  DOCTOR_DIRECTORY_VIEW: 'List departments and doctors by department',
+  APPOINTMENT_CREATE: 'View free slots and book appointments',
+  APPOINTMENT_VIEW: 'View any physician\'s daily appointments',
+  APPOINTMENT_CANCEL: 'Cancel appointments',
+  APPOINTMENT_RESCHEDULE: 'Move appointments to another slot',
+  APPOINTMENT_VIEW_OWN: 'Physician views own daily appointments',
+  APPOINTMENT_CHECK_IN: 'Record whether the patient came (the appointment becomes Waiting or No-Show)',
+  ENCOUNTER_MANAGE: 'Physician manages the examination of own appointments',
+  CLINICAL_RECORD_VIEW: 'View a patient\'s medical record',
+  CLINICAL_RECORD_EDIT: 'Record medical history, allergies, medications and reports',
+  CLINICAL_NOTE_EDIT: 'Write notes and diagnoses for own examinations',
+  WARD_OCCUPANCY_VIEW: 'View wards and bed occupancy',
+  LAB_REQUEST_CREATE: 'Request catalog laboratory tests during an examination',
+  LAB_WORKLIST_VIEW: 'View pending laboratory requests with patient and test name',
+  LAB_RESULT_ENTER: 'Enter laboratory results',
+  LAB_RESULT_VIEW: 'View laboratory requests and results of an examination',
+  ADMISSION_VIEW: 'View admissions and discharges',
+  ADMISSION_MANAGE: 'Admit patients to free beds and discharge them',
+  WARD_MANAGE: 'Add and edit wards and beds, open or close wards and remove empty beds',
+  BED_STATUS_MANAGE: 'Change the status of a bed without a patient (available, cleaning, out of service with a reason) and plan its maintenance',
+  BED_CLEANING_COMPLETE: 'Mark cleaned beds as available and see beds waiting for cleaning',
+}
+
 /** Rolün o anki izin kodları; sunucu GET /auth/session ile verir. undefined: liste yok (demo girişi). */
 export type GrantedCodes = readonly string[] | undefined
 

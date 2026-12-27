@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.hmscommunity.appointments.domain.Appointment;
+import org.hmscommunity.appointments.domain.AppointmentStatus;
 import org.hmscommunity.appointments.domain.AvailablePeriod;
 import org.hmscommunity.appointments.domain.TimeSlot;
 import org.hmscommunity.security.AuthenticatedStaff;
@@ -61,11 +62,18 @@ public interface AppointmentRepository {
         return List.of();
     }
 
-    record HistoricalClinician(UUID id, String displayName) {}
+    /** @param bookable yeni randevu alınabilir mi (FR-12.8): hesabı etkin, hekim rolünde ve bir departmana atanmış */
+    record HistoricalClinician(UUID id, String displayName, boolean bookable) {}
 
     /** Doktorun [from, to) aralığındaki, iptal edilenler dahil tüm randevuları; başlangıç zamanına göre sıralı. */
     List<ScheduledAppointment> schedule(UUID clinicianId, Instant from, Instant to);
 
     /** Randevuyu iptal eder; slot kısmi indeksin dışında kaldığı için yeniden alınabilir olur. */
     Appointment cancel(UUID id, AuthenticatedStaff actor);
+
+    /**
+     * US-16 (#361): records arrival (WAITING) or absence (NO_SHOW). The database checks the transition and the
+     * permission again and logs it with the old and new status (V27, V29).
+     */
+    Appointment changeStatus(UUID id, AppointmentStatus status, AuthenticatedStaff actor);
 }

@@ -1,11 +1,14 @@
 package org.hmscommunity.inpatient.api;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.hmscommunity.inpatient.application.WardAdministrationService;
 import org.hmscommunity.inpatient.application.WardRepository.BedInfo;
 import org.hmscommunity.inpatient.application.WardRepository.CleaningItem;
+import org.hmscommunity.inpatient.application.WardRepository.MaintenanceItem;
+import org.hmscommunity.inpatient.application.WardRepository.StaffChoice;
 import org.hmscommunity.inpatient.application.WardRepository.WardInfo;
 import org.hmscommunity.inpatient.domain.BedStatus;
 import org.hmscommunity.security.AuthenticatedStaff;
@@ -65,7 +68,21 @@ class WardAdministrationController {
     @PutMapping("/api/v1/beds/{bedId}/status")
     BedView changeStatus(@PathVariable UUID bedId, @RequestBody StatusChange input,
             @AuthenticationPrincipal AuthenticatedStaff actor) {
-        return BedView.from(wards.changeStatus(bedId, input.status(), input.statusReason(), actor));
+        return BedView.from(wards.changeStatus(bedId, input.status(), input.statusReason(), input.maintenanceResponsibleId(),
+            input.maintenanceDueOn(), actor));
+    }
+
+    /** US-24 (#361): out-of-service beds with responsible person and expected end date; overdue ones are marked. */
+    @GetMapping("/api/v1/beds/maintenance")
+    List<MaintenanceView> maintenanceWorklist() {
+        LocalDate today = wards.today();
+        return wards.maintenanceWorklist().stream().map(item -> MaintenanceView.from(item, today)).toList();
+    }
+
+    /** US-24 (#361): names and roles of the staff members who can be made responsible for a repair. */
+    @GetMapping("/api/v1/beds/maintenance/staff")
+    List<StaffChoice> maintenanceStaff() {
+        return wards.maintenanceStaff();
     }
 
     @GetMapping("/api/v1/beds/cleaning")
@@ -89,16 +106,26 @@ class WardAdministrationController {
     record BedChanges(String label, UUID wardId, Long version) {
     }
 
-    /** OpenAPI {@code BedStatusChange}. */
-    record StatusChange(BedStatus status, String statusReason) {
+    /** OpenAPI {@code BedStatusChange}; the maintenance fields only with OUT_OF_SERVICE (#361). */
+    record StatusChange(BedStatus status, String statusReason, UUID maintenanceResponsibleId, LocalDate maintenanceDueOn) {
     }
 
     /** OpenAPI {@code Bed}. */
     record BedView(UUID id, UUID wardId, String label, boolean occupied, BedStatus status, String statusReason,
-            Instant statusChangedAt, long version) {
+            Instant statusChangedAt, long version, UUID maintenanceResponsibleId, LocalDate maintenanceDueOn) {
         static BedView from(BedInfo bed) {
             return new BedView(bed.id(), bed.wardId(), bed.label(), bed.status() == BedStatus.OCCUPIED, bed.status(),
-                bed.statusReason(), bed.statusChangedAt(), bed.version());
+                bed.statusReason(), bed.statusChangedAt(), bed.version(), bed.maintenanceResponsibleId(), bed.maintenanceDueOn());
+        }
+    }
+
+    /** OpenAPI {@code MaintenanceItem} (#361). */
+    record MaintenanceView(UUID bedId, String label, UUID wardId, String wardName, String statusReason, Instant since,
+            UUID responsibleId, String responsibleName, String responsibleRole, LocalDate dueOn, boolean overdue) {
+        static MaintenanceView from(MaintenanceItem item, LocalDate today) {
+            return new MaintenanceView(item.bedId(), item.label(), item.wardId(), item.wardName(), item.statusReason(),
+                item.since(), item.responsibleId(), item.responsibleName(), item.responsibleRole(), item.dueOn(),
+                item.dueOn() != null && item.dueOn().isBefore(today));
         }
     }
 }

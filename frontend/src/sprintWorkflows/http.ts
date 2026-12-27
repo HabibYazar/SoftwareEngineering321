@@ -28,8 +28,25 @@ const messages: Record<string, string> = {
   ENCOUNTER_STATE_CONFLICT: 'This examination has changed and is no longer eligible for that action.',
   CONCURRENT_UPDATE: 'This record has changed. Reload before saving again.',
   RECORD_LOCKED: 'This examination has been completed. Its note is read-only.',
-  INTEGRATION_PENDING: 'This operation needs backend persistence that is currently unavailable.',
+  INTEGRATION_PENDING: 'This operation is currently unavailable.',
+  CLINICIAN_NOT_FOUND: 'This doctor is no longer available. Refresh and choose another doctor.',
   CLINICAL_NOTE_NOT_FOUND: 'No examination note has been saved.',
+}
+// FR-24.4: BED_STATUS_CONFLICT, isteğin ne yapmak istediğine göre tek bir nedene karşılık gelir (V19 kuralları).
+function occupiedMessage(path: string, method = 'GET') {
+  if (method === 'PUT' && /^\/wards\/[^/]+$/.test(path)) return 'This ward cannot be closed because it has admitted patients. Discharge them first.'
+  if (method === 'PUT' && /^\/beds\/[^/]+$/.test(path)) return 'This bed cannot be moved to another ward because a patient is admitted to it. Discharge the patient first.'
+  if (method === 'DELETE' && /^\/beds\/[^/]+$/.test(path)) return 'This bed cannot be removed because a patient is admitted to it. Discharge the patient first.'
+  if (method === 'PUT' && /^\/beds\/[^/]+\/status$/.test(path)) return 'The status of this bed cannot be changed because a patient is admitted to it. It changes when the patient is discharged.'
+}
+// US-24 (#313): the server reports a taken name as 400 VALIDATION_FAILED on `name` or `label`. The API check sends
+// `Unique`; the database rule, which compares letter case differently, sends `DUPLICATE`.
+function takenNameMessage(path: string, method: string | undefined, errors: unknown[] | undefined) {
+  const taken = (field: string) => errors?.some(item => object(item) && item.field === field && (item.code === 'Unique' || item.code === 'DUPLICATE'))
+  const ward = method === 'POST' ? path === '/wards' : method === 'PUT' && /^\/wards\/[^/]+$/.test(path)
+  const bed = method === 'POST' ? /^\/wards\/[^/]+\/beds$/.test(path) : method === 'PUT' && /^\/beds\/[^/]+$/.test(path)
+  if (ward && taken('name')) return 'That ward name is already used.'
+  if (bed && taken('label')) return 'This ward already has a bed with that label.'
 }
 const statusMessages: Record<number, string> = {
   400: 'The server rejected these details. Check the form and try again.',
@@ -117,9 +134,16 @@ export async function httpResponse(request: typeof fetch, path: string, init: Re
       && problem?.errors?.some(item => object(item) && item.field === 'statusReason' && item.code === 'NotBlank')
     const shiftEndError = response.status === 400 && code === 'VALIDATION_FAILED'
       && problem?.errors?.some(item => object(item) && item.field === 'endsAt' && item.code === 'END_BEFORE_START')
+    // Aynı kod taburcuda da gelir; orada hastanın yatışı değişmiştir. Yalnızca yeni yatışta "zaten yatıyor" demektir.
+    const alreadyAdmitted = path === '/admissions' && init.method === 'POST' && response.status === 409 && code === 'ADMISSION_STATE_CONFLICT'
+    const occupied = response.status === 409 && code === 'BED_STATUS_CONFLICT' ? occupiedMessage(path, init.method) : undefined
+    const takenName = response.status === 400 && code === 'VALIDATION_FAILED' ? takenNameMessage(path, init.method, problem?.errors) : undefined
     // Ham problem metni hasta verisi içerebilir. Yalnızca bilinen kod ve alan adlarını kullanıyoruz.
     throw new WorkflowError((statusReasonError ? t('Enter a reason for an out-of-service bed.')
       : shiftEndError ? t('The shift end must be after the start.')
+      : alreadyAdmitted ? t('This patient already has an active admission.')
+      : occupied ? t(occupied)
+      : takenName ? t(takenName)
       : code && Object.hasOwn(messages, code) ? t(messages[code]) : t(statusMessages[response.status]))
       ?? t('The service is temporarily unavailable. Try again later.'), code ?? String(response.status), fields,
     invalidPdf ? { file: t('The file must be a complete PDF document.') }

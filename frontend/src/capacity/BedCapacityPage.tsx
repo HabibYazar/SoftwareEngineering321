@@ -56,7 +56,7 @@ function Capacity({ data, busy, control }: { data: BedCapacity; busy: boolean; c
     .map(item => ({ key: item.id, label: item.name, detail: t('{0} beds in total', formatNumber(item.beds.total)),
       parts: [{ key: 'available', label: t('Available beds'), color: 'var(--status-available)', value: item.beds.available }] }))
   const availableTable = (name: string, items: { name: string; beds: BedCounts }[]) => ({
-    head: [name, t('Available'), t('Total'), t('Occupancy')], rows: items.map(item => [item.name, item.beds.available, item.beds.total, formatRate(item.beds.occupancyRate)]) })
+    head: [name, t('Available|bed'), t('Total'), t('Occupancy')], rows: items.map(item => [item.name, item.beds.available, item.beds.total, formatRate(item.beds.occupancyRate)]) })
 
   return <>
     {filters}

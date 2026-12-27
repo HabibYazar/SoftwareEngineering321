@@ -79,7 +79,7 @@ export function ResetPasswordDialog({ service, account, onClose, onSaved }: {
     <form className="staff-form" onSubmit={event => {
       event.preventDefault()
       if (action.pending()) return
-      confirm({ title: t('Replace this account password?'), description: t('Existing sessions of {0} will end.', account.displayName),
+      confirm({ title: t('Replace the password of this account?'), description: t('Existing sessions of {0} will end.', account.displayName),
         action: t('Replace password'), danger: true }, () => {
         setPassword('')
         void action.run(signal => service.resetPassword(account.id, password, signal), () => { onSaved(); return t('Password updated.') })

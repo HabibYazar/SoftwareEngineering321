@@ -1,4 +1,4 @@
-import { t } from '../../i18n/language'
+import { locale, t } from '../../i18n/language'
 import { useCallback, useState, type FormEvent } from 'react'
 import { auditLogsPath, roleLabels } from '../../auth/routing'
 import { PageHeading } from '../../components/PageHeading'
@@ -9,7 +9,7 @@ import { useResource } from '../../components/useResource'
 import { Alert, Button, Card, TextField } from '../../components/ui'
 import { auditActions, emptyAuditFilter, filterAuditEvents, type AuditFilter, type AuditService } from './model'
 
-const timestamp = new Intl.DateTimeFormat('en-GB', {
+const timestamp = () => new Intl.DateTimeFormat(locale(), {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC',
 })
 
@@ -30,8 +30,8 @@ export function AuditLogsPage({ service, refreshVersion, reportRefresh }: {
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const invalid = (['from', 'to'] as const).find(field =>
-      event.currentTarget.querySelector<HTMLInputElement>('#audit-' + field)?.validity.badInput
-      || (draft[field] && !isDateOnly(draft[field])))
+      draft[field] ? !isDateOnly(draft[field])
+        : event.currentTarget.querySelector<HTMLInputElement>('#audit-' + field)?.validity.customError)
     const reversed = draft.from && draft.to && draft.from > draft.to
     if (invalid || reversed) {
       const field = invalid ?? 'to'
@@ -53,7 +53,7 @@ export function AuditLogsPage({ service, refreshVersion, reportRefresh }: {
             onChange={event => setDraft({ ...draft, actor: event.target.value })} />
           <div className="field">
             <label htmlFor="audit-action">{t('Action type')}</label>
-            <select className="text-field" id="audit-action" value={t(draft.action)}
+            <select className="text-field" id="audit-action" value={draft.action}
               onChange={event => setDraft({ ...draft, action: event.target.value as AuditFilter['action'] })}>
               <option value="">{t('All actions')}</option>
               {auditActions.map(action => <option key={action} value={action}>{t(action)}</option>)}
@@ -97,9 +97,9 @@ export function AuditLogsPage({ service, refreshVersion, reportRefresh }: {
                 <th scope="col">{t('Target')}</th><th scope="col">{t('Status')}</th>
               </tr></thead>
               <tbody>{events.map(event => <tr key={event.id}>
-                <td><time dateTime={event.timestamp}>{timestamp.format(new Date(event.timestamp))}</time></td>
-                <td>{event.actor}</td><td>{t(roleLabels[event.role])}</td><td>{event.action}</td><td>{event.target}</td>
-                <td><span className="status-chip" data-status={event.status}>{event.status}</span></td>
+                <td><time dateTime={event.timestamp}>{timestamp().format(new Date(event.timestamp))}</time></td>
+                <td>{event.actor}</td><td>{t(roleLabels[event.role])}</td><td>{t(event.action)}</td><td>{event.target}</td>
+                <td><span className="status-chip" data-status={event.status}>{t(event.status)}</span></td>
               </tr>)}</tbody>
             </table>
           </div>

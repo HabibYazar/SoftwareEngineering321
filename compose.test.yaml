@@ -73,7 +73,7 @@ services:
       - ./artifacts:/artifacts
     entrypoint: ["sh", "-c"]
     command:
-    - set -o pipefail && psql -X -v ON_ERROR_STOP=1 -f /db-tests/schema_tests.sql 2>&1 | tee /artifacts/database-schema-tests.log
+    - set -o pipefail && sh /db-tests/run-all.sh 2>&1 | tee /artifacts/database-schema-tests.log
   backend_postgres_tests:
     image: maven:3.9-eclipse-temurin-21
     networks: [internal, default]

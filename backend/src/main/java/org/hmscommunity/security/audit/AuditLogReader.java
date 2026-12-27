@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -64,6 +65,19 @@ public class AuditLogReader {
     public AuditLogExport export(AuditLogQuery query, AuthenticatedStaff actor) {
         List<Row> rows = read("EXPORT", query, actor);
         return new AuditLogExport(rows.stream().map(Row::toRecord).toList(), rows.isEmpty() ? 0 : rows.get(0).total());
+    }
+
+    /**
+     * [from, to) aralığındaki olayların saat ve sonuca göre sayıları (V32). Kaç olay olursa olsun tek okumadır ve
+     * veritabanı bir {@code AUDIT_LOG_VIEWED} olayı yazar.
+     */
+    public List<ActivityCount> activity(Instant from, Instant to, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        return database.jdbc().sql("SELECT hour, result, total FROM audit_activity_counts(?, ?)")
+            .params(from.atOffset(ZoneOffset.UTC), to.atOffset(ZoneOffset.UTC))
+            .query((row, rowNumber) -> new ActivityCount(row.getObject("hour", OffsetDateTime.class).toInstant(),
+                row.getString("result"), row.getLong("total")))
+            .list();
     }
 
     private List<Row> read(String purpose, AuditLogQuery query, AuthenticatedStaff actor) {
@@ -137,6 +151,10 @@ public class AuditLogReader {
      */
     public record AuditLogEntry(long id, Instant occurredAt, String actor, String actorRole, String action, String description,
             String category, String result, String entityType, UUID entityId, String source) {
+    }
+
+    /** OpenAPI {@code AuditActivityCount}: {@code hour} ile başlayan saatte bu sonuçla biten olay sayısı. */
+    public record ActivityCount(Instant hour, String result, long count) {
     }
 
     /** OpenAPI {@code AuditEventPage}. */

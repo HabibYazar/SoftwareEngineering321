@@ -1,9 +1,9 @@
-import { language, t } from '../../i18n/language'
+import { language, t, words } from '../../i18n/language'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { availabilityColors, availabilityKeys, availabilityLabels, type AnalyticsService, type Availability, type DoctorActivity } from '../../analytics/model'
 import '../../analytics/analytics.css'
 import { staffManagementPath, workingHoursPath } from '../../auth/routing'
-import type { Permission } from '../../auth/permissions'
+import { permissionNames, type Permission } from '../../auth/permissions'
 import { isPhysicianRole, roles, type Role } from '../../auth/types'
 import { ChartCard, Kpi } from '../../components/charts/ChartCard'
 import { BarList, ChartEmpty, DonutChart } from '../../components/charts/Charts'
@@ -30,7 +30,7 @@ type View = 'staff' | 'departments' | 'permissions'
 const views: Record<View, string> = { staff: 'Staff', departments: 'Departments', permissions: 'Role Permissions' }
 const viewPermissions: Record<View, Permission> = { staff: 'manageDemoStaff', departments: 'manageDepartments', permissions: 'manageRolePermissions' }
 type Column = 'displayName' | 'role' | 'department' | 'availability' | 'status'
-interface Row { account: ApiStaffAccount; role: string; department: string | null; doctor?: DoctorActivity }
+interface Row { account: ApiStaffAccount; role: string; department: string | null; doctor?: DoctorActivity; unbookable?: boolean }
 type Panel = { kind: 'details'; id: string } | { kind: 'edit'; id: string } | { kind: 'create' } | { kind: 'password'; id: string }
 
 const statusLabels: Record<string, string> = { ACTIVE: 'Active', DEACTIVATED: 'Deactivated' }
@@ -105,15 +105,16 @@ export function HttpStaffManagementPage({ service, analytics, username, can, can
     const names = new Map(departments?.map(item => [item.id, item.name]))
     const doctors = new Map(activity?.doctors.map(doctor => [doctor.id, doctor]))
     return accounts?.map(account => ({ account, role: staffRoleLabel(account.role, distinctDoctor), doctor: account.status === 'ACTIVE' ? doctors.get(account.staffMemberId) : undefined,
+      // FR-12.8: the activity read holds every doctor who can be booked (active account, active department).
+      unbookable: Boolean(activity) && isPhysicianRole(account.role) && !doctors.has(account.staffMemberId),
       department: account.departmentId ? names.get(account.departmentId) ?? t('Department unavailable') : null })) ?? []
   }, [accounts, departments, activity, distinctDoctor, language()])
   const target = panel && panel.kind !== 'create' ? rows.find(row => row.account.id === panel.id) : undefined
 
   function toggle(account: ApiStaffAccount) {
     const active = account.status !== 'ACTIVE'
-    const label = active ? t('Activate') : t('Deactivate')
-    confirm({ title: t('{0} staff account?', label), description: active ? t('{0} will be able to sign in again.', account.displayName)
-      : t('{0} will be signed out and cannot sign in until the account is activated again.', account.displayName), action: t(label), danger: !active },
+    confirm({ title: active ? t('Activate the staff account?') : t('Deactivate the staff account?'), description: active ? t('{0} will be able to sign in again.', account.displayName)
+      : t('{0} will be signed out and cannot sign in until the account is activated again.', account.displayName), action: active ? t('Activate') : t('Deactivate'), danger: !active },
     () => void operate(signal => service.setActive(account.id, active, signal), t('Account status updated.')))
   }
 
@@ -136,8 +137,8 @@ export function HttpStaffManagementPage({ service, analytics, username, can, can
       : <ResourceState resource={departmentResource} label={t('departments')} />)}
     {view === 'permissions' && (matrix ? <RolePermissionEditor matrix={matrix} busy={action.busy || matrixResource.state.status !== 'success'}
       onChange={(role, code, enabled) => {
-        const label = enabled ? t('Grant') : t('Revoke')
-        confirm({ title: t('{0} role permission?', label), description: enabled ? t('Grant {0} for {1}.', code, labelRole(role)) : t('Revoke {0} for {1}.', code, labelRole(role)), action: enabled ? t('Grant permission') : t('Revoke permission'), danger: !enabled },
+        const name = t(matrix.permissions.find(item => item.code === code)?.description ?? permissionNames[code] ?? words(code))
+        confirm({ title: enabled ? t('Grant the role permission?') : t('Revoke the role permission?'), description: enabled ? t('Grant “{0}” for {1}.', name, labelRole(role)) : t('Revoke “{0}” for {1}.', name, labelRole(role)), action: enabled ? t('Grant permission') : t('Revoke permission'), danger: !enabled },
           () => void operate(signal => service.setRolePermission(role, code, enabled, signal), t('Role permissions updated.'))
             .then(saved => { if (saved) onPermissionsChange?.() }))
       }} /> : <ResourceState resource={matrixResource} label={t('role permissions')} />)}
@@ -161,6 +162,10 @@ export function HttpStaffManagementPage({ service, analytics, username, can, can
 function ResourceState({ resource, label }: { resource: { state: { status: string; error?: unknown }; retry: () => void }; label: string }) {
   return resource.state.status === 'error' ? <div className="admin-feedback"><Alert tone="error">{workflowMessage(resource.state.error)}</Alert>
     <Button variant="secondary" onClick={resource.retry}>{t('Try again')}</Button></div> : <p className="resource-loading" role="status">{t('Loading {0}…', label)}</p>
+}
+
+function UnbookableLabel() {
+  return <span className="state-label" style={{ '--swatch': 'var(--status-cancelled)' } as CSSProperties}>{t('Cannot be booked')}</span>
 }
 
 function StaffOverview({ rows, activity, busy, onOpen, onEdit }: {
@@ -236,7 +241,7 @@ function StaffOverview({ rows, activity, busy, onOpen, onEdit }: {
           <th scope="row"><span className="staff-person"><span className="staff-avatar" aria-hidden="true">{initials(row.account)}</span>
             <span><button type="button" className="link-button" aria-haspopup="dialog" onClick={() => onOpen(row.account.id)}>{row.account.displayName}</button><small>{row.account.username}</small></span></span></th>
           <td>{row.role}</td><td>{row.department ?? '–'}{row.account.specialty && <small className="muted staff-specialty">{row.account.specialty}</small>}</td>
-          <td>{row.doctor ? <AvailabilityLabel value={row.doctor.availability} /> : '–'}</td><td><StatusLabel status={row.account.status} /></td>
+          <td>{row.doctor ? <AvailabilityLabel value={row.doctor.availability} /> : row.unbookable ? <UnbookableLabel /> : '–'}</td><td><StatusLabel status={row.account.status} /></td>
           <td><div className="admin-actions">
             <IconButton icon="eye" label={t('View {0}', row.account.displayName)} aria-haspopup="dialog" onClick={() => onOpen(row.account.id)} />
             <IconButton icon="edit" label={t('Edit {0}', row.account.displayName)} aria-haspopup="dialog" disabled={busy} onClick={() => onEdit(row.account.id)} />
@@ -264,6 +269,7 @@ function StaffDetails({ row, departments, canAssign, canOpenHours, busy, own, er
       <dt>{t('Role')}</dt><dd>{row.role}</dd>
       {isPhysicianRole(account.role) && <><dt>{t('Specialty')}</dt><dd>{account.specialty || t('Not specified')}</dd></>}
       {isPhysicianRole(account.role) && departments && !canAssign && <><dt>{t('Department')}</dt><dd>{row.department ?? t('Unassigned')}</dd></>}
+      {row.unbookable && <><dt>{t('New appointments')}</dt><dd><UnbookableLabel /></dd></>}
       {account.createdAt && <><dt>{t('Account created')}</dt><dd>{formatDate(account.createdAt)}</dd></>}
     </dl>
     {doctor && <><h3>{t('Duty')}</h3><dl className="detail-list">

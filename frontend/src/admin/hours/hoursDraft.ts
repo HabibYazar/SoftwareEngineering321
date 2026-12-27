@@ -39,6 +39,16 @@ export function undoDraft(draft: HoursDraft): HoursDraft {
   return last ? { ...draft, ranges: last.before, steps: draft.steps.slice(0, -1) } : draft
 }
 
+/**
+ * Başka bir yönetici arada kaydettiyse (#192): taslakta değişmiş günler korunur, diğer günler son kayıttan gelir.
+ * Tek geri alma adımı kalır ve son kayda döner.
+ */
+export function rebaseDraft(draft: HoursDraft, latest: WorkingHours[]): HoursDraft {
+  const own = new Set(changedDays(draft.saved, draft.ranges))
+  const ranges = workingDays.flatMap(day => hoursOn(own.has(day) ? draft.ranges : latest, day))
+  return editDraft(startDraft(latest), ranges, 'calendar')
+}
+
 /** Takvimde değiştirilmiş ve kayıtlı saatlerden hâlâ farklı olan günler. */
 export function calendarDays(draft: HoursDraft): Day[] {
   const touched = new Set(draft.steps.flatMap((step, index) => step.source === 'calendar'

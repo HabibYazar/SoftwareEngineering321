@@ -22,7 +22,7 @@ export function AuditActivity({ resource }: { resource: ReturnType<typeof useRes
   const totals = resultKeys.map(key => ({ key, ...look[key], value: hours.reduce((sum, hour) => sum + hour.counts[key], 0) }))
     .filter(item => item.key !== 'OTHER' || item.value > 0)
   const series: Series[] = totals.map(({ key, label, color }) => ({ key, label, color, values: hours.map(hour => hour.complete ? hour.counts[key] : null) }))
-  const count = data?.events.length ?? 0
+  const count = data?.events.reduce((sum, event) => sum + ('count' in event ? event.count : 1), 0) ?? 0
   const period = data ? formatDateTime(data.now - 86_400_000) + ' – ' + formatDateTime(data.now) : ''
   return <section className="audit-activity" aria-label={t('Activity of the last 24 hours')} aria-busy={state.status === 'loading'}>
     {state.status === 'error' && <div className="audit-activity-notice"><Alert tone="error">{t('The activity of the last 24 hours could not be loaded. {0}', workflowMessage(state.error))}</Alert>

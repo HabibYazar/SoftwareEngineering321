@@ -19,9 +19,23 @@ public interface AdmissionRepository {
 
     boolean bedExists(UUID bedId);
 
-    UUID admit(UUID patientId, UUID bedId, AuthenticatedStaff actor);
+    /** #361 (US-23, V31): yatış nedeni ve sorumlu hekim yatışla birlikte yazılır. */
+    UUID admit(UUID patientId, UUID bedId, String reason, UUID responsiblePhysicianId, AuthenticatedStaff actor);
 
-    void discharge(UUID admissionId, AuthenticatedStaff actor);
+    /** #361 (V31): taburcu özeti taburcuyla birlikte yazılır. */
+    void discharge(UUID admissionId, String dischargeSummary, AuthenticatedStaff actor);
+
+    /** #361 (V31): yatış sürerken neden düzeltilir veya hasta başka hekime devredilir. */
+    void updateDetails(UUID admissionId, String reason, UUID responsiblePhysicianId, AuthenticatedStaff actor);
+
+    /** Hekim kategorisinde (Hekim veya Doktor) ve hesabı açık personel mi (V31 admissions_details ile aynı kural). */
+    boolean isSelectablePhysician(UUID staffMemberId);
+
+    /** Sorumlu hekim olarak seçilebilecek personel, ada göre sıralı. */
+    List<PhysicianChoice> physicians();
+
+    record PhysicianChoice(UUID id, String displayName, String role) {
+    }
 
     /**
      * OpenAPI {@code Admission}. Hemşirenin {@code PATIENT_VIEW} izni olmadığı için hasta adı yatış kaydıyla gelir.
@@ -29,6 +43,7 @@ public interface AdmissionRepository {
      * @param dischargedAt açık yatışta {@code null}
      */
     record Admission(UUID id, UUID patientId, String patientName, UUID wardId, String wardName, UUID bedId,
-            String bedLabel, Instant admittedAt, String admittedBy, Instant dischargedAt, String dischargedBy) {
+            String bedLabel, Instant admittedAt, String admittedBy, Instant dischargedAt, String dischargedBy,
+            String reason, UUID responsiblePhysicianId, String responsiblePhysicianName, String dischargeSummary) {
     }
 }

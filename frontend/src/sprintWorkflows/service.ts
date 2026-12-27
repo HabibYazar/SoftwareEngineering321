@@ -11,6 +11,7 @@ import { mockEnabled } from '../auth/service'
 import { createHttpClinicalRecordsService } from '../clinicalRecords/httpClinicalRecordsService'
 import { createHttpEncounterService } from '../examinations/httpEncounterService'
 import { createLabOrderHttpClient } from '../laboratory/httpLabOrders'
+import { createHttpLaboratoryService } from '../laboratory/httpLaboratoryService'
 import { createHttpPatientSearchService } from '../patients/search/httpSearchService'
 import type { SprintServices } from './model'
 import { sprintMode } from './mode'
@@ -72,6 +73,12 @@ export async function createSprintServiceFactory(session: AuthSession): Promise<
       encounters: createHttpEncounterService(authorized('manageExaminations'), clinicalRead),
       hours,
       labOrders: createLabOrderHttpClient(authorized('requestLabTests'), authorized('enterLabResults'), authorized('viewLabResults')),
+      // #153: catalog for the requesting physician or the lab technician; the rest follow V16 permissions.
+      laboratory: createHttpLaboratoryService({
+        catalog: firstAllowed('requestLabTests', authorized('requestLabTests'), authorized('enterLabResults')),
+        worklist: authorized('enterLabResults'), enter: authorized('enterLabResults'),
+        view: authorized('viewLabResults'), order: authorized('requestLabTests'),
+      }),
       wards,
       admissions: createHttpAdmissionsService(authorized('viewAdmissions'), authorized('manageAdmissions'), wards),
       wardInventory: createHttpWardInventory({ read: firstAllowed('manageWardInventory', wardManage, wardRead), manage: wardManage,

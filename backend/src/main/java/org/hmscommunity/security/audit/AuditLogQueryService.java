@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -21,6 +23,7 @@ import org.hmscommunity.common.web.FieldViolation;
 import org.hmscommunity.common.web.RequestValidationException;
 import org.hmscommunity.security.AuthenticatedStaff;
 import org.hmscommunity.security.StaffRole;
+import org.hmscommunity.security.audit.AuditLogReader.ActivityCount;
 import org.hmscommunity.security.audit.AuditLogReader.AuditActionInfo;
 import org.hmscommunity.security.audit.AuditLogReader.AuditLogEntry;
 import org.hmscommunity.security.audit.AuditLogReader.AuditLogExport;
@@ -51,6 +54,7 @@ public class AuditLogQueryService {
     /** Tek dosyaya aktarılabilen en fazla olay. */
     static final int MAX_EXPORT = 20_000;
     static final int MAX_SELECTED = 200;
+    static final Duration ACTIVITY_PERIOD = Duration.ofHours(24);
     private static final Set<String> SORTABLE = Set.of("occurredAt", "actor", "actorRole", "action", "category", "entityType", "result");
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -91,6 +95,13 @@ public class AuditLogQueryService {
         throwIfAny(violations);
         Optional<AuditLogQuery> query = query(criteria, null, pageSize, skip);
         return query.isEmpty() ? new AuditLogPage(List.of(), 0, pageSize, skip) : reader.search(query.get(), actor);
+    }
+
+    /** {@code to} anından önceki 24 saatin saatlik olay sayıları; kişi veya kayıt bilgisi içermez (#152). */
+    @Transactional
+    public AuditActivity activity(Instant to, AuthenticatedStaff actor) {
+        Instant from = to.minus(ACTIVITY_PERIOD);
+        return new AuditActivity(from, to, reader.activity(from, to, actor));
     }
 
     /** Tek olayın gizlilik kuralları uygulanmış ayrıntısı; okuma da loglanır. */
@@ -214,6 +225,10 @@ public class AuditLogQueryService {
     /** Doğrulanmamış arama ölçütleri; {@code sort} biçimi {@code sütun,asc|desc}. */
     public record AuditFilters(String username, String role, String action, String module, String entityType, String result,
             String query, LocalDate from, LocalDate to, String sort) {
+    }
+
+    /** OpenAPI {@code AuditActivity}: [{@code from}, {@code to}) aralığı; olay olmayan saatler listelenmez. */
+    public record AuditActivity(Instant from, Instant to, List<ActivityCount> counts) {
     }
 
     /** OpenAPI {@code AuditEventDetails}. */

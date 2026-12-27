@@ -1,11 +1,11 @@
 import { live, t } from '../i18n/language'
-import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { createConfirmationRequest, type Confirmation, type ConfirmationRequest } from './confirmation'
+import { noticeLifetime, type Tone } from './notice'
 import { Button, CloseButton } from './ui'
 import './feedback.css'
 
-type Tone = 'success' | 'warning' | 'error'
 const titles: Record<Tone, string> = { success: 'Success', warning: 'Warning', error: 'Error' }
 type Notice = { owner: object; tone: Tone; message: string }
 export type Announce = (tone: Tone, message: string) => void
@@ -23,6 +23,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [confirmation, setConfirmation] = useState<ConfirmationRequest | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   const noticeVersion = useRef(0)
+  const notices = useRef<HTMLElement>(null)
 
   const request = useCallback((next: ConfirmationRequest) => {
     if (current.current) return
@@ -52,7 +53,20 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     }
   }, [notify])
 
+  const expire = useCallback((shown: Notice) => setNotice(existing => existing === shown ? null : existing), [])
+
   useLayoutEffect(() => { cancel(); clear() }, [sessionMarker, cancel, clear])
+  // The page keeps this much space free at its end, so the last row can always be reached beside a notice.
+  useLayoutEffect(() => {
+    const element = notices.current!
+    const root = document.documentElement.style
+    const observer = new ResizeObserver(() => {
+      if (element.offsetHeight) root.setProperty('--notice-space', `calc(${element.offsetHeight}px + 2 * var(--space-4))`)
+      else root.removeProperty('--notice-space')
+    })
+    observer.observe(element)
+    return () => { observer.disconnect(); root.removeProperty('--notice-space') }
+  }, [])
 
   function finish(pending: ConfirmationRequest, confirmed: boolean) {
     if (current.current !== pending) return
@@ -63,17 +77,27 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
   return <FeedbackContext.Provider value={{ request, cancel, clear, begin, isCurrent: isSessionCurrent }}>
     {children}
-    <aside className="app-notifications" aria-label={t('Operation notifications')}>
-      <div role="status" aria-atomic="true">{notice && notice.tone !== 'error' && <Notification notice={notice} onDismiss={() => clear()} />}</div>
-      <div role="alert" aria-atomic="true">{notice?.tone === 'error' && <Notification notice={notice} onDismiss={() => clear()} />}</div>
+    <aside ref={notices} className="app-notifications" aria-label={t('Operation notifications')}>
+      <div role="status" aria-atomic="true">{notice && notice.tone !== 'error' && <Notification notice={notice} onDismiss={() => clear()} onExpire={expire} />}</div>
+      <div role="alert" aria-atomic="true">{notice?.tone === 'error' && <Notification notice={notice} onDismiss={() => clear()} onExpire={expire} />}</div>
     </aside>
     {confirmation && <ConfirmationDialog options={confirmation.confirmation}
       onAnswer={confirmed => finish(confirmation, confirmed)} />}
   </FeedbackContext.Provider>
 }
 
-function Notification({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
-  return <div className={'app-notice app-notice--' + notice.tone}>
+function Notification({ notice, onDismiss, onExpire }: { notice: Notice; onDismiss: () => void; onExpire: (notice: Notice) => void }) {
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  // The countdown waits while the notice is pointed at or holds the focus, then starts again.
+  useEffect(() => {
+    const lifetime = noticeLifetime(notice.tone, notice.message)
+    if (lifetime === null || hovered || focused) return
+    const timer = setTimeout(() => onExpire(notice), lifetime)
+    return () => clearTimeout(timer)
+  }, [notice, hovered, focused, onExpire])
+  return <div className={'app-notice app-notice--' + notice.tone} onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
+    onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
     <div><strong>{t(titles[notice.tone])}</strong><p>{live(notice.message)}</p></div>
     <CloseButton label={t('Dismiss notification')} onClick={onDismiss} />
   </div>

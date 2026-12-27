@@ -63,7 +63,7 @@ function MedicationForm({ initial, save, close, saved, reload, demo, onDraft }: 
     const input = { name: draft.name.trim(), startDate: draft.startDate, endDate: draft.endDate || undefined,
       dosage: draft.dosage?.trim() || undefined, notes: draft.notes?.trim() || undefined }
     const errors = validateMedication(input)
-    if (event.currentTarget.querySelector<HTMLInputElement>('[name="endDate"]')?.validity.badInput) errors.endDate = t('Enter a valid date.')
+    if (!draft.endDate && event.currentTarget.querySelector<HTMLInputElement>('[name="endDate"]')?.validity.customError) errors.endDate = t('Enter a valid date.')
     setFields(errors)
     if (Object.values(errors).some(Boolean)) return
     void action.run(signal => save(input, signal), () => { saved(); return (demo ? t('Demo: Medication saved.') : t('Medication saved.')) })

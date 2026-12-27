@@ -54,8 +54,9 @@ export function shouldReconcileEncounter(error: unknown) {
     && ['ENCOUNTER_STATE_CONFLICT', 'network', 'response', '500', '502', '503', '504'].includes(error.code)
 }
 
-export function examinationAction(status: ScheduleItem['status'], demo: boolean) {
-  if (status === 'SCHEDULED' || (demo && status === 'WAITING')) return 'start'
+export function examinationAction(status: ScheduleItem['status'], _demo: boolean) {
+  // V27 / #361: a checked-in (WAITING) patient is examined like a scheduled one; the backend accepts both.
+  if (status === 'SCHEDULED' || status === 'WAITING') return 'start'
   if (status === 'IN_EXAMINATION') return 'complete'
 }
 
@@ -76,7 +77,7 @@ export function createHttpEncounterService(write: typeof fetch, read: typeof fet
     const patientId = pathId(row.patientId)
     const physicianId = pathId(row.clinicianId)
     const start = status === 'IN_EXAMINATION'
-    if (row.status !== (start ? 'SCHEDULED' : 'IN_EXAMINATION')) {
+    if (start ? row.status !== 'SCHEDULED' && row.status !== 'WAITING' : row.status !== 'IN_EXAMINATION') {
       throw new WorkflowError('This appointment is no longer eligible for that examination action.', 'ENCOUNTER_STATE_CONFLICT')
     }
     const encounterId = start ? undefined : pathId(row.encounterId ?? '')
@@ -97,7 +98,7 @@ export function createHttpEncounterService(write: typeof fetch, read: typeof fet
       try {
         return await transition(row, 'IN_EXAMINATION', signal)
       } catch (error) {
-        if (row.status !== 'SCHEDULED' || !shouldReconcileEncounter(error)) throw error
+        if ((row.status !== 'SCHEDULED' && row.status !== 'WAITING') || !shouldReconcileEncounter(error)) throw error
         // A lost or conflicting POST may already have created this appointment's encounter.
         let recovered
         try { recovered = recoverEncounter(row, await previous(row.patientId, signal)) }

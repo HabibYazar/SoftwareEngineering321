@@ -15,7 +15,7 @@ import { useResource } from '../../components/useResource'
 import { workflowMessage } from '../../sprintWorkflows/http'
 import { SelectField } from '../../sprintWorkflows/ui'
 import type { ApiAuditQuery, ApiAuditService, AuditResult, AuditSortColumn } from '../httpAdminService'
-import { activityEvents } from './activityReader'
+import { readActivity } from './activityReader'
 import { AuditActivity } from './AuditActivity'
 import { AuditDetailsDialog } from './AuditDetailsDialog'
 import { AuditExportDialog } from './AuditExportDialog'
@@ -57,10 +57,7 @@ export function HttpAuditLogsPage({ service, refreshVersion, reportRefresh }: {
   const load = useCallback((signal: AbortSignal) => service.search({ ...query, limit: size, offset: page * size }, signal), [service, query, size, page])
   const loadActions = useCallback((signal: AbortSignal) => service.actions(signal), [service])
   const loadTypes = useCallback((signal: AbortSignal) => service.entityTypes(signal), [service])
-  const loadActivity = useCallback(async (signal: AbortSignal) => {
-    const now = Date.now()
-    return { ...await activityEvents(service, signal, now), now }
-  }, [service])
+  const loadActivity = useCallback((signal: AbortSignal) => readActivity(service, signal), [service])
   const events = useResource(load, refreshVersion)
   const activity = useResource(loadActivity, refreshVersion)
   const actions = useResource(loadActions, refreshVersion)

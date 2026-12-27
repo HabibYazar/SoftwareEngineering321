@@ -11,8 +11,9 @@ import { useResource } from '../../components/useResource'
 import { Alert, Button, Card, CloseButton } from '../../components/ui'
 import { workingDays, type WorkingHours, type WorkingHoursService } from '../../sprintWorkflows/model'
 import { useUnsavedPatientForm } from '../../patients/useUnsavedPatientForm'
+import { WorkflowError } from '../../sprintWorkflows/http'
 import { Resource, SelectField, useAction } from '../../sprintWorkflows/ui'
-import { calendarDays, changeSummary, closeStep, discardDraft, draftProblem, editDraft, hoursOn, hoursText, isChanged, startDraft, timeProblem, totalMinutes,
+import { calendarDays, changeSummary, closeStep, discardDraft, draftProblem, editDraft, hoursOn, hoursText, isChanged, rebaseDraft, startDraft, timeProblem, totalMinutes,
   undoDraft, type HoursSource, type PendingTimes } from './hoursDraft'
 import { HoursCalendar, type LiveHours } from './HoursCalendar'
 import { TimeFields } from './TimeFields'
@@ -58,16 +59,17 @@ export function WeeklyScheduleEditor({ service, demo, registerHeader, onDirtyCha
       </SelectField> : <p role="status">{t('No doctors are available.')}</p>}</Resource>
     <Resource resource={hours.display} loading={t('Loading working hours…')}>{ranges =>
       <HoursEditor key={clinician} initial={ranges} demo={demo} locked={hours.refreshing} onDirtyChange={reportDirty}
-        from={from} to={to} onFromChange={setFrom} onToChange={setTo} save={async (next, signal) => {
+        from={from} to={to} onFromChange={setFrom} onToChange={setTo} reload={load} save={async (next, signal, loaded) => {
         setSaving(true)
-        try { await service.save(clinician, next, signal) }
+        try { await service.save(clinician, next, signal, loaded) }
         finally { setSaving(false) }
       }} />}</Resource>
   </Card>
 }
 
-export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, to, onFromChange, onToChange }: {
-  initial: WorkingHours[]; save: (ranges: WorkingHours[], signal: AbortSignal) => Promise<void>; demo: boolean; locked?: boolean
+export function HoursEditor({ initial, save, reload, demo, locked, onDirtyChange, from, to, onFromChange, onToChange }: {
+  initial: WorkingHours[]; save: (ranges: WorkingHours[], signal: AbortSignal, loaded: WorkingHours[]) => Promise<void>; demo: boolean; locked?: boolean
+  reload?: (signal: AbortSignal) => Promise<WorkingHours[]>
   onDirtyChange: (dirty: boolean) => void
   from: string; to: string; onFromChange: (value: string) => void; onToChange: (value: string) => void
 }) {
@@ -77,10 +79,13 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
   const [live, setLive] = useState<LiveHours>()
   const [openDay, setOpenDay] = useState<WorkingHours['day'] | null>(null)
   const [reviewing, setReviewing] = useState(false)
+  const [conflict, setConflict] = useState(false)
   const dayPanel = useRef<HTMLElement>(null)
+  const dayEditor = useRef<HTMLDivElement>(null)
+  const [heldHeight, setHeldHeight] = useState(0)
   const action = useAction()
   const today = hospitalDate()
-  if (loaded !== initial) { setLoaded(initial); setDraft(startDraft(initial)); setPending({}); setLive(undefined) }
+  if (loaded !== initial) { setLoaded(initial); setDraft(startDraft(initial)); setPending({}); setLive(undefined); setConflict(false) }
 
   // Sürükleme bırakılmadan da kartlar, saat alanları, toplamlar ve önizleme aynı saatleri gösterir.
   const shown = live?.ranges ?? draft.ranges
@@ -88,7 +93,7 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
   const changed = isChanged(draft)
   const problem = draftProblem(draft.ranges, pending)
   const summary = changeSummary(draft)
-  const blocked = busy || !changed || Boolean(problem)
+  const blocked = busy || conflict || !changed || Boolean(problem)
   const preview = previewWeeklyHours(shown, from, to)
   useUnsavedPatientForm(changed || Object.keys(pending).length > 0, onDirtyChange)
   useEffect(() => {
@@ -97,6 +102,11 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
     dayPanel.current?.scrollIntoView({ block: 'nearest' })
   }, [openDay])
 
+  // Panel sürükleme bitene kadar kısalmaz; takvim imlecin altında kalır.
+  function showLive(next?: LiveHours) {
+    if (next && !live) setHeldHeight(dayEditor.current!.getBoundingClientRect().height)
+    setLive(next)
+  }
   function commit(next: WorkingHours[], source: HoursSource, key?: string) {
     setDraft(current => editDraft(current, next, source, key)); setPending({}); action.clear()
   }
@@ -114,10 +124,17 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
   function store() {
     setReviewing(false)
     if (blocked) return
-    const { ranges } = draft
-    void action.run(signal => save(ranges, signal), () => {
+    const { ranges, saved } = draft
+    void action.run(signal => save(ranges, signal, saved), () => {
       setDraft(startDraft(ranges))
       return (demo ? t('Demo: Working hours saved and applied to appointment availability.') : t('Working hours saved and applied to appointment availability.'))
+    }, error => { if (reload && error instanceof WorkflowError && error.code === 'CONCURRENT_UPDATE') setConflict(true) })
+  }
+  // #192: son kayıt okunmadan yeniden kaydedilemez. Taslak silinmez; hangi değişikliğin kalacağını yönetici seçer.
+  function recover(keep: boolean) {
+    void action.run(reload!, latest => {
+      setDraft(current => keep ? rebaseDraft(current, latest) : startDraft(latest)); setPending({}); setConflict(false)
+      return keep ? t('The latest hours are loaded and your changes are applied to them. Review the week, then save.') : t('The latest saved hours are loaded.')
     })
   }
   // Saat alanlarından kaydederken takvimde kalmış bir sürükleme sessizce kaydedilmez.
@@ -130,6 +147,13 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
 
   const discard = <Button variant="tertiary" disabled={busy || (!changed && !Object.keys(pending).length)} onClick={() => reset(discardDraft)}>{t('Discard changes')}</Button>
   return <div className="sprint-stack">
+    {conflict && <div className="sprint-stack" role="group" aria-label={t('Working hours changed by someone else')}>
+      <Alert tone="warning">{t('Someone else changed these working hours after you opened them. Load the latest hours before saving. Days you changed can be kept; all other days take the latest hours.')}</Alert>
+      <div className="admin-actions">
+        <Button disabled={busy} loading={action.busy} onClick={() => recover(true)}>{t('Load latest and keep my changes')}</Button>
+        <Button variant="secondary" disabled={busy} onClick={() => recover(false)}>{t('Discard mine and load latest')}</Button>
+      </div>
+    </div>}
     <details><summary>{t('Saved schedule')}</summary>
       {draft.saved.length > 0 ? <ul>{workingDays.flatMap(day => hoursOn(draft.saved, day))
         .map(range => <li key={range.day + range.start}>{t(range.day)} · {range.start}–{range.end}</li>)}</ul>
@@ -148,7 +172,7 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
             </button></li>
         })}</ol>
       </section>
-      <div id="hours-day-editor">{openDay ? <section ref={dayPanel} tabIndex={-1} className="hours-day hours-day-editor" aria-labelledby="hours-day-title">
+      <div id="hours-day-editor" ref={dayEditor} style={live ? { minBlockSize: heldHeight } : undefined}>{openDay ? <section ref={dayPanel} tabIndex={-1} className="hours-day hours-day-editor" aria-labelledby="hours-day-title">
         <div className="hours-day-heading"><h3 id="hours-day-title">{t('{0} hours', t(openDay))}</h3>
           <CloseButton label={t('Close {0} hours', t(openDay))} onClick={() => setOpenDay(null)} /></div>
         {!shown.some(range => range.day === openDay) && <p className="muted">{t('No hours on {0}.', t(openDay))}</p>}
@@ -168,7 +192,7 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
     </form>
     <section className="hours-calendar" aria-labelledby="hours-calendar-title">
       <h3 id="hours-calendar-title">{t('Interactive Calendar')}</h3>
-      <HoursCalendar ranges={draft.ranges} live={live} onLive={setLive} onCommit={(next, key) => commit(next, 'calendar', key)}
+      <HoursCalendar ranges={draft.ranges} live={live} onLive={showLive} onCommit={(next, key) => commit(next, 'calendar', key)}
         onUndo={() => reset(undoDraft)} canUndo={draft.steps.length > 0} disabled={busy} timeFields={index => timeFields(index, 'calendar')}
         actions={<>
           {problem && !live && <Alert tone="error">{problem}</Alert>}
@@ -187,7 +211,7 @@ export function HoursEditor({ initial, save, demo, locked, onDirtyChange, from, 
       {preview ? <ul className="weekly-hours">{preview.map(item => <li key={item.date}><strong>{t(item.day)}</strong>
         <time dateTime={item.date}>{formatDateOnly(item.date)}</time>
         {item.ranges.length ? item.ranges.map((range, index) => <span key={index}>{range.start}–{range.end}</span>) : <span className="muted">{t('No hours')}</span>}
-      </li>)}</ul> : <Alert>{t('Choose an ordered date range of 42 days or fewer.')}</Alert>}
+      </li>)}</ul> : <Alert>{t('Choose a range of up to 42 days. The end date must not be before the start date.')}</Alert>}
     </details>
     {reviewing && <Dialog title={t('Save calendar changes too?')} description={t('The whole week is saved together, and it includes changes made in the interactive calendar.')}
       onClose={() => setReviewing(false)}>

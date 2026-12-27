@@ -169,7 +169,7 @@ export function createMockSprintServices(currentRole: () => Role | null, now = (
         appointments.set(row.id, row)
         return structuredClone(row)
       },
-      async cancel(id, signal) { requirePermission('manageAppointments', signal); return transition(get(id), 'CANCELLED', ['SCHEDULED']) },
+      async cancel(id, signal) { requirePermission('manageAppointments', signal); return transition(get(id), 'CANCELLED', ['SCHEDULED', 'WAITING']) },
       async move(id, slot, signal) {
         requirePermission('manageAppointments', signal)
         const row = get(id)

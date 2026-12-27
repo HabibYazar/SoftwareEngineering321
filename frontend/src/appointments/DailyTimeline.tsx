@@ -10,7 +10,7 @@ export function DailyTimeline({ rows, labelledBy, selectedId, actions }: {
       className={row.status === 'CANCELLED' ? 'physician-schedule-cancelled' : undefined}>
       <time dateTime={row.startsAt}>{slotTime(row)}</time>
       <div className="timeline-person"><strong>{row.patientName}</strong>
-        <span className={row.status === 'CANCELLED' ? 'status-chip' : 'muted'}>{t(statusLabel[row.status])}</span>
+        <span className={row.status === 'CANCELLED' || row.status === 'NO_SHOW' ? 'status-chip' : 'muted'}>{t(statusLabel[row.status])}</span>
       </div>
       {actions(row)}
     </li>)}

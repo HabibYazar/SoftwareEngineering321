@@ -118,13 +118,13 @@ class JdbcAppointmentRepository implements AppointmentRepository {
     @Override
     public List<HistoricalClinician> historicalClinicians() {
         return database.jdbc().sql("""
-                SELECT DISTINCT s.id, s.display_name
+                SELECT DISTINCT s.id, s.display_name, EXISTS (SELECT 1 FROM doctors d WHERE d.id = s.id) AS bookable
                 FROM appointments a
                 JOIN staff_members s ON s.id = a.physician_id
                 ORDER BY s.display_name, s.id
                 """)
             .query((row, number) -> new HistoricalClinician(
-                row.getObject("id", UUID.class), row.getString("display_name")))
+                row.getObject("id", UUID.class), row.getString("display_name"), row.getBoolean("bookable")))
             .list();
     }
 
@@ -152,6 +152,17 @@ class JdbcAppointmentRepository implements AppointmentRepository {
         return database.jdbc().sql("UPDATE appointments SET status = 'CANCELLED', version = version + 1 "
                 + "WHERE id = ? RETURNING " + COLUMNS)
             .param(id)
+            .query(JdbcAppointmentRepository::map)
+            .optional()
+            .orElseThrow(AppointmentNotFoundException::new);
+    }
+
+    @Override
+    @Transactional
+    public Appointment changeStatus(UUID id, AppointmentStatus status, AuthenticatedStaff actor) {
+        database.bind(actor.accountId(), actor.sessionId());
+        return database.jdbc().sql("UPDATE appointments SET status = ?, version = version + 1 WHERE id = ? RETURNING " + COLUMNS)
+            .params(status.name(), id)
             .query(JdbcAppointmentRepository::map)
             .optional()
             .orElseThrow(AppointmentNotFoundException::new);

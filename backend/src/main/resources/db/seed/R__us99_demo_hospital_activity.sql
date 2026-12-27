@@ -198,6 +198,11 @@ BEGIN
                    'Demo: 48-hour continuous on-call duty' AS note, 0 AS priority
             FROM staff s WHERE s.overall = 0
             UNION ALL
+            -- doctor.demo hafta sonları da görevlidir: gösterim hafta sonuna gelse de hekim ekranı boş kalmaz.
+            SELECT s.id, 'DAY', d.day + time '09:00', d.day + time '17:00', 'Demo: weekend shift', 0
+            FROM staff s JOIN days d ON d.dow > 5
+            WHERE s.id = '5e0d0000-0000-4000-8000-000000000302'
+            UNION ALL
             SELECT s.id, 'NIGHT', d.day + time '20:00', d.day + 1 + time '08:00', 'Demo: overnight shift', 1
             FROM staff s JOIN days d ON s.rank = d.n % s.size AND (s.size > 3 OR d.n % 3 = 0)
             UNION ALL
@@ -229,6 +234,8 @@ $$;
 -- -----------------------------------------------------------------------------
 -- 5. Randevular, muayeneler ve laboratuvar istekleri
 -- -----------------------------------------------------------------------------
+-- Hafta içi herkes, hafta sonu yalnızca çalışanlar randevu alır: Acil Tıp (her gün çalışır) ve hafta sonu vardiyası
+-- olan hekimler. doctor.demo'nun günlük listesi, hekim ekranları gösterilebilsin diye daha doludur.
 CREATE TEMPORARY TABLE demo_appointments ON COMMIT DROP AS
 WITH candidates AS (
     SELECT d.id AS physician_id, x.day, g.slot,
@@ -238,9 +245,11 @@ WITH candidates AS (
     CROSS JOIN LATERAL (SELECT (now() AT TIME ZONE hms_hospital_time_zone())::date + n AS day
                         FROM generate_series(-30, 14) AS n) AS x
     CROSS JOIN generate_series(0, 31) AS g (slot)
-    WHERE extract(isodow FROM x.day) <= 5 AND g.slot NOT BETWEEN 12 AND 15
+    WHERE g.slot NOT BETWEEN 12 AND 15
       AND pg_temp.demo_pick('slot:' || d.id || ':' || x.day || ':' || g.slot, 1000)
-          < 14 + 10 * pg_temp.demo_pick('load:' || d.department_id, 3) + CASE WHEN extract(isodow FROM x.day) = 1 THEN 10 ELSE 0 END
+          < CASE WHEN d.id = '5e0d0000-0000-4000-8000-000000000302' THEN 180
+                 WHEN extract(isodow FROM x.day) > 5 THEN 50
+                 ELSE 14 + 10 * pg_temp.demo_pick('load:' || d.department_id, 3) + CASE WHEN extract(isodow FROM x.day) = 1 THEN 10 ELSE 0 END END
 )
 SELECT pg_temp.demo_id('appointment:' || c.key) AS id, pg_temp.demo_id('encounter:' || c.key) AS encounter_id,
        pg_temp.demo_id('patient:' || (1 + pg_temp.demo_pick('patient:' || c.key, 150))) AS patient_id,
@@ -253,7 +262,14 @@ FROM candidates c
 WHERE EXISTS (SELECT 1 FROM physician_working_hours w
               WHERE w.staff_member_id = c.physician_id AND w.day_of_week = extract(isodow FROM c.day)
                 AND w.starts_at <= time '09:00' + make_interval(mins => c.slot * 15)
-                AND w.ends_at >= time '09:15' + make_interval(mins => c.slot * 15));
+                AND w.ends_at >= time '09:15' + make_interval(mins => c.slot * 15))
+   OR EXISTS (SELECT 1 FROM physician_shifts s
+              WHERE s.staff_member_id = c.physician_id AND s.shift_type = 'DAY' AND s.note = 'Demo: weekend shift'
+                AND s.starts_at <= c.starts_at AND s.ends_at >= c.starts_at + interval '15 minutes');
+
+-- Aynı hastaya aynı saatte iki aday düşerse biri baştan elenir; yoksa ilki iptal edilince ikincisi sonraki çalıştırmada eklenirdi.
+DELETE FROM demo_appointments d
+ WHERE EXISTS (SELECT 1 FROM demo_appointments o WHERE o.patient_id = d.patient_id AND o.starts_at = d.starts_at AND o.id < d.id);
 
 DELETE FROM demo_appointments d
  WHERE EXISTS (SELECT 1 FROM appointments a WHERE a.id = d.id)

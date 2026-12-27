@@ -23,7 +23,7 @@ const messages = {
   network: 'Could not reach the server. Check your connection and try again.',
   server: 'The patient profile is temporarily unavailable. Try again later.',
   response: 'The service returned an unexpected patient profile response.',
-  pending: 'Patient profiles are unavailable because the backend database is not configured.',
+  pending: 'Patient profiles are unavailable because the database is not configured.',
   identity: 'The national ID cannot be changed.',
   unavailable: 'Saving profile changes is currently unavailable.',
   conflict: 'Another user updated this patient. Reload the profile before saving again.',

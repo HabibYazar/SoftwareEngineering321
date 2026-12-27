@@ -37,6 +37,8 @@ public enum Permission {
     APPOINTMENT_CANCEL,
     /** US-13: randevuyu başka slota taşıma. */
     APPOINTMENT_RESCHEDULE,
+    /** US-16 (#112, #361): hastanın geldiğini (WAITING) veya gelmediğini (NO_SHOW) kaydetme (V27, V29): Resepsiyonist. */
+    APPOINTMENT_CHECK_IN,
     /** US-14: hekimin yalnızca kendi günlük randevularını görmesi. */
     APPOINTMENT_VIEW_OWN,
     /** US-15: hekimin kendi randevusunda muayeneyi başlatması ve tamamlaması (V6 migration'ı). */

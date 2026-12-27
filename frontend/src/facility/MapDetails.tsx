@@ -17,7 +17,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => chi
 
 export function RoomDetailsPanel({ room, floor }: { room: MapElement; floor: Floor }) {
   const { beds } = room
-  const status = !beds?.total ? t('No beds') : beds.available ? t('Beds available') : beds.cleaning ? t('Waiting for cleaning') : beds.occupied ? t('Full') : t('Under maintenance')
+  const status = !beds?.total ? t('No beds') : beds.available ? t('Beds available') : beds.cleaning ? t('Waiting for cleaning') : beds.occupied ? t('Full') : t('Out of Service')
   return <>
     <h3>{t('Room')} {room.label}</h3>
     <dl className="detail-list">
@@ -27,7 +27,7 @@ export function RoomDetailsPanel({ room, floor }: { room: MapElement; floor: Flo
       <Row label={t('Floor')}>{floorTitle(floor)}</Row>
       {beds && <>
         <Row label={t('Total beds')}>{String(beds.total)}</Row>
-        {bedStates.map(({ key, label }) => <Row key={key} label={label}>{String(beds[key])}</Row>)}
+        {bedStates.map(({ key, label }) => <Row key={key} label={t(label)}>{String(beds[key])}</Row>)}
         <Row label={t('Occupancy')}>{beds.occupancyRate !== null && formatRate(beds.occupancyRate)}</Row>
       </>}
     </dl>
@@ -80,7 +80,7 @@ export function ZoneDetailsPanel({ zone, elements }: { zone: MapElement; element
       <Row label={t('Rooms')}>{String(rooms.length)}</Row>
       {total > 0 && <>
         <Row label={t('Total beds')}>{String(total)}</Row>
-        {bedStates.map(({ key, label }) => <Row key={key} label={label}>{String(sum(key))}</Row>)}
+        {bedStates.map(({ key, label }) => <Row key={key} label={t(label)}>{String(sum(key))}</Row>)}
       </>}
     </dl>
     {rooms.length > 0 && <p className="muted">{t('Rooms: {0}', rooms.map(room => room.label ?? '?').join(', '))}</p>}

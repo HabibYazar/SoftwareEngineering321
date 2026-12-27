@@ -125,6 +125,26 @@ jobs:
         if: always()
         run: docker compose -f compose.yaml -f compose.test.yaml down --remove-orphans
 
+  backend-smoke:
+    name: Compose · Backend startup smoke test
+    needs: backend-postgres
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Start backend and clean up
+        run: bash scripts/ci-backend-smoke.sh
+      - name: Upload smoke test status and Compose logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-smoke-results
+          path: |
+            artifacts/backend-smoke-status.txt
+            artifacts/backend-smoke-compose.log
+          if-no-files-found: warn
+          retention-days: 14
+
   backend-required-gate:
     name: Backend build and tests
     if: always()
@@ -134,6 +154,7 @@ jobs:
       - backend
       - database-validation
       - backend-postgres
+      - backend-smoke
     runs-on: ubuntu-latest
     steps:
       - name: Require every CI stage to pass
@@ -143,11 +164,13 @@ jobs:
           BACKEND_RESULT: ${{ needs.backend.result }}
           DATABASE_RESULT: ${{ needs.database-validation.result }}
           POSTGRES_RESULT: ${{ needs.backend-postgres.result }}
+          SMOKE_RESULT: ${{ needs.backend-smoke.result }}
         run: |
-          printf 'OpenAPI: %s\nFrontend: %s\nBackend: %s\nDatabase: %s\nBackend PostgreSQL: %s\n' \
-            "$OPENAPI_RESULT" "$FRONTEND_RESULT" "$BACKEND_RESULT" "$DATABASE_RESULT" "$POSTGRES_RESULT"
+          printf 'OpenAPI: %s\nFrontend: %s\nBackend: %s\nDatabase: %s\nBackend PostgreSQL: %s\nSmoke: %s\n' \
+            "$OPENAPI_RESULT" "$FRONTEND_RESULT" "$BACKEND_RESULT" "$DATABASE_RESULT" "$POSTGRES_RESULT" "$SMOKE_RESULT"
           test "$OPENAPI_RESULT" = success
           test "$FRONTEND_RESULT" = success
           test "$BACKEND_RESULT" = success
           test "$DATABASE_RESULT" = success
           test "$POSTGRES_RESULT" = success
+          test "$SMOKE_RESULT" = success

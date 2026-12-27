@@ -2,10 +2,13 @@ import { hospitalDate } from '../../appointments/model.ts'
 import type { ApiAuditEntry, ApiAuditService } from '../httpAdminService.ts'
 
 export type ActivityEvent = Pick<ApiAuditEntry, 'id' | 'occurredAt' | 'action' | 'category' | 'result'>
+/** Events with the same hour and result; `occurredAt` is the start of the hour. */
+export type ActivityCount = Pick<ActivityEvent, 'occurredAt' | 'result'> & { count: number }
 /** `since` is null when the whole period was read. Otherwise only events after that time are complete. */
-export type Activity = { events: ActivityEvent[]; since: number | null }
+export type Activity = { events: (ActivityEvent | ActivityCount)[]; since: number | null }
 
 const DAY = 86_400_000
+type Events = { events: ActivityEvent[]; since: number | null }
 export const activityLimits = { page: 500, overlap: 20, lanes: 4, requests: 60, settle: 10_000 }
 
 type Row = ActivityEvent & { at: number }
@@ -18,6 +21,20 @@ class Moved extends Error {
 }
 
 /**
+ * The last 24 hours for the chart. The server counts them in one read, so opening the page leaves one audit record
+ * for the chart (#152). Reading the events page by page left one record per 500 events; it remains only for a
+ * service that offers no counts.
+ */
+export async function readActivity(service: ApiAuditService, signal: AbortSignal): Promise<Activity & { now: number }> {
+  if (!service.activity) {
+    const now = Date.now()
+    return { ...await activityEvents(service, signal, now), now }
+  }
+  const { to, counts } = await service.activity(signal)
+  return { events: counts.map(({ hour, result, count }) => ({ occurredAt: hour, result, count })), since: null, now: Date.parse(to) }
+}
+
+/**
  * Events of the last 24 hours, newest first.
  *
  * The API offers day filters and offset pages but no totals per hour or result. Offsets count from the newest
@@ -25,7 +42,7 @@ class Moved extends Error {
  * not change. Neighbouring pages overlap and must agree on the shared rows; a record that was committed late
  * shifts the ranks and is caught there.
  */
-export async function activityEvents(service: ApiAuditService, signal: AbortSignal, now = Date.now()): Promise<Activity> {
+export async function activityEvents(service: ApiAuditService, signal: AbortSignal, now = Date.now()): Promise<Events> {
   try {
     try {
       return await scan(service, signal, now, known.get(service))
@@ -39,7 +56,7 @@ export async function activityEvents(service: ApiAuditService, signal: AbortSign
   }
 }
 
-async function scan(service: ApiAuditService, signal: AbortSignal, now: number, cache?: Known): Promise<Activity> {
+async function scan(service: ApiAuditService, signal: AbortSignal, now: number, cache?: Known): Promise<Events> {
   const { page: limit, overlap, lanes, requests } = activityLimits
   const start = now - DAY, from = hospitalDate(new Date(start))
   const earlier = cache?.from === from ? cache : undefined

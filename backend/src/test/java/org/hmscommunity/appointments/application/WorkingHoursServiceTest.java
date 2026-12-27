@@ -51,6 +51,21 @@ class WorkingHoursServiceTest {
         assertThatThrownBy(() -> WorkingHoursService.validated(withNull)).isInstanceOf(RequestValidationException.class);
     }
 
+    /** #192: istemcinin okuduğu program, sırasından bağımsız olarak kayıtlı programla karşılaştırılır. */
+    @Test
+    void theExpectedScheduleIsComparedByContent() {
+        List<WeeklyRange> saved = List.of(new WeeklyRange(1, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+            new WeeklyRange(5, LocalTime.of(13, 0), LocalTime.of(17, 0)));
+
+        assertThat(WorkingHoursService.matches(saved, List.of(new RangeInput(5, "13:00", "17:00"), new RangeInput(1, "09:00", "12:00"))))
+            .isTrue();
+        assertThat(WorkingHoursService.matches(saved, List.of(new RangeInput(1, "09:00", "12:00")))).isFalse();
+        assertThat(WorkingHoursService.matches(saved, List.of(new RangeInput(5, "13:00", "17:15"), new RangeInput(1, "09:00", "12:00"))))
+            .isFalse();
+        assertThat(WorkingHoursService.matches(saved, new ArrayList<>(Collections.singletonList(null)))).isFalse();
+        assertThat(WorkingHoursService.matches(List.of(), List.of())).isTrue();
+    }
+
     @Test
     void scheduleSizeIsLimited() {
         List<RangeInput> many = new ArrayList<>();

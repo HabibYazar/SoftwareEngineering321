@@ -12,9 +12,11 @@ interface SidebarProps {
   route: string
   busy: boolean
   onSignOut: () => void
+  /** US-01 (#341): opens the own password change screen. */
+  onChangePassword?: () => void
 }
 
-export function Sidebar({ role, granted, route, busy, onSignOut }: SidebarProps) {
+export function Sidebar({ role, granted, route, busy, onSignOut, onChangePassword }: SidebarProps) {
   const [expanded, setExpanded] = useState(false)
   const activeCategory = categoryOfPath(route)?.id
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(activeCategory ? [activeCategory] : []))
@@ -89,6 +91,12 @@ export function Sidebar({ role, granted, route, busy, onSignOut }: SidebarProps)
           <span className="role-mark"><Icon name="staff" /></span>
           <div><span>{t('Signed in as')}</span><strong>{t(roleLabels[role])}</strong></div>
         </div>
+        {onChangePassword && <Button variant="tertiary" disabled={busy} onClick={() => {
+          closeMenu()
+          onChangePassword()
+        }}>
+          <Icon name="staff" /> {t('Change password')}
+        </Button>}
         <Button variant="tertiary" disabled={busy} onClick={() => {
           closeMenu()
           onSignOut()

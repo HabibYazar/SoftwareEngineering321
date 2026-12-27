@@ -62,6 +62,6 @@ public class AuthenticationService {
     public CurrentSession currentSession(StaffAuthenticationToken authentication) {
         AuthenticatedStaff staff = authentication.getPrincipal();
         return new CurrentSession(staff.username(), staff.role(), authentication.expiresAt(),
-            sessions.permissionCodes(staff.accountId()));
+            sessions.permissionCodes(staff.accountId()), authentication.passwordChangeRequired());
     }
 }
